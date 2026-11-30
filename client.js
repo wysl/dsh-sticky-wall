@@ -505,10 +505,10 @@ window.__ModuleLoader__.load({
       .todo-toggle[data-on="true"] .dot{background:var(--dsw-alias-state-success-primary)}
 
       /* ---------------- 便签 ---------------- */
-      .todo-note{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;width:${NOTE_W}px;height:${NOTE_H}px;padding:14px 15px 11px;border-radius:12px;background:var(--todo-paper, var(--todo-paper-cream));border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);box-shadow:var(--dsw-elevation-panel);color:var(--todo-ink);cursor:pointer;user-select:none;touch-action:none;transition:box-shadow .16s,opacity .2s,background-color .25s;animation:todo-note-in .18s cubic-bezier(.2,.8,.2,1)}
+      .todo-note{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;width:${NOTE_W}px;height:${NOTE_H}px;padding:14px 15px 11px;border-radius:12px;background:var(--todo-paper, var(--todo-paper-cream));border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);box-shadow:var(--dsw-elevation-panel);color:var(--todo-ink);cursor:pointer;user-select:none;touch-action:none;transition:box-shadow .16s,opacity .2s,background-color .25s,margin-top .16s;animation:todo-note-in .18s cubic-bezier(.2,.8,.2,1)}
       .todo-note.dragging{cursor:grabbing;z-index:9998;box-shadow:var(--dsw-elevation-prominent)}
       .todo-note.selected{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-      .todo-note:hover{box-shadow:var(--dsw-elevation-prominent)}
+      .todo-note:hover{margin-top:-2px;box-shadow:var(--dsw-elevation-prominent)}
       .todo-note.removing{animation:todo-note-out .16s ease forwards;pointer-events:none}
       .todo-note.pulse .todo-tag .dot{animation:todo-dot-pulse .35s ease}
       .todo-note.quiet{filter:saturate(.55);border-color:color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 45%, #7a621f);box-shadow:none}
@@ -736,7 +736,7 @@ window.__ModuleLoader__.load({
       .todo-remind-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
       .todo-remind-grid input,.todo-remind-grid select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 6px}
-      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}}
+      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{margin-top:0}}
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
         .todo-topbar{padding:10px 10px;gap:6px 8px}
