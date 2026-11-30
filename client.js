@@ -2811,8 +2811,8 @@ window.__ModuleLoader__.load({
         const y = task.y ?? 0
         return y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       })
-      const sortedVisible = renderTasks.slice().sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
+      const sortedVisible = byFilter.filter((task) => inViewport(task.y ?? 0)).sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
       const pileGroups = stackMode
         ? ['planned', 'done', 'cancelled']
           .map((status) => ({ status, items: sortedVisible.filter((x) => x.status === status) }))
