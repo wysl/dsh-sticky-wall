@@ -1967,9 +1967,8 @@ window.__ModuleLoader__.load({
         const dx = to.left - from.left
         const dy = to.top - from.top
         node.style.transformOrigin = 'top left'
-        node.style.transition = 'transform .18s cubic-bezier(.4,0,.6,1), opacity .18s ease'
+        node.style.transition = 'transform .18s cubic-bezier(.4,0,.6,1)'
         node.style.transform = `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})`
-        node.style.opacity = '0.4'
         const timer = setTimeout(onExited, 190)
         return () => clearTimeout(timer)
       }, [closing])
@@ -3335,7 +3334,7 @@ window.__ModuleLoader__.load({
             t,
             canvasWidth,
             draggingEnabled: editingId === null && !autoLayout,
-            suppressed: editingId === task.id && !closing,
+            suppressed: editingId === task.id,
             instant: task.id === revealId,
             removing: removingIds.includes(task.id),
             query: freeText,
