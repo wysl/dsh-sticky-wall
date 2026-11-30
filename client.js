@@ -608,9 +608,16 @@ window.__ModuleLoader__.load({
       .todo-labelrows{display:flex;flex-direction:column;gap:6px}
       .todo-labelrow{display:flex;gap:6px;align-items:center}
       .todo-labelrow input{box-sizing:border-box;height:28px;padding:0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;min-width:0;color-scheme:light}
-      .todo-labelrow input.k{flex:0 0 34%}
-      .todo-labelrow input.v{flex:1}
+      .todo-labelrow .todo-combo.k{flex:0 0 34%}
+      .todo-labelrow .todo-combo.v{flex:1}
       .todo-groupselect{box-sizing:border-box;height:32px;padding:0 8px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
+      .todo-combo{position:relative;min-width:0}
+      .todo-combo input{box-sizing:border-box;width:100%;height:28px;padding:0 20px 0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;color-scheme:light}
+      .todo-combo input:focus{border-color:rgba(120,100,60,.55)}
+      .todo-combo-arrow{position:absolute;right:5px;top:50%;translate:0 -50%;display:flex;align-items:center;justify-content:center;width:14px;height:14px;border:0;background:none;color:var(--todo-ink-faint);cursor:pointer;padding:0}
+      .todo-combo-list{position:absolute;z-index:60;left:0;right:0;top:calc(100% + 3px);max-height:176px;overflow:auto;padding:3px;border:1px solid rgba(120,100,60,.3);border-radius:8px;background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-prominent)}
+      .todo-combo-opt{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 8px;border-radius:5px;color:var(--todo-ink-soft);font:inherit;font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-combo-opt.hi{background:rgba(120,100,60,.14);color:var(--todo-ink)}
       .todo-note-body::-webkit-scrollbar{width:5px}
       .todo-note-body::-webkit-scrollbar-thumb{background:rgba(120,100,60,.22);border-radius:3px}
       .todo-note-body::-webkit-scrollbar-thumb:hover{background:rgba(120,100,60,.4)}
@@ -1742,6 +1749,58 @@ window.__ModuleLoader__.load({
         })))
     })
 
+    /** 纸面风格候选输入框：替代原生 datalist（箭头/弹框不可控）。 */
+    function LabelCombo({ value, placeholder, ariaLabel, options, className, onChange, onSelect, onFocus, onBlur }) {
+      const [open, setOpen] = React.useState(false)
+      const [hi, setHi] = React.useState(0)
+      const ref = React.useRef(null)
+      const needle = String(value || '').toLowerCase()
+      const list = (options || []).filter((o) => o !== value && (!needle || o.toLowerCase().includes(needle))).slice(0, 12)
+      function pick(o) {
+        onChange(o)
+        setOpen(false)
+        if (onSelect) onSelect(o)
+      }
+      return h('div', { className: 'todo-combo ' + (className || ''), ref },
+        h('input', {
+          value,
+          placeholder,
+          'aria-label': ariaLabel,
+          role: 'combobox',
+          'aria-expanded': open && list.length > 0 ? 'true' : 'false',
+          onChange: (e) => { onChange(e.target.value); setOpen(true); setHi(0) },
+          onFocus: () => { setOpen(true); if (onFocus) onFocus() },
+          onBlur: (e) => {
+            if (ref.current && e.relatedTarget && ref.current.contains(e.relatedTarget)) return
+            setOpen(false)
+            if (onBlur) onBlur()
+          },
+          onKeyDown: (e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, list.length - 1)) }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)) }
+            else if (e.key === 'Enter' && open && list[hi]) { e.preventDefault(); pick(list[hi]) }
+            else if (e.key === 'Escape') { setOpen(false) }
+          },
+        }),
+        h('button', {
+          type: 'button',
+          className: 'todo-combo-arrow',
+          tabIndex: -1,
+          'aria-label': ariaLabel + ' candidates',
+          onMouseDown: (e) => { e.preventDefault(); setOpen((o) => !o); setHi(0) },
+        }, h('svg', { width: 8, height: 5, viewBox: '0 0 8 5', 'aria-hidden': true }, h('path', { d: 'M0 0l4 5 4-5z', fill: 'currentColor' }))),
+        open && list.length > 0 ? h('div', { className: 'todo-combo-list', role: 'listbox' },
+          ...list.map((o, i) => h('button', {
+            key: o,
+            type: 'button',
+            role: 'option',
+            'aria-selected': i === hi ? 'true' : 'false',
+            className: 'todo-combo-opt' + (i === hi ? ' hi' : ''),
+            onMouseEnter: () => setHi(i),
+            onMouseDown: (e) => { e.preventDefault(); pick(o) },
+          }, o))) : null)
+    }
+
     function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
@@ -2403,16 +2462,19 @@ window.__ModuleLoader__.load({
           h('p', { className: 'todo-setting-desc', style: { margin: '0 0 6px' } }, t('labelsHint')),
           h('div', { className: 'todo-labelrows' },
             ...labelRows.map(([k, v], i) => h('div', { key: i, className: 'todo-labelrow' },
-              h('input', {
-                className: 'k', value: k, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'), list: 'todo-label-keys',
-                onChange: (e) => { const rows = labelRows.slice(); rows[i] = [e.target.value, v]; setLabelRows(rows) },
+              h(LabelCombo, {
+                className: 'k', value: k, placeholder: t('labelKeyPh'), ariaLabel: t('labelKeyPh'),
+                options: Object.keys(snapshotState.config.labelDefs || {}),
+                onChange: (val) => { const rows = labelRows.slice(); rows[i] = [val, v]; setLabelRows(rows) },
+                onSelect: (val) => { const rows = labelRows.slice(); rows[i] = [val, v]; setLabelRows(rows); commitLabels(rows) },
                 onFocus: () => { labelFocusRef.current = true },
                 onBlur: () => { labelFocusRef.current = false; commitLabels(labelRows) },
               }),
-              h('input', {
-                className: 'v', value: v, placeholder: t('labelValuePh'), 'aria-label': t('labelValuePh'),
-                list: (snapshotState.config.labelDefs || {})[k] ? `todo-label-vals-${k}` : undefined,
-                onChange: (e) => { const rows = labelRows.slice(); rows[i] = [k, e.target.value]; setLabelRows(rows) },
+              h(LabelCombo, {
+                className: 'v', value: v, placeholder: t('labelValuePh'), ariaLabel: t('labelValuePh'),
+                options: (snapshotState.config.labelDefs || {})[k] || [],
+                onChange: (val) => { const rows = labelRows.slice(); rows[i] = [k, val]; setLabelRows(rows) },
+                onSelect: (val) => { const rows = labelRows.slice(); rows[i] = [k, val]; setLabelRows(rows); commitLabels(rows) },
                 onFocus: () => { labelFocusRef.current = true },
                 onBlur: () => { labelFocusRef.current = false; commitLabels(labelRows) },
               }),
