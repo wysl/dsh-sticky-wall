@@ -489,7 +489,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         tasks,
         config: snapshotConfig(),
         statuses: STATUSES.slice(),
-        pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0).length,
+        pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true).length,
         trashCount: store.trash.length,
         workspaces: workspaceOptions(ctx),
         storage: { dataDir: DATA_DIR, tasksFile: TASKS_FILE, configFile: CONFIG_FILE },

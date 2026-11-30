@@ -918,6 +918,7 @@ window.__ModuleLoader__.load({
     /** 已到期：设了结束时间、仍待完成、且结束时间已过。 */
     function isOverdue(task) {
       if (!task.planEndAt) return false
+      if (task.archived) return false
       if (task.status !== 'planned' && task.status !== 'active') return false
       const end = new Date(task.planEndAt).getTime()
       return !Number.isNaN(end) && end < Date.now()
@@ -2772,7 +2773,7 @@ window.__ModuleLoader__.load({
                 h('option', { value: '' }, t('unlinked')),
                 ...workspaces.map((w) => h('option', { key: w.id, value: w.id }, w.title || w.path || w.id)),
                 task.workspaceId && !workspaces.some((w) => w.id === task.workspaceId) ? h('option', { value: task.workspaceId }, t('removedWorkspace')) : null)),
-              h('td', { className: 'todo-list-when' + (isOverdue(task) ? ' overdue' : '') }, task.planEndAt ? formatWhen(task.planEndAt) : '—'),
+              h('td', { className: 'todo-list-when' + (isOverdue(task) && !task.archived ? ' overdue' : '') }, task.planEndAt ? formatWhen(task.planEndAt) : '—'),
               h('td', null, h('button', { type: 'button', className: 'todo-mini danger', onClick: () => onRemove(task.id) }, t('delete'))),
             ]
             return h('tr', { key: task.id, className: selectedIds.includes(task.id) ? 'selected' : '' }, ...cells)
@@ -3581,6 +3582,7 @@ window.__ModuleLoader__.load({
           const keys = []
           for (const task of snap.tasks) {
             if (!task.planEndAt) continue
+            if (task.archived) continue
             if (task.status !== 'planned' && task.status !== 'active') continue
             const end = new Date(task.planEndAt).getTime()
             if (Number.isNaN(end)) continue
