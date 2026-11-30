@@ -3138,7 +3138,7 @@ window.__ModuleLoader__.load({
             'aria-pressed': stackMode ? 'true' : 'false',
             title: stackMode ? t('stackScatterTip') : t('stackGroupTip'),
             onClick: () => setStackMode(!stackMode),
-          }, stackMode ? t('stackScatter') : t('stackGroup')),
+          }, stackMode ? t('stackGroup') : t('stackScatter')),
           h('button', {
             type: 'button',
             className: 'todo-btn ghost icon',
