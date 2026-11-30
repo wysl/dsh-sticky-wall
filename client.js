@@ -1601,7 +1601,7 @@ window.__ModuleLoader__.load({
         t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
       }
-      const count = Math.max(24, Math.min(90, Math.round((width * height) / 26000)))
+      const count = Math.max(36, Math.min(102, Math.round((width * height) / 26000)))
       const upperRatio = 0.6 + rnd() * 0.15
       const half = Math.max(1, height - 10) / 2
       const out = []
