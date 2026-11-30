@@ -2811,14 +2811,6 @@ window.__ModuleLoader__.load({
         const y = task.y ?? 0
         return y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       })
-      const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
-      const sortedVisible = byFilter.filter((task) => inViewport(task.y ?? 0)).sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
-      const pileGroups = stackMode
-        ? ['planned', 'done', 'cancelled']
-          .map((status) => ({ status, items: sortedVisible.filter((x) => x.status === status) }))
-          .filter((g) => g.items.length > 0 && inViewport(g.items[0].y ?? 0))
-        : []
-      const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
 
       const counts = { all: tasks.length }
       for (const status of STATUSES) counts[status] = 0
@@ -2837,9 +2829,37 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('resize', measure)
       }, [])
 
+      // 非「全部」筛选：紧凑自动布局（从顶部排，不留空白）；「全部」：恢复自定义坐标。
+      const autoLayout = filter !== 'all'
+      const filteredSorted = byFilter.slice().sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
+      const displayPos = {}
+      if (autoLayout) {
+        const cols = Math.max(1, Math.floor((canvasWidth - 48 + GAP) / (NOTE_W + GAP)))
+        filteredSorted.forEach((task, i) => {
+          displayPos[task.id] = { x: 24 + (i % cols) * (NOTE_W + GAP), y: 24 + Math.floor(i / cols) * (NOTE_H + GAP) }
+        })
+      } else {
+        for (const task of filteredSorted) displayPos[task.id] = { x: task.x ?? 24, y: task.y ?? 24 }
+      }
+      const pileAnchor = {}
+      for (const s of ['planned', 'done', 'cancelled']) {
+        const first = filteredSorted.find((x) => x.status === s)
+        if (first) pileAnchor[s] = displayPos[first.id]
+      }
+      const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
+      const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
+      const pileGroups = stackMode
+        ? ['planned', 'done', 'cancelled']
+          .map((status) => ({ status, items: sortedVisible.filter((x) => x.status === status) }))
+          .filter((g) => g.items.length > 0)
+        : []
+      const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
+
       const canvasHeight = Math.max(
         snapshot.phase === 'loading' ? 320 : 0,
-        ...tasks.map((task) => (task.y ?? 0) + NOTE_H + 56),
+        ...(autoLayout
+          ? filteredSorted.map((task) => displayPos[task.id].y + NOTE_H + 56)
+          : tasks.map((task) => (task.y ?? 0) + NOTE_H + 56)),
         360,
       )
 
@@ -2985,7 +3005,7 @@ window.__ModuleLoader__.load({
 
       // 键盘流：/ 搜索、n 新建、e 编辑、Delete 删除；守卫墙可见且焦点不在输入控件。
       const keyStateRef = React.useRef(null)
-      keyStateRef.current = { byFilter, renderTasks, visibleIds, editingId, selectedIds }
+      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds }
       const actionsRef = React.useRef(null)
       actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
@@ -3164,10 +3184,10 @@ window.__ModuleLoader__.load({
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
           ...looseCards.map((task) => h(NoteCard, {
             key: task.id,
-            task: { ...task, hidden: !visibleIds.has(task.id) },
+            task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
             t,
             canvasWidth,
-            draggingEnabled: editingId === null,
+            draggingEnabled: editingId === null && !autoLayout,
             suppressed: editingId === task.id,
             removing: removingIds.includes(task.id),
             query: freeText,
@@ -3184,7 +3204,7 @@ window.__ModuleLoader__.load({
           ...pileGroups.map((g) => h(NotePile, {
             key: `pile-${g.status}`,
             status: g.status,
-            items: g.items,
+            items: g.items.map((t) => ({ ...t, x: displayPos[t.id].x, y: displayPos[t.id].y })),
             index: pileIndex[g.status] || 0,
             onCycle: (dir) => setPileIndex((prev) => ({ ...prev, [g.status]: ((prev[g.status] || 0) + dir + g.items.length) % g.items.length })),
             t,
@@ -3199,7 +3219,7 @@ window.__ModuleLoader__.load({
           })),
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
-            task: editing,
+            task: autoLayout && displayPos[editing.id] ? { ...editing, x: displayPos[editing.id].x, y: displayPos[editing.id].y } : editing,
             t,
             canvasWidth,
             store,
@@ -3285,7 +3305,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-editor-modal', onClick: (event) => event.stopPropagation() },
             h(NoteEditor, {
               key: `modal-editor-${editing.id}`,
-              task: editing,
+              task: autoLayout && displayPos[editing.id] ? { ...editing, x: displayPos[editing.id].x, y: displayPos[editing.id].y } : editing,
               t,
               canvasWidth,
               store,
