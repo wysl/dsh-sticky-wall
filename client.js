@@ -89,6 +89,7 @@ window.__ModuleLoader__.load({
         stackScatterTip: '恢复自由摆放',
         pileTip: '在标题处滚动滚轮切换下一张',
         more: '更多',
+        undoDone: '已撤销上一步操作。',
         pasteEmpty: '剪贴板为空。',
         pasteFail: '无法读取剪贴板。',
         viewWall: '墙',
@@ -275,6 +276,7 @@ window.__ModuleLoader__.load({
         stackScatterTip: 'Back to free placement',
         pileTip: 'Wheel on the title to cycle notes',
         more: 'More',
+        undoDone: 'Last action undone.',
         pasteEmpty: 'Clipboard is empty.',
         pasteFail: 'Cannot read clipboard.',
         viewWall: 'Wall',
@@ -1323,6 +1325,57 @@ window.__ModuleLoader__.load({
 
     // 面板、侧栏计数与设置行共用一份快照：只开一个轮询。
     const WALL_STORE = createWallStore()
+
+    // Ctrl+Z 通用撤销：在 store 层记录逆操作（编辑/删除/新建/整理/批量/导入）。
+    const undoStack = []
+    function pushUndo(run) {
+      undoStack.push(run)
+      if (undoStack.length > 50) undoStack.shift()
+    }
+    ;(() => {
+      const s = WALL_STORE
+      const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall }
+      const snap = () => s.getSnapshot().tasks
+      const inverse = (t) => ({
+        title: t.title, note: t.note, status: t.status, color: t.color,
+        workspaceId: t.workspaceId, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
+        x: t.x, y: t.y, attachments: t.attachments,
+      })
+      s.update = async (id, patch) => {
+        const prev = snap().find((t) => t.id === id)
+        const r = await orig.update(id, patch)
+        if (r.ok && prev) pushUndo(() => orig.update(id, inverse(prev)))
+        return r
+      }
+      s.remove = async (id) => {
+        const r = await orig.remove(id)
+        if (r.ok) pushUndo(() => s.restore(id))
+        return r
+      }
+      s.create = async (body) => {
+        const r = await orig.create(body)
+        if (r.ok) pushUndo(() => orig.remove(r.data.task.id))
+        return r
+      }
+      s.arrange = async (positions) => {
+        const prev = snap().filter((t) => positions.some((p) => p.id === t.id)).map((t) => ({ id: t.id, x: t.x, y: t.y }))
+        const r = await orig.arrange(positions)
+        if (r.ok) pushUndo(() => orig.arrange(prev))
+        return r
+      }
+      s.bulk = async (ids, patch) => {
+        const prev = snap().filter((t) => ids.includes(t.id))
+        const r = await orig.bulk(ids, patch)
+        if (r.ok) pushUndo(async () => { for (const t of prev) await orig.update(t.id, inverse(t)) })
+        return r
+      }
+      s.importWall = async (payload) => {
+        const prev = snap()
+        const r = await orig.importWall(payload)
+        if (r.ok) pushUndo(() => orig.importWall({ mode: 'replace', tasks: prev }))
+        return r
+      }
+    })()
     // 每次页面加载（UI 启动）只弹一次启动气泡；模块级标记，刷新即重置。
     let bootBubbleDone = false
     // 到期提醒去重：key → 上次提醒时间；同一卡同一阈值每 1h 才再提醒。
@@ -3015,6 +3068,12 @@ window.__ModuleLoader__.load({
           const el = event.target
           const tag = el && el.tagName
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return
+          if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && (event.key === 'z' || event.key === 'Z')) {
+            event.preventDefault()
+            const run = undoStack.pop()
+            if (run) void Promise.resolve(run()).then(() => setNotice({ kind: 'ok', text: t('undoDone') }))
+            return
+          }
           if (event.ctrlKey || event.metaKey || event.altKey) return
           const st = keyStateRef.current
           const act = actionsRef.current
