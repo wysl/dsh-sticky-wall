@@ -83,6 +83,11 @@ window.__ModuleLoader__.load({
         blankNew: '新建便签',
         blankPaste: '粘贴为便签',
         blankArrange: '整理墙面',
+        stackGroup: '组合',
+        stackScatter: '零散',
+        stackGroupTip: '同状态（除进行中）叠成牌堆，堆顶标题处滚轮循环切换',
+        stackScatterTip: '恢复自由摆放',
+        pileTip: '在标题处滚动滚轮切换下一张',
         pasteEmpty: '剪贴板为空。',
         pasteFail: '无法读取剪贴板。',
         viewWall: '墙',
@@ -263,6 +268,11 @@ window.__ModuleLoader__.load({
         blankNew: 'New note',
         blankPaste: 'Paste as note',
         blankArrange: 'Tidy wall',
+        stackGroup: 'Stack',
+        stackScatter: 'Scatter',
+        stackGroupTip: 'Stack same-status notes (except active); wheel on the top title cycles',
+        stackScatterTip: 'Back to free placement',
+        pileTip: 'Wheel on the title to cycle notes',
         pasteEmpty: 'Clipboard is empty.',
         pasteFail: 'Cannot read clipboard.',
         viewWall: 'Wall',
@@ -684,6 +694,10 @@ window.__ModuleLoader__.load({
       .todo-boxbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}
       .todo-boxbtn[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);font-weight:600}
       .todo-boxbtn .n{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+      .todo-pile{position:absolute}
+      .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
+      .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
+      .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
       .todo-attach-thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid rgba(120,100,60,.25);flex:none;cursor:zoom-in;background:rgba(255,255,255,.4)}
       .todo-preview-img{max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px;display:block;margin:0 auto}
       .todo-preview-pre{margin:0;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto}
@@ -2617,6 +2631,58 @@ window.__ModuleLoader__.load({
         }))
     }
 
+    // ---------------------------------------------------------------- 同状态牌堆（组合模式）
+
+    function NotePile({ status, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu }) {
+      const ref = React.useRef(null)
+      const len = items.length
+      const idx = ((index % len) + len) % len
+      const top = items[idx]
+      const anchor = { x: items[0].x ?? 24, y: items[0].y ?? 24 }
+      React.useEffect(() => {
+        const node = ref.current
+        if (!node) return undefined
+        const onWheel = (event) => {
+          if (!event.target.closest('.todo-note-title')) return
+          event.preventDefault()
+          onCycle(event.deltaY > 0 ? 1 : -1)
+        }
+        node.addEventListener('wheel', onWheel, { passive: false })
+        return () => node.removeEventListener('wheel', onWheel)
+      }, [onCycle])
+      const backs = items.slice(1, 3)
+      return h('div', {
+        ref,
+        className: 'todo-pile',
+        style: { left: `${anchor.x}px`, top: `${anchor.y}px`, width: `${NOTE_W + 14}px`, height: `${NOTE_H + 14}px` },
+      },
+        ...backs.map((task, i) => h('div', {
+          key: task.id,
+          className: 'todo-pile-back',
+          style: { left: `${(i + 1) * 6}px`, top: `${(i + 1) * 6}px`, '--todo-paper': paperOf(task), transform: `rotate(${(i + 1) * 1.1}deg)` },
+        })),
+        h('div', { className: 'todo-pile-top' },
+          h(NoteCard, {
+            task: { ...top, x: 0, y: 0, hidden: false },
+            t,
+            canvasWidth,
+            draggingEnabled: false,
+            suppressed: editingId === top.id,
+            removing: removingIds.includes(top.id),
+            query,
+            selected: selectedIds.includes(top.id),
+            onToggleSelect: () => onToggleSelect(top.id),
+            onDropStatus: () => {},
+            onOpen: () => onOpen(top.id),
+            onContextMenu: (event) => onContextMenu(event, top.id),
+            onMove: () => {},
+            onDragY: () => {},
+            onDragStart: () => {},
+            onDragEnd: () => {},
+          })),
+        h('span', { className: 'todo-pile-badge', title: t('pileTip') }, `${idx + 1}/${len}`))
+    }
+
     // ---------------------------------------------------------------- 主面板
 
     function WallPanel() {
@@ -2640,6 +2706,8 @@ window.__ModuleLoader__.load({
       const [view, setView] = React.useState('wall')
       const [selectedIds, setSelectedIds] = React.useState([])
       const [showArchived, setShowArchived] = React.useState(false)
+      const [stackMode, setStackMode] = React.useState(false)
+      const [pileIndex, setPileIndex] = React.useState({})
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
       const pointerY = React.useRef(null)
@@ -2728,6 +2796,14 @@ window.__ModuleLoader__.load({
         const y = task.y ?? 0
         return y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       })
+      const sortedVisible = renderTasks.slice().sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
+      const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
+      const pileGroups = stackMode
+        ? ['planned', 'done', 'cancelled']
+          .map((status) => ({ status, items: sortedVisible.filter((x) => x.status === status) }))
+          .filter((g) => g.items.length > 0 && inViewport(g.items[0].y ?? 0))
+        : []
+      const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
 
       const counts = { all: tasks.length }
       for (const status of STATUSES) counts[status] = 0
@@ -3035,6 +3111,13 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'todo-boxbtn', onClick: () => { void arrange() } }, t('arrange')),
           h('button', {
             type: 'button',
+            className: 'todo-boxbtn',
+            'aria-pressed': stackMode ? 'true' : 'false',
+            title: stackMode ? t('stackScatterTip') : t('stackGroupTip'),
+            onClick: () => setStackMode(!stackMode),
+          }, stackMode ? t('stackScatter') : t('stackGroup')),
+          h('button', {
+            type: 'button',
             className: 'todo-btn ghost icon',
             style: { marginLeft: 'auto' },
             'aria-label': t('trash'),
@@ -3060,7 +3143,7 @@ window.__ModuleLoader__.load({
         },
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
-          ...renderTasks.slice().sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || ''))).map((task) => h(NoteCard, {
+          ...looseCards.map((task) => h(NoteCard, {
             key: task.id,
             task: { ...task, hidden: !visibleIds.has(task.id) },
             t,
@@ -3078,6 +3161,22 @@ window.__ModuleLoader__.load({
             onDragY: (y) => { pointerY.current = y },
             onDragStart: beginDragScroll,
             onDragEnd: endDragScroll,
+          })),
+          ...pileGroups.map((g) => h(NotePile, {
+            key: `pile-${g.status}`,
+            status: g.status,
+            items: g.items,
+            index: pileIndex[g.status] || 0,
+            onCycle: (dir) => setPileIndex((prev) => ({ ...prev, [g.status]: ((prev[g.status] || 0) + dir + g.items.length) % g.items.length })),
+            t,
+            canvasWidth,
+            query: freeText,
+            selectedIds,
+            onToggleSelect: toggleSelect,
+            removingIds,
+            editingId,
+            onOpen: (id) => { setClosing(false); setEditingId(id) },
+            onContextMenu: (event, id) => openCtx(event, id, false),
           })),
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
