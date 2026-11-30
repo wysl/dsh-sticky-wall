@@ -1593,8 +1593,8 @@ window.__ModuleLoader__.load({
       'polygon(100% 0,100% 100%,0 60%)',
       'polygon(20% 0,100% 30%,60% 100%,0 70%)',
     ]
-    function makeFlecks(width, height) {
-      let seed = 7
+    function makeFlecks(width, height, seedInit) {
+      let seed = seedInit | 0
       const rnd = () => {
         seed |= 0; seed = (seed + 0x6D2B79F5) | 0
         let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -2898,6 +2898,7 @@ window.__ModuleLoader__.load({
       const [moreMenu, setMoreMenu] = React.useState(null)
       const [pendingTextEdit, setPendingTextEdit] = React.useState(null)
       const [viewport, setViewport] = React.useState({ top: 0, height: 800 })
+      const [fleckSeed] = React.useState(() => Date.now() % 100000)
       const [view, setView] = React.useState('wall')
       const [selectedIds, setSelectedIds] = React.useState([])
       const [showArchived, setShowArchived] = React.useState(false)
@@ -3367,7 +3368,7 @@ window.__ModuleLoader__.load({
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
           h('div', { className: 'todo-flecks', 'aria-hidden': true },
-            ...makeFlecks(canvasWidth, canvasHeight).map((f, i) => h('i', {
+            ...makeFlecks(canvasWidth, Math.max(canvasHeight, viewport.height), fleckSeed).map((f, i) => h('i', {
               key: i,
               style: {
                 left: `${f.x}px`,
