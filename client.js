@@ -97,6 +97,7 @@ window.__ModuleLoader__.load({
         bulkArchived: '已处理 {n} 张归档操作。',
         archiveViewTip: '查看归档区',
         archiveBackTip: '回到活跃墙',
+        archivePath: '{from} → 归档',
         pasteEmpty: '剪贴板为空。',
         pasteFail: '无法读取剪贴板。',
         viewWall: '墙',
@@ -291,6 +292,7 @@ window.__ModuleLoader__.load({
         bulkArchived: 'Archive action applied to {n} note(s).',
         archiveViewTip: 'View archive',
         archiveBackTip: 'Back to active wall',
+        archivePath: '{from} → archived',
         pasteEmpty: 'Clipboard is empty.',
         pasteFail: 'Cannot read clipboard.',
         viewWall: 'Wall',
@@ -535,6 +537,7 @@ window.__ModuleLoader__.load({
       .todo-note-when{flex:none;margin-top:5px;padding-top:4px;border-top:1px dashed rgba(120,100,60,.18);color:var(--todo-ink-faint);font-size:11.5px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .todo-note-when.warn{color:var(--todo-danger)}
       .todo-note-when.overdue{color:#8c2b26;font-weight:600}
+      .todo-note-when.archive-path{color:var(--todo-ink-soft);font-weight:600}
       .todo-list-when.overdue{color:#8c2b26;font-weight:600}
 
       /* ---------------- 原地编辑 ---------------- */
@@ -1711,16 +1714,18 @@ window.__ModuleLoader__.load({
           }
         },
       },
-        h('span', {
+        !task.archived ? h('span', {
           className: 'todo-ribbon',
           'data-status': task.status,
           'aria-hidden': true,
           title: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)),
-        }, t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))),
+        }, t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined }, renderMarkdown(task.note, query, `nb-${task.id}`)),
-        when ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) ? ' overdue' : '') },
-          (timeInvalid(task) ? t('timeInvalidShort') + '：' : '') + when) : null)
+        (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
+          task.archived
+            ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (when ? ' · ' + when : '')
+            : (timeInvalid(task) ? t('timeInvalidShort') + '：' : '') + when) : null)
     }
 
     // ---------------------------------------------------------------- 原地编辑
