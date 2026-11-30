@@ -512,7 +512,7 @@ window.__ModuleLoader__.load({
       .todo-note.removing{animation:todo-note-out .16s ease forwards;pointer-events:none}
       .todo-note.pulse .todo-tag .dot{animation:todo-dot-pulse .35s ease}
       .todo-note.quiet{filter:saturate(.55);border-color:color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 45%, #7a621f);box-shadow:none}
-      .todo-note.quiet:hover,.todo-note.quiet:focus-visible{filter:saturate(.85);box-shadow:var(--dsw-elevation-panel)}
+      .todo-note.quiet:hover,.todo-note.quiet:focus-visible{box-shadow:var(--dsw-elevation-panel)}
       .todo-note.arranging{transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1),box-shadow .16s,opacity .2s}
       .todo-note-top{display:flex;align-items:center;gap:6px;flex:none;margin-bottom:7px;min-height:20px}
       /* 左缘书签式竖排状态标签 */
