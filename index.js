@@ -206,6 +206,21 @@ function normalizeAttachment(input) {
   return attachment
 }
 
+/** 标签 K/V：最多 12 组，键 ≤40 字符、值 ≤120 字符。 */
+function normalizeLabels(value) {
+  if (!isPlainObject(value)) return {}
+  const out = {}
+  let n = 0
+  for (const [k, v] of Object.entries(value)) {
+    if (n >= 12) break
+    const key = String(k).trim().slice(0, 40)
+    if (!key) continue
+    out[key] = String(v ?? '').slice(0, 120)
+    n += 1
+  }
+  return out
+}
+
 function normalizeAttachments(value, field = 'attachments') {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw userError(`${field} must be an array`, 400, 'ATTACHMENT_INVALID')
@@ -324,6 +339,7 @@ function createStore(ctx) {
             : [],
           parentId: typeof task.parentId === 'string' ? task.parentId : null,
           archived: task.archived === true,
+          labels: normalizeLabels(task.labels),
           color: NOTE_COLORS.indexOf(task.color) >= 0 ? task.color : DEFAULT_NOTE_COLOR,
           x: typeof task.x === 'number' && Number.isFinite(task.x) && task.x >= 0 ? Math.round(task.x) : null,
           y: typeof task.y === 'number' && Number.isFinite(task.y) && task.y >= 0 ? Math.round(task.y) : null,
@@ -392,6 +408,7 @@ function buildTask(input = {}, overrides = {}) {
     planStartAt: isoField(input.planStartAt, 'planStartAt'),
     planEndAt: isoField(input.planEndAt, 'planEndAt'),
     attachments: normalizeAttachments(input.attachments),
+    labels: normalizeLabels(input.labels),
     parentId: textField(input.parentId, 'parentId', 80) ?? null,
     archived: input.archived === true,
     color: colorField(input.color),
@@ -416,6 +433,8 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     const end = task.planEndAt ? `end ${shortWhen(task.planEndAt)}` : ''
     if (start || end) parts.push([start, end].filter(Boolean).join(' -> '))
     if (task.attachments.length > 0) parts.push(`${task.attachments.length} attachment(s)`)
+    const labelEntries = Object.entries(task.labels || {})
+    if (labelEntries.length > 0) parts.push(`labels ${labelEntries.slice(0, 4).map(([k, v]) => `${k}=${v}`).join(', ')}${labelEntries.length > 4 ? ', …' : ''}`)
     const children = store.items.filter((item) => item.parentId === task.id).length
     if (children > 0) parts.push(`${children} subtask(s)`)
     if (!task.workspaceId && !start && !end && task.attachments.length === 0 && children === 0) {
@@ -454,6 +473,16 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         ? STATUSES
         : [statusField(status)]
     const archivedMode = options.archived === 'only' ? 'only' : options.archived === 'include' ? 'include' : 'exclude'
+    const labelFilter = typeof options.label === 'string' ? options.label.trim() : ''
+    const labelEq = labelFilter.indexOf('=')
+    const labelKey = labelEq >= 0 ? labelFilter.slice(0, labelEq).trim() : labelFilter
+    const labelVal = labelEq >= 0 ? labelFilter.slice(labelEq + 1).trim() : null
+    const matchLabel = (task) => {
+      if (!labelKey) return true
+      const labels = task.labels || {}
+      if (!Object.prototype.hasOwnProperty.call(labels, labelKey)) return false
+      return labelVal === null || String(labels[labelKey]) === labelVal
+    }
     const query = typeof options.query === 'string' ? options.query.trim().toLowerCase() : ''
     const workspace = typeof options.workspace === 'string' ? options.workspace.trim().toLowerCase() : ''
     const workspaces = workspaceOptions(ctx)
@@ -469,6 +498,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     const filtered = store.items
       .filter((task) => wanted.indexOf(task.status) >= 0)
       .filter((task) => (archivedMode === 'include' ? true : archivedMode === 'only' ? task.archived === true : task.archived !== true))
+      .filter(matchLabel)
       .filter(matchWorkspace)
       .filter((task) => !query || task.title.toLowerCase().includes(query) || task.note.toLowerCase().includes(query))
       .sort((left, right) => {
@@ -564,6 +594,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (has(patch, 'note')) task.note = textField(patch.note, 'note', MAX_NOTE) ?? ''
       if (has(patch, 'status')) task.status = statusField(patch.status)
       if (has(patch, 'archived')) task.archived = patch.archived === true
+      if (has(patch, 'labels')) task.labels = normalizeLabels(patch.labels)
       if (has(patch, 'color')) task.color = colorField(patch.color)
       if (has(patch, 'x')) task.x = positionField(patch.x, 'x') ?? task.x
       if (has(patch, 'y')) task.y = positionField(patch.y, 'y') ?? task.y
@@ -866,6 +897,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         if (!task) { failed.push(id); continue }
         if (has(patch, 'status')) task.status = statusField(patch.status)
         if (has(patch, 'archived')) task.archived = patch.archived === true
+        if (has(patch, 'labels')) task.labels = normalizeLabels(patch.labels)
         if (has(patch, 'color')) task.color = colorField(patch.color)
         if (has(patch, 'workspaceId')) task.workspaceId = textField(patch.workspaceId, 'workspaceId', 200) ?? null
         if (has(patch, 'planStartAt')) task.planStartAt = isoField(patch.planStartAt, 'planStartAt')
@@ -1074,6 +1106,10 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           enum: ['exclude', 'only', 'include'],
           description: 'Archive scope: exclude (default, active wall only), only (archive view), include (both, archived marked).',
         },
+        label: {
+          type: 'string',
+          description: 'Label filter: "key=value" matches exact pair, "key" matches any note having that key. Omit for no label filter.',
+        },
       },
       output: toolOutput(),
       async execute(args) {
@@ -1084,6 +1120,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           limit: args.limit,
           offset: args.offset,
           archived: args.archived,
+          label: args.label,
         })
         return { text: renderList(result, args.includeBody === true) }
       },
@@ -1126,6 +1163,10 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           items: { type: 'string' },
           description: 'Optional document references, each "name::path" or a bare path or URL, up to 20.',
         },
+        labels: {
+          type: 'object',
+          description: 'Optional K/V labels (max 12 pairs, key <=40 chars, value <=120 chars), e.g. {"env":"gray","team":"infra"}.',
+        },
       },
       output: toolOutput(),
       async execute(args, exec) {
@@ -1141,6 +1182,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           planStartAt: args.planStartAt,
           planEndAt: args.planEndAt,
           attachments: args.attachments,
+          labels: args.labels,
         })
         const lines = [`Created [${result.task.id}] ${result.task.title} — ${result.task.status}`]
         if (result.task.workspaceId) lines.push(`workspace ${workspaceTitle(result.task.workspaceId)}`)
@@ -1151,7 +1193,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
     {
       name: 'todo_update',
       description: 'Change one note on the user\'s sticky-note wall: its title, body text, status, linked workspace, '
-        + 'planned start or expected end time, and its document attachments. Every field is optional and an empty value '
+        + 'planned start or expected end time, its document attachments and K/V labels. Every field is optional and an empty value '
         + 'is valid — passing clear removes a field and turns the note back into a plain sticky note. '
         + 'Status is limited to planned, active, done and cancelled.',
       parameters: {
@@ -1194,11 +1236,15 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           items: { type: 'string' },
           description: 'Attachment ids to remove, as listed by todo_list.',
         },
+        labels: {
+          type: 'object',
+          description: 'Replace the whole K/V label map (max 12 pairs). Pass {} to clear all labels.',
+        },
       },
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['title', 'note', 'status', 'workspaceId', 'planStartAt', 'planEndAt']) {
+        for (const field of ['title', 'note', 'status', 'workspaceId', 'planStartAt', 'planEndAt', 'labels']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
         for (const field of ['clear', 'addAttachments', 'removeAttachments']) {
@@ -1309,15 +1355,16 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           description: 'Task ids from todo_list, 1-50.',
         },
         status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'], description: 'New status for all listed notes.' },
-        color: { type: 'string', enum: ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac'], description: 'New paper color for all listed notes.' },
+        color: { type: 'string', enum: ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog'], description: 'New paper color for all listed notes.' },
         workspaceId: { type: 'string', description: 'Workspace id to link for all listed notes; empty string unlinks.' },
         planStartAt: { type: 'string', description: 'Planned start ISO date-time for all listed notes; empty string clears.' },
         planEndAt: { type: 'string', description: 'Expected end ISO date-time for all listed notes; empty string clears.' },
+        labels: { type: 'object', description: 'Replace the K/V label map for all listed notes; {} clears.' },
       },
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['status', 'color', 'workspaceId', 'planStartAt', 'planEndAt']) {
+        for (const field of ['status', 'color', 'workspaceId', 'planStartAt', 'planEndAt', 'labels']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
         const result = operations.bulkUpdate({ ids: args.ids, patch })

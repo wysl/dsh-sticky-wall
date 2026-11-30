@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- **标签 K/V**：便签新增 `labels`（≤12 组，键 ≤40 / 值 ≤120 字符）。手动：展开卡「标签 K/V」行编辑（失焦保存）、小卡与列表显示标签 chips；搜索语法 `label:k=v` / `label:k`；组合态新增「分组依据」选择（按状态 / 按标签 K），同状态内按标签值再分堆（无标签单独一堆），堆可整体拖拽。LLM：`todo_create`/`todo_update`/`todo_bulk_update` 支持 `labels`，`todo_list` 支持 `label` 过滤，`describe` 输出标签。
+
 - 纸色扩展至 11 种：新增 peach 桃 / kraft 牛皮 / gray 灰 / tea 茶 / fog 雾；调色板、批量改色、LLM `color` 校验与导入导出同步。
 
 - 能力对齐首批：新增 LLM 工具 `todo_trash`/`todo_empty_trash`/`todo_export`/`todo_import`/`todo_stats`/`todo_duplicate`/`todo_postpone`（按需加载入口现十七个工具）；手动右键新增「复制便签 / 延期 1 天 / 延期 1 周」，均接入 Ctrl+Z 撤销；replace 导入与清空回收站在 LLM 侧需显式 `confirm:true` 闸门。

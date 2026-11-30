@@ -97,6 +97,15 @@ window.__ModuleLoader__.load({
         undoDone: '已撤销上一步操作。',
         ctxArchive: '归档',
         ctxDuplicate: '复制便签',
+        labelsField: '标签 K/V',
+        labelKeyPh: '键',
+        labelValuePh: '值',
+        labelRemove: '删',
+        labelAdd: '加一行',
+        groupBy: '分组依据',
+        groupStatus: '按状态',
+        groupLabel: '按标签',
+        noLabel: '无标签',
         ctxPostpone1: '延期 1 天',
         ctxPostpone7: '延期 1 周',
         duplicated: '已复制：{title}',
@@ -130,7 +139,7 @@ window.__ModuleLoader__.load({
         listWorkspace: '工作区',
         listEnd: '结束',
         listActions: '操作',
-        searchHint: '搜索（支持 status: / workspace:）',
+        searchHint: '搜索（支持 status: / workspace: / label:）',
         remindTitle: '到期提醒',
         remindDesc: '对设了预计结束且仍待完成的便签，在临近 / 到期时弹悬浮提醒。',
         remindEnabled: '启用提醒',
@@ -302,6 +311,15 @@ window.__ModuleLoader__.load({
         undoDone: 'Last action undone.',
         ctxArchive: 'Archive',
         ctxDuplicate: 'Duplicate',
+        labelsField: 'Labels K/V',
+        labelKeyPh: 'key',
+        labelValuePh: 'value',
+        labelRemove: 'del',
+        labelAdd: 'add row',
+        groupBy: 'Group by',
+        groupStatus: 'By status',
+        groupLabel: 'By label',
+        noLabel: 'no label',
         ctxPostpone1: 'Postpone 1 day',
         ctxPostpone7: 'Postpone 1 week',
         duplicated: 'Duplicated: {title}',
@@ -335,7 +353,7 @@ window.__ModuleLoader__.load({
         listWorkspace: 'Workspace',
         listEnd: 'Due',
         listActions: 'Actions',
-        searchHint: 'Search (status: / workspace: supported)',
+        searchHint: 'Search (status: / workspace: / label: supported)',
         remindTitle: 'Due reminders',
         remindDesc: 'Floating reminders for pending notes with an expected end, when near / past due.',
         remindEnabled: 'Enable reminders',
@@ -563,6 +581,14 @@ window.__ModuleLoader__.load({
       .todo-note-title{flex:none;margin:0 0 5px;font-size:15px;line-height:1.35;font-weight:650;letter-spacing:.1px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--todo-ink)}
       .todo-note-body{flex:1;min-height:0;margin:0;padding:0 2px 0 0;font-size:13px;line-height:1.6;color:var(--todo-ink-soft);overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-width:none}
       .todo-note-body::-webkit-scrollbar{display:none}
+      .todo-note-labels{flex:none;display:flex;gap:4px;overflow:hidden;height:16px;margin-top:4px}
+      .todo-label-chip{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;border:1px solid var(--todo-paper-line);color:var(--todo-ink-faint);font-size:10px;line-height:14px}
+      .todo-labelrows{display:flex;flex-direction:column;gap:6px}
+      .todo-labelrow{display:flex;gap:6px;align-items:center}
+      .todo-labelrow input{box-sizing:border-box;height:28px;padding:0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;min-width:0;color-scheme:light}
+      .todo-labelrow input.k{flex:0 0 34%}
+      .todo-labelrow input.v{flex:1}
+      .todo-groupselect{box-sizing:border-box;height:32px;padding:0 8px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
       .todo-note-body::-webkit-scrollbar{width:5px}
       .todo-note-body::-webkit-scrollbar-thumb{background:rgba(120,100,60,.22);border-radius:3px}
       .todo-note-body::-webkit-scrollbar-thumb:hover{background:rgba(120,100,60,.4)}
@@ -965,14 +991,15 @@ window.__ModuleLoader__.load({
 
     /** 解析 status:<v> / workspace:<v> token，剩余为自由文本。 */
     function parseQuery(raw) {
-      const out = { status: null, workspace: null, text: '' }
+      const out = { status: null, workspace: null, label: null, text: '' }
       const rest = []
       for (const token of String(raw || '').trim().split(/\s+/)) {
         if (!token) continue
-        const m = /^(status|workspace):(.*)$/i.exec(token)
+        const m = /^(status|workspace|label):(.*)$/i.exec(token)
         if (m && m[2]) {
           if (m[1].toLowerCase() === 'status') out.status = m[2].toLowerCase()
-          else out.workspace = m[2].toLowerCase()
+          else if (m[1].toLowerCase() === 'workspace') out.workspace = m[2].toLowerCase()
+          else out.label = m[2].trim()
         } else rest.push(token)
       }
       out.text = rest.join(' ')
@@ -1414,7 +1441,7 @@ window.__ModuleLoader__.load({
       const inverse = (t) => ({
         title: t.title, note: t.note, status: t.status, color: t.color,
         workspaceId: t.workspaceId, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
-        x: t.x, y: t.y, attachments: t.attachments,
+        x: t.x, y: t.y, attachments: t.attachments, labels: t.labels,
       })
       s.update = async (id, patch) => {
         const prev = snap().find((t) => t.id === id)
@@ -1871,6 +1898,9 @@ window.__ModuleLoader__.load({
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
+        Object.keys(task.labels || {}).length > 0 ? h('div', { className: 'todo-note-labels' },
+          ...Object.entries(task.labels).slice(0, 3).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k)),
+          Object.keys(task.labels).length > 3 ? h('span', { className: 'todo-label-chip' }, `+${Object.keys(task.labels).length - 3}`) : null) : null,
         (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
           task.archived
             ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (when ? ' · ' + when : '')
@@ -1892,6 +1922,15 @@ window.__ModuleLoader__.load({
       const [confirmDelete, setConfirmDelete] = React.useState(false)
       const [position, setPosition] = React.useState({ x: task.x ?? 8, y: task.y ?? 8 })
       const [maxH, setMaxH] = React.useState(null)
+      const [labelRows, setLabelRows] = React.useState(() => Object.entries(task.labels || {}))
+      function commitLabels(rows) {
+        const obj = {}
+        for (const [k, v] of rows) {
+          const key = String(k).trim()
+          if (key) obj[key] = v
+        }
+        void store.update(task.id, { labels: obj })
+      }
       const [dragging, setDragging] = React.useState(false)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -2327,6 +2366,22 @@ window.__ModuleLoader__.load({
             'aria-pressed': task.status === value ? 'true' : 'false',
             onClick: () => { void patch({ status: value }) },
           }, h('i', { className: 'dot' }), t('status' + value.charAt(0).toUpperCase() + value.slice(1))))),
+        h('details', { className: 'todo-details' },
+          h('summary', null, t('labelsField')),
+          h('div', { className: 'todo-labelrows' },
+            ...labelRows.map(([k, v], i) => h('div', { key: i, className: 'todo-labelrow' },
+              h('input', {
+                className: 'k', value: k, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'),
+                onChange: (e) => { const rows = labelRows.slice(); rows[i] = [e.target.value, v]; setLabelRows(rows) },
+                onBlur: () => commitLabels(labelRows),
+              }),
+              h('input', {
+                className: 'v', value: v, placeholder: t('labelValuePh'), 'aria-label': t('labelValuePh'),
+                onChange: (e) => { const rows = labelRows.slice(); rows[i] = [k, e.target.value]; setLabelRows(rows) },
+                onBlur: () => commitLabels(labelRows),
+              }),
+              h('button', { type: 'button', className: 'todo-mini danger', onClick: () => { const rows = labelRows.filter((_, j) => j !== i); setLabelRows(rows); commitLabels(rows) } }, t('labelRemove')))),
+            h('button', { type: 'button', className: 'todo-mini', onClick: () => setLabelRows(labelRows.concat([['', '']])) }, t('labelAdd')))),
         h('details', { className: 'todo-details' },
           h('summary', null, t('moreFields')),
           h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
@@ -2884,7 +2939,10 @@ window.__ModuleLoader__.load({
                 onChange: () => onToggleSelect(task.id),
                 'aria-label': task.title,
               })),
-              h('td', null, h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) }, task.title || t('titlePlaceholder'))),
+              h('td', null,
+                h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) }, task.title || t('titlePlaceholder')),
+                Object.keys(task.labels || {}).length > 0 ? h('span', { className: 'todo-note-labels', style: { display: 'inline-flex', marginLeft: 6, height: 14, verticalAlign: 'middle' } },
+                  ...Object.entries(task.labels).slice(0, 2).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k))) : null),
               h('td', null, h('select', {
                 value: task.status,
                 'aria-label': t('listStatus'),
@@ -2915,7 +2973,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -2945,7 +3003,7 @@ window.__ModuleLoader__.load({
         if (!d) return
         if (d.active) {
           suppressClickRef.current = Date.now()
-          if (onMovePile) onMovePile(status, Math.round(d.dx), Math.round(d.dy))
+          if (onMovePile) onMovePile(pileKey || status, Math.round(d.dx), Math.round(d.dy))
         }
       }
       React.useEffect(() => {
@@ -2999,7 +3057,7 @@ window.__ModuleLoader__.load({
             onDragStart: () => {},
             onDragEnd: () => {},
           })),
-        h('span', { className: 'todo-pile-badge', title: t('pileTip') }, `${idx + 1}/${len}`))
+        h('span', { className: 'todo-pile-badge', title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, `${idx + 1}/${len}`))
     }
 
     // ---------------------------------------------------------------- 主面板
@@ -3030,6 +3088,7 @@ window.__ModuleLoader__.load({
       const [showArchived, setShowArchived] = React.useState(false)
       const [stackMode, setStackMode] = React.useState(false)
       const [pileIndex, setPileIndex] = React.useState({})
+      const [groupKey, setGroupKey] = React.useState(null)
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
       const pointerY = React.useRef(null)
@@ -3105,6 +3164,14 @@ window.__ModuleLoader__.load({
         if (parsed.status && task.status !== parsed.status) return false
         if (!inArchiveScope(task)) return false
         if (!matchWorkspace(task)) return false
+        if (parsed.label) {
+          const eq = parsed.label.indexOf('=')
+          const k = eq >= 0 ? parsed.label.slice(0, eq) : parsed.label
+          const v = eq >= 0 ? parsed.label.slice(eq + 1) : null
+          const labels = task.labels || {}
+          if (!Object.prototype.hasOwnProperty.call(labels, k)) return false
+          if (v !== null && String(labels[k]) !== v) return false
+        }
         if (!freeText) return true
         const needle = freeText.toLowerCase()
         return task.title.toLowerCase().includes(needle)
@@ -3156,15 +3223,33 @@ window.__ModuleLoader__.load({
       }
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
+      const labelKeys = []
+      for (const task of tasks) {
+        for (const k of Object.keys(task.labels || {})) {
+          if (labelKeys.indexOf(k) < 0 && labelKeys.length < 8) labelKeys.push(k)
+        }
+      }
       const pileGroups = stackMode
-        ? ['planned', 'done', 'cancelled']
-          .map((status) => {
-            const items = sortedVisible.filter((x) => x.status === status)
-            if (items.length === 0) return null
+        ? ['planned', 'done', 'cancelled'].flatMap((status) => {
+          const statusItems = sortedVisible.filter((x) => x.status === status)
+          if (statusItems.length === 0) return []
+          const buckets = new Map()
+          if (groupKey) {
+            for (const item of statusItems) {
+              const value = Object.prototype.hasOwnProperty.call(item.labels || {}, groupKey) ? String(item.labels[groupKey]) : ''
+              if (!buckets.has(value)) buckets.set(value, [])
+              buckets.get(value).push(item)
+            }
+          } else {
+            buckets.set('', statusItems)
+          }
+          return [...buckets.entries()].map(([value, items]) => {
             const xs = items.map((t) => displayPos[t.id].x)
             const ys = items.map((t) => displayPos[t.id].y)
             return {
+              key: groupKey ? `${status}|${value}` : status,
               status,
+              value,
               items,
               anchor: {
                 x: Math.max(8, Math.min(Math.min(...xs), canvasWidth - NOTE_W - 22)),
@@ -3172,12 +3257,18 @@ window.__ModuleLoader__.load({
               },
             }
           })
-          .filter(Boolean)
+        })
         : []
-      function pileMove(status, dx, dy) {
-        const g = pileGroups.find((x) => x.status === status)
+      function pileMove(key, dx, dy) {
+        const g = pileGroups.find((x) => x.key === key)
         if (!g) return
         void store.arrange(g.items.map((t) => ({ id: t.id, x: (t.x ?? 24) + dx, y: (t.y ?? 24) + dy })))
+      }
+      if (groupKey && pileGroups.length > 0) {
+        const cols = Math.max(1, Math.floor((canvasWidth - 48 + 28) / (NOTE_W + 28)))
+        pileGroups.forEach((g, i) => {
+          g.anchor = { x: 24 + (i % cols) * (NOTE_W + 28), y: 24 + Math.floor(i / cols) * (NOTE_H + 28) }
+        })
       }
       const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
 
@@ -3488,6 +3579,15 @@ window.__ModuleLoader__.load({
             title: stackMode ? t('stackScatterTip') : t('stackGroupTip'),
             onClick: () => setStackMode(!stackMode),
           }, stackMode ? t('stackGroup') : t('stackScatter')),
+          stackMode ? h('select', {
+            className: 'todo-groupselect',
+            value: groupKey || '',
+            'aria-label': t('groupBy'),
+            title: t('groupBy'),
+            onChange: (event) => setGroupKey(event.target.value || null),
+          },
+            h('option', { value: '' }, t('groupStatus')),
+            ...labelKeys.map((k) => h('option', { key: k, value: k }, `${t('groupLabel')} ${k}`))) : null,
           h('button', {
             type: 'button',
             className: 'todo-btn ghost icon',
@@ -3532,11 +3632,13 @@ window.__ModuleLoader__.load({
             onDragEnd: endDragScroll,
           })),
           ...pileGroups.map((g) => h(NotePile, {
-            key: `pile-${g.status}`,
+            key: `pile-${g.key}`,
             status: g.status,
+            pileKey: g.key,
+            groupLabel: groupKey ? (g.value || t('noLabel')) : null,
             items: g.items.map((t) => ({ ...t, x: displayPos[t.id].x, y: displayPos[t.id].y })),
-            index: pileIndex[g.status] || 0,
-            onCycle: (dir) => setPileIndex((prev) => ({ ...prev, [g.status]: ((prev[g.status] || 0) + dir + g.items.length) % g.items.length })),
+            index: pileIndex[g.key] || 0,
+            onCycle: (dir) => setPileIndex((prev) => ({ ...prev, [g.key]: ((prev[g.key] || 0) + dir + g.items.length) % g.items.length })),
             t,
             canvasWidth,
             query: freeText,

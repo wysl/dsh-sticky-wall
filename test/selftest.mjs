@@ -315,6 +315,16 @@ const trashText = (await trashTool.execute({}, {})).text
 check('todo_trash 列表', typeof trashText === 'string', trashText.slice(0, 60))
 const newColor = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { color: 'kraft' } })
 check('新纸色 kraft 可用', newColor.body?.data?.task?.color === 'kraft', JSON.stringify(newColor.body).slice(0, 120))
+const labSet = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { labels: { env: 'gray', team: 'infra' } } })
+check('标签 K/V 设定', labSet.body?.data?.task?.labels?.env === 'gray', JSON.stringify(labSet.body?.data?.task?.labels))
+const labList = await callRoute('/tasks', 'GET')
+const labTool = agentRegistered.find((tool) => tool.name === 'todo_list')
+const labText = (await labTool.execute({ status: 'all', label: 'env=gray' }, {})).text
+check('todo_list label=k=v 查询', labText.includes('todo_imp1'), labText.slice(0, 120))
+const labNone = (await labTool.execute({ status: 'all', label: 'env=prod' }, {})).text
+check('todo_list label 不匹配排除', !labNone.includes('todo_imp1'), labNone.slice(0, 120))
+const labKeyOnly = (await labTool.execute({ status: 'all', label: 'team' }, {})).text
+check('todo_list label=key 存在性', labKeyOnly.includes('todo_imp1'), labKeyOnly.slice(0, 120))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
 const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text
