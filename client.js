@@ -449,7 +449,7 @@ window.__ModuleLoader__.load({
         --todo-paper-line-strong:rgba(120,100,60,.32);
         box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;
         overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);
-        font-size:14px;line-height:1.6;container-type:inline-size;
+        font-size:14px;line-height:1.6;container-type:inline-size;color-scheme:light dark;
       }
       .todo-topbar{
         position:relative;z-index:30;flex:none;display:flex;flex-wrap:wrap;align-items:center;
@@ -489,7 +489,7 @@ window.__ModuleLoader__.load({
         .todo-btn.icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
         .todo-btn.danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
       }
-      .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background-image:radial-gradient(var(--dsw-alias-border-l1) 1px, transparent 1px);background-size:22px 22px;background-position:-1px -1px}
+      .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background-color:light-dark(#dcbd90,#3e3126);background-image:radial-gradient(light-dark(rgba(120,84,40,.20),rgba(0,0,0,.28)) 1px,transparent 1.3px),radial-gradient(light-dark(rgba(255,244,214,.28),rgba(255,235,200,.07)) 1px,transparent 1.4px),radial-gradient(light-dark(rgba(146,104,52,.14),rgba(0,0,0,.20)) 1.5px,transparent 2.2px);background-size:22px 22px,34px 34px,47px 47px;background-position:0 0,11px 7px,5px 19px;box-shadow:inset 0 0 46px light-dark(rgba(90,60,25,.14),rgba(0,0,0,.35))}
       .todo-canvas{position:relative;min-width:100%;min-height:100%}
       .todo-notice{margin:8px 20px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
       .todo-error{margin:8px 20px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}
