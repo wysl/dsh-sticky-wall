@@ -1960,14 +1960,12 @@ window.__ModuleLoader__.load({
         onPointerCancel: handlePointerUp,
         onContextMenu: (event) => { if (onContextMenu) onContextMenu(event) },
         onClick: (event) => {
-          if (!draggingEnabled) return
           if (Date.now() - suppressClickRef.current < 300) return
           if (event.target.closest('.todo-tag')) return
           if ((event.ctrlKey || event.metaKey) && onToggleSelect) { onToggleSelect(task.id); return }
           onOpen()
         },
         onKeyDown: (event) => {
-          if (!draggingEnabled) return
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
             onOpen()
