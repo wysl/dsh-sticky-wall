@@ -89,7 +89,6 @@ window.__ModuleLoader__.load({
         stackScatterTip: '恢复自由摆放',
         pileTip: '在标题处滚动滚轮切换下一张',
         more: '更多',
-        chipsMore: '更多状态',
         pasteEmpty: '剪贴板为空。',
         pasteFail: '无法读取剪贴板。',
         viewWall: '墙',
@@ -130,7 +129,7 @@ window.__ModuleLoader__.load({
         previewLoad: '加载中…',
         previewFail: '无法加载附件。',
         dropStatus: '已移到 {status}',
-        kbdHint: '快捷键：/ 搜索 · n 新建 · e 编辑 · Delete 删除 · t 整理 · g 组合',
+        kbdHint: '快捷键：/ 搜索 · n 新建 · e 编辑 · Delete 删除',
         collapse: '收起',
         quickHint: '双击标题/正文编辑 · 点空白收起',
         title: '便签墙',
@@ -276,7 +275,6 @@ window.__ModuleLoader__.load({
         stackScatterTip: 'Back to free placement',
         pileTip: 'Wheel on the title to cycle notes',
         more: 'More',
-        chipsMore: 'More statuses',
         pasteEmpty: 'Clipboard is empty.',
         pasteFail: 'Cannot read clipboard.',
         viewWall: 'Wall',
@@ -317,7 +315,7 @@ window.__ModuleLoader__.load({
         previewLoad: 'Loading…',
         previewFail: 'Cannot load attachment.',
         dropStatus: 'Moved to {status}',
-        kbdHint: 'Keys: / search · n new · e edit · Delete delete · t tidy · g stack',
+        kbdHint: 'Keys: / search · n new · e edit · Delete delete',
         collapse: 'Collapse',
         quickHint: 'Double-click title/body to edit · click blank to collapse',
         title: 'Sticky wall',
@@ -457,6 +455,8 @@ window.__ModuleLoader__.load({
       .todo-chip[data-status="done"] .dot{background:var(--dsw-alias-state-done-primary)}
       .todo-chip[data-status="cancelled"] .dot{background:var(--dsw-alias-label-tertiary)}
       .todo-chip .n{color:var(--dsw-alias-label-tertiary);font-weight:400;font-variant-numeric:tabular-nums}
+      .todo-chip-archive{border-left:1px solid var(--dsw-alias-border-l1);margin-left:2px;padding-left:9px}
+      .todo-chip-archive[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}
       .todo-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 12px;border:1px solid transparent;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;transition:background-color .12s}
       .todo-btn:disabled{cursor:not-allowed;opacity:.4}
       .todo-btn.ghost:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
@@ -2716,7 +2716,6 @@ window.__ModuleLoader__.load({
       const [ctxMenu, setCtxMenu] = React.useState(null)
       const [blankMenu, setBlankMenu] = React.useState(null)
       const [moreMenu, setMoreMenu] = React.useState(null)
-      const [chipsMore, setChipsMore] = React.useState(null)
       const [pendingTextEdit, setPendingTextEdit] = React.useState(null)
       const [viewport, setViewport] = React.useState({ top: 0, height: 800 })
       const [view, setView] = React.useState('wall')
@@ -2978,17 +2977,17 @@ window.__ModuleLoader__.load({
       }, [blankMenu])
 
       React.useEffect(() => {
-        if (!moreMenu && !chipsMore) return undefined
-        const onKey = (event) => { if (event.key === 'Escape') { setMoreMenu(null); setChipsMore(null) } }
+        if (!moreMenu) return undefined
+        const onKey = (event) => { if (event.key === 'Escape') setMoreMenu(null) }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-      }, [moreMenu, chipsMore])
+      }, [moreMenu])
 
       // 键盘流：/ 搜索、n 新建、e 编辑、Delete 删除；守卫墙可见且焦点不在输入控件。
       const keyStateRef = React.useRef(null)
-      keyStateRef.current = { byFilter, renderTasks, visibleIds, editingId, selectedIds, stackMode }
+      keyStateRef.current = { byFilter, renderTasks, visibleIds, editingId, selectedIds }
       const actionsRef = React.useRef(null)
-      actionsRef.current = { createNote, removeNote, arrange, toggleStack: () => setStackMode((v) => !v) }
+      actionsRef.current = { createNote, removeNote }
       React.useEffect(() => {
         const onKey = (event) => {
           const root = scrollRef.current && scrollRef.current.closest('.todo-root')
@@ -3013,12 +3012,6 @@ window.__ModuleLoader__.load({
           } else if (event.key === 'Delete') {
             const id = st.editingId || st.selectedIds[0]
             if (id) { event.preventDefault(); act.removeNote(id) }
-          } else if (event.key === 't') {
-            event.preventDefault()
-            void act.arrange()
-          } else if (event.key === 'g') {
-            event.preventDefault()
-            act.toggleStack()
           }
         }
         window.addEventListener('keydown', onKey)
@@ -3094,18 +3087,10 @@ window.__ModuleLoader__.load({
 
       const editing = editingId ? tasks.find((task) => task.id === editingId) : null
 
-      const primaryChips = [
+      const chips = [
         { status: 'all', label: t('filterAll') },
-        { status: 'planned', label: t('statusPlanned') },
-        { status: 'active', label: t('statusActive') },
+        ...STATUSES.map((status) => ({ status, label: t('status' + status.charAt(0).toUpperCase() + status.slice(1)) })),
       ]
-      const extraChips = [
-        { status: 'done', label: t('statusDone') },
-        { status: 'cancelled', label: t('statusCancelled') },
-      ]
-      const chips = (filter === 'done' || filter === 'cancelled')
-        ? primaryChips.concat(extraChips.filter((c) => c.status === filter))
-        : primaryChips
 
       const topbar = h('div', { className: 'todo-topbar' },
         h('div', { className: 'todo-tools' },
@@ -3135,17 +3120,22 @@ window.__ModuleLoader__.load({
               h('span', { className: 'n' }, String(counts[chip.status] || 0)))),
             h('button', {
               type: 'button',
-              className: 'todo-chip',
-              'aria-label': t('chipsMore'),
-              title: t('chipsMore'),
-              onClick: (event) => {
-                const r = event.currentTarget.getBoundingClientRect()
-                setChipsMore({ x: r.left, y: r.bottom + 4 })
-              },
-            }, '…')),
+              className: 'todo-chip todo-chip-archive',
+              'aria-pressed': showArchived ? 'true' : 'false',
+              title: (showArchived ? t('archiveHide') : t('archiveShow')) + ` (${archivedCount})`,
+              onClick: () => setShowArchived(!showArchived),
+            }, t('archive'), h('span', { className: 'n' }, String(archivedCount)))),
           h('div', { className: 'todo-viewtoggle', role: 'group', 'aria-label': t('viewToggle') },
             h('button', { type: 'button', 'aria-pressed': view === 'wall' ? 'true' : 'false', onClick: () => setView('wall') }, t('viewWall')),
             h('button', { type: 'button', 'aria-pressed': view === 'list' ? 'true' : 'false', onClick: () => setView('list') }, t('viewList'))),
+          h('button', { type: 'button', className: 'todo-boxbtn', onClick: () => { void arrange() } }, t('arrange')),
+          h('button', {
+            type: 'button',
+            className: 'todo-boxbtn',
+            'aria-pressed': stackMode ? 'true' : 'false',
+            title: stackMode ? t('stackScatterTip') : t('stackGroupTip'),
+            onClick: () => setStackMode(!stackMode),
+          }, stackMode ? t('stackScatter') : t('stackGroup')),
           h('button', {
             type: 'button',
             className: 'todo-btn ghost icon',
@@ -3349,31 +3339,9 @@ window.__ModuleLoader__.load({
             style: { left: `${Math.max(8, moreMenu.x - 190)}px`, top: `${moreMenu.y}px` },
             onClick: (event) => event.stopPropagation(),
           },
-            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', 'aria-pressed': showArchived ? 'true' : 'false', onClick: () => { setShowArchived(!showArchived); setMoreMenu(null) } },
-              t('archive'), h('span', { className: 'n' }, String(archivedCount))),
-            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); void arrange() } },
-              t('arrange'), h('span', { className: 'arrow' }, 'T')),
-            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', 'aria-pressed': stackMode ? 'true' : 'false', onClick: () => { setStackMode(!stackMode); setMoreMenu(null) } },
-              stackMode ? t('stackScatter') : t('stackGroup'), h('span', { className: 'arrow' }, 'G')),
-            h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setTrashOpen(true) } },
               t('trash'), snapshot.trashCount ? h('span', { className: 'n' }, String(snapshot.trashCount)) : null),
-            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setSettingsOpen(true) } }, t('settings')))) : null,
-        chipsMore ? h('div', { className: 'todo-ctx-overlay', onClick: () => setChipsMore(null) },
-          h('div', {
-            className: 'todo-ctx',
-            role: 'menu',
-            style: { left: `${chipsMore.x}px`, top: `${chipsMore.y}px` },
-            onClick: (event) => event.stopPropagation(),
-          },
-            ...extraChips.map((chip) => h('button', {
-              key: chip.status,
-              type: 'button',
-              className: 'todo-ctx-item',
-              role: 'menuitem',
-              'aria-pressed': filter === chip.status ? 'true' : 'false',
-              onClick: () => { setFilter(chip.status); setChipsMore(null) },
-            }, h('i', { className: 'dot', 'data-status': chip.status }), chip.label, h('span', { className: 'n' }, String(counts[chip.status] || 0)))))) : null)
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setSettingsOpen(true) } }, t('settings')))) : null)
     }
 
     // ---------------------------------------------------------------- 入口按钮与右栏面板
