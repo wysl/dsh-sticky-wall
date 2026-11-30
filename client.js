@@ -453,7 +453,7 @@ window.__ModuleLoader__.load({
       }
       .todo-topbar{
         position:relative;z-index:30;flex:none;display:flex;flex-wrap:wrap;align-items:center;
-        gap:8px 12px;padding:12px 20px;border-bottom:1px solid var(--dsw-alias-border-l1);
+        gap:8px 12px;padding:12px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);
         background:var(--dsw-alias-bg-base);
       }
       .todo-brand{display:flex;align-items:center;gap:8px;margin-right:0;min-width:0}
@@ -702,7 +702,7 @@ window.__ModuleLoader__.load({
       @keyframes todo-note-out{to{opacity:0;scale:.9}}
       @keyframes todo-dot-pulse{0%{scale:1}45%{scale:1.7}100%{scale:1}}
       @media (max-width:900px){.todo-search{width:150px}.todo-brand .sub{display:none}}
-      @media (max-width:720px){.todo-topbar{padding:10px 14px}.todo-statusbar{padding:8px 14px}}
+      @media (max-width:720px){.todo-topbar{padding:10px 10px}.todo-statusbar{padding:8px 14px}}
       .todo-bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;animation:todo-fade .15s ease}
       .todo-bulkbar select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
       .todo-bulkbar .n{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
@@ -739,7 +739,7 @@ window.__ModuleLoader__.load({
       @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{translate:none}}
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
-        .todo-topbar{padding:10px 12px;gap:6px 8px}
+        .todo-topbar{padding:10px 10px;gap:6px 8px}
         .todo-search{width:140px}
         .todo-tools{flex-wrap:nowrap}
         .todo-chips{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
@@ -3362,9 +3362,6 @@ window.__ModuleLoader__.load({
         h('span', { className: 'todo-status-hint' }, t('wallHint')),
         h('span', { className: 'sep', 'aria-hidden': true }),
         h('span', { className: 'todo-status-hint' }, t('kbdHint')),
-        h('span', { className: 'sep', 'aria-hidden': true }),
-        h('span', { className: 'state' },
-          `${tasks.length} · ${t('statusPlanned')} ${counts.planned} · ${t('statusActive')} ${counts.active} · ${t('statusDone')} ${counts.done} · ${t('statusCancelled')} ${counts.cancelled}`),
         h('span', { className: 'spacer' }),
         h('button', {
           type: 'button',
@@ -3786,12 +3783,28 @@ window.__ModuleLoader__.load({
         order: 42,
       }, GeneralSettingsRow))
 
+      // 老版本 DSH（无右栏服务）降级：左导航 + 主面板，保证墙可达。
+      let legacyDisposers = []
+      const hasRight = typeof ctx.get === 'function' && !!ctx.get('sidebarRightTabs')
+      if (!hasRight) {
+        legacyDisposers.push(slots.inject('sidebar.panellist', () => slots.register({
+          name: 'sidebar.panellist', id: PANEL_ID, order: 5, label: () => t('nav'),
+        }, () => h(NoteIcon, { size: 16 }))))
+        legacyDisposers.push(slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, PaneBody)))
+      }
+      ctx.effect(() => () => {
+        legacyDisposers.forEach((d) => { try { d() } catch { /* 撤销不能抛错 */ } })
+        legacyDisposers = []
+      }, 'todo-wall: legacy cleanup')
+
       // 右栏标签页：便签墙开在右侧栏，不盖住主对话区。服务缺失时只保留入口按钮以外的贡献。
       if (typeof ctx.inject === 'function') {
         ctx.inject(['sidebarRight', 'sidebarRightTabs'], (scope) => {
           const right = scope.sidebarRight
           const tabs = scope.sidebarRightTabs
           if (!right || !tabs || typeof tabs.register !== 'function' || typeof right.openTab !== 'function') return
+          legacyDisposers.forEach((d) => { try { d() } catch { /* 撤销不能抛错 */ } })
+          legacyDisposers = []
           scope.effect(() => {
             openRight = () => {
               try { right.openTab(PANEL_ID) } catch (error) { console.warn('[todo-wall] open right pane', error) }
