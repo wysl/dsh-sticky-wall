@@ -612,7 +612,7 @@ window.__ModuleLoader__.load({
       .todo-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(24px,var(--dsh-frame-overlay-top,24px)) 24px}
       .todo-editor-modal{position:relative;z-index:1;display:flex;max-height:86vh;overflow:auto}
       .todo-mask{position:absolute;inset:var(--dsh-frame-chrome-top,0px) 0 0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:todo-fade var(--ds-transition-duration) var(--ds-ease-in-out)}
-      .todo-dialog{position:relative;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;width:min(440px,100%);max-height:100%;padding:0 0 24px;overflow:hidden;border:0;border-radius:var(--dsw-radius-panel);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);animation:todo-fade var(--ds-transition-duration) var(--ds-ease-in-out)}
+      .todo-dialog{position:relative;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;width:min(560px,100%);max-height:100%;padding:0 0 24px;overflow:hidden;border:0;border-radius:var(--dsw-radius-panel);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);animation:todo-fade var(--ds-transition-duration) var(--ds-ease-in-out)}
       .todo-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:22px 14px 12px 24px}
       .todo-dialog-title{margin:0;font-size:16px;line-height:24px;font-weight:500;color:var(--dsw-alias-label-primary)}
       .todo-dialog-close{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
@@ -620,6 +620,14 @@ window.__ModuleLoader__.load({
       .todo-dialog-body{display:flex;flex-direction:column;gap:16px;min-height:0;padding:0 24px;overflow:auto;overscroll-behavior:contain}
       .todo-dialog-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:20px 24px 0}
       .todo-setting{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+      .todo-set{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l1)}
+      .todo-set:first-child{border-top:0;padding-top:0}
+      .todo-set-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      .todo-set-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      .todo-tool-pills{display:flex;flex-wrap:wrap;gap:6px}
+      .todo-tool-pills code{padding:2px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
+      .todo-remind-grid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary)}
+      .todo-remind-grid input,.todo-remind-grid select{box-sizing:border-box;width:100%;height:28px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
       .todo-setting-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
       .todo-setting-title{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
       .todo-setting-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
@@ -2367,35 +2375,18 @@ window.__ModuleLoader__.load({
               onClick: onClose,
             }, h(CloseIcon))),
           h('div', { className: 'todo-dialog-body' },
-            h('div', { className: 'todo-setting' },
-              h('div', { className: 'todo-setting-copy' },
+            h('section', { className: 'todo-set' },
+              h('div', { className: 'todo-set-head' },
                 h('span', { className: 'todo-setting-title' }, t('llmTitle')),
-                h('p', { className: 'todo-setting-desc' }, t('llmHelp')),
-                h('span', { className: 'todo-label' }, t('llmToolsLabel')),
-                h('ul', { className: 'todo-tool-list' },
-                  h('li', null, t('toolLoader')),
-                  h('li', null, 'todo_list'),
-                  h('li', null, 'todo_create'),
-                  h('li', null, 'todo_update'),
-                  h('li', null, 'todo_split'),
-                  h('li', null, 'todo_delete'),
-                  h('li', null, 'todo_restore'),
-                  h('li', null, 'todo_bulk_update'),
-                  h('li', null, 'todo_arrange'))),
-              h(Switch, { checked: enabled, onChange: toggle, disabled: busy, label: t('llmTitle') })),
-            h('div', { className: 'todo-setting' },
-              h('div', { className: 'todo-setting-copy' },
-                h('span', { className: 'todo-setting-title' }, t('backupTitle')),
-                h('p', { className: 'todo-setting-desc' }, t('backupDesc')),
-                h('select', {
-                  value: importMode,
-                  'aria-label': t('importMode'),
-                  onChange: (event) => setImportMode(event.target.value),
-                  style: { height: '28px' },
-                },
-                  h('option', { value: 'merge' }, t('importMerge')),
-                  h('option', { value: 'replace' }, t('importReplace')))),
-              h('div', { className: 'todo-general-control' },
+                h(Switch, { checked: enabled, onChange: toggle, disabled: busy, label: t('llmTitle') })),
+              h('p', { className: 'todo-setting-desc' }, t('llmHelp')),
+              h('div', { className: 'todo-tool-pills' },
+                ...[t('toolLoader'), 'todo_list', 'todo_create', 'todo_update', 'todo_split', 'todo_delete', 'todo_restore', 'todo_bulk_update', 'todo_arrange'].map((name) => h('code', { key: name }, name)))),
+            h('section', { className: 'todo-set' },
+              h('div', { className: 'todo-set-head' },
+                h('span', { className: 'todo-setting-title' }, t('backupTitle'))),
+              h('p', { className: 'todo-setting-desc' }, t('backupDesc')),
+              h('div', { className: 'todo-set-row' },
                 h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void doExport() } }, t('exportWall')),
                 h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: doExportMd }, t('exportMd')),
                 h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: doExportCsv }, t('exportCsv')),
@@ -2409,49 +2400,57 @@ window.__ModuleLoader__.load({
                       if (file) void doImport(file)
                       event.target.value = ''
                     },
-                  })))),
-            h('div', { className: 'todo-setting' },
-              h('div', { className: 'todo-setting-copy' },
+                  })),
+                h('select', {
+                  value: importMode,
+                  'aria-label': t('importMode'),
+                  onChange: (event) => setImportMode(event.target.value),
+                  style: { height: '28px' },
+                },
+                  h('option', { value: 'merge' }, t('importMerge')),
+                  h('option', { value: 'replace' }, t('importReplace'))))),
+            h('section', { className: 'todo-set' },
+              h('div', { className: 'todo-set-head' },
                 h('span', { className: 'todo-setting-title' }, t('remindTitle')),
-                h('p', { className: 'todo-setting-desc' }, t('remindDesc')),
-                h('div', { className: 'todo-remind-grid' },
-                  h('label', null,
-                    t('remindLead'),
-                    h('select', {
-                      value: String(remind.leadMinutes),
-                      onChange: (event) => { void saveRemind({ leadMinutes: Number(event.target.value) }) },
-                    },
-                      ...[15, 30, 60, 120, 1440].map((m) => h('option', { key: m, value: String(m) }, `${m} min`)))),
-                  h('label', null,
-                    t('remindSoon'),
-                    h('input', {
-                      type: 'number', min: 1, value: remind.soonMin,
-                      onChange: (event) => { void saveRemind({ soonMin: Math.max(1, Number(event.target.value) || 1) }) },
-                    })),
-                  h('label', null,
-                    t('remindOverdue'),
-                    h('input', {
-                      type: 'number', min: 1, value: remind.overdueMin,
-                      onChange: (event) => { void saveRemind({ overdueMin: Math.max(1, Number(event.target.value) || 1) }) },
-                    })),
-                  h('label', null,
-                    t('remindRe'),
-                    h('input', {
-                      type: 'number', min: 1, value: remind.reRemindHours,
-                      onChange: (event) => { void saveRemind({ reRemindHours: Math.max(1, Number(event.target.value) || 1) }) },
-                    })),
-                  h('label', null,
-                    t('remindCheck'),
-                    h('input', {
-                      type: 'number', min: 1, value: remind.checkMin,
-                      onChange: (event) => { void saveRemind({ checkMin: Math.max(1, Number(event.target.value) || 1) }) },
-                    })))),
-              h(Switch, {
-                checked: remind.enabled !== false,
-                onChange: (next) => { void saveRemind({ enabled: next }) },
-                disabled: busy,
-                label: t('remindEnabled'),
-              })),
+                h(Switch, {
+                  checked: remind.enabled !== false,
+                  onChange: (next) => { void saveRemind({ enabled: next }) },
+                  disabled: busy,
+                  label: t('remindEnabled'),
+                })),
+              h('p', { className: 'todo-setting-desc' }, t('remindDesc')),
+              h('div', { className: 'todo-remind-grid' },
+                h('label', null,
+                  t('remindLead'),
+                  h('select', {
+                    value: String(remind.leadMinutes),
+                    onChange: (event) => { void saveRemind({ leadMinutes: Number(event.target.value) }) },
+                  },
+                    ...[15, 30, 60, 120, 1440].map((m) => h('option', { key: m, value: String(m) }, `${m} min`)))),
+                h('label', null,
+                  t('remindSoon'),
+                  h('input', {
+                    type: 'number', min: 1, value: remind.soonMin,
+                    onChange: (event) => { void saveRemind({ soonMin: Math.max(1, Number(event.target.value) || 1) }) },
+                  })),
+                h('label', null,
+                  t('remindOverdue'),
+                  h('input', {
+                    type: 'number', min: 1, value: remind.overdueMin,
+                    onChange: (event) => { void saveRemind({ overdueMin: Math.max(1, Number(event.target.value) || 1) }) },
+                  })),
+                h('label', null,
+                  t('remindRe'),
+                  h('input', {
+                    type: 'number', min: 1, value: remind.reRemindHours,
+                    onChange: (event) => { void saveRemind({ reRemindHours: Math.max(1, Number(event.target.value) || 1) }) },
+                  })),
+                h('label', null,
+                  t('remindCheck'),
+                  h('input', {
+                    type: 'number', min: 1, value: remind.checkMin,
+                    onChange: (event) => { void saveRemind({ checkMin: Math.max(1, Number(event.target.value) || 1) }) },
+                  })))),
             notice
               ? h('p', {
                 className: notice.kind === 'error' ? 'todo-error' : 'todo-notice',
