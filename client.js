@@ -106,6 +106,11 @@ window.__ModuleLoader__.load({
         groupStatus: '按状态',
         groupLabel: '按标签',
         noLabel: '无标签',
+        labelSettings: '标签设定',
+        labelSettingsDesc: '注册标签键与可选值：编辑便签标签时提供候选下拉，分组与查询接口（label: 语法 / todo_list label / todo_labels）共用这套注册表。',
+        labelDefsValues: '可选值（逗号分隔）',
+        labelDefsAdd: '加标签键',
+        labelSaved: '标签设定已保存。',
         ctxPostpone1: '延期 1 天',
         ctxPostpone7: '延期 1 周',
         duplicated: '已复制：{title}',
@@ -320,6 +325,11 @@ window.__ModuleLoader__.load({
         groupStatus: 'By status',
         groupLabel: 'By label',
         noLabel: 'no label',
+        labelSettings: 'Label settings',
+        labelSettingsDesc: 'Register label keys and suggested values: editor inputs get candidate dropdowns; grouping and query interfaces (label: syntax / todo_list label / todo_labels) share this registry.',
+        labelDefsValues: 'values (comma separated)',
+        labelDefsAdd: 'add key',
+        labelSaved: 'Label settings saved.',
         ctxPostpone1: 'Postpone 1 day',
         ctxPostpone7: 'Postpone 1 week',
         duplicated: 'Duplicated: {title}',
@@ -2240,6 +2250,10 @@ window.__ModuleLoader__.load({
           if (isBlank(event)) collapse()
         },
       },
+        h('datalist', { id: 'todo-label-keys' },
+          ...Object.keys(snapshotState.config.labelDefs || {}).map((k) => h('option', { key: k, value: k }))),
+        ...Object.entries(snapshotState.config.labelDefs || {}).map(([k, vals]) => h('datalist', { key: k, id: `todo-label-vals-${k}` },
+          ...(vals || []).map((v) => h('option', { key: v, value: v })))),
         h('button', {
           type: 'button',
           className: 'todo-collapse',
@@ -2371,12 +2385,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-labelrows' },
             ...labelRows.map(([k, v], i) => h('div', { key: i, className: 'todo-labelrow' },
               h('input', {
-                className: 'k', value: k, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'),
+                className: 'k', value: k, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'), list: 'todo-label-keys',
                 onChange: (e) => { const rows = labelRows.slice(); rows[i] = [e.target.value, v]; setLabelRows(rows) },
                 onBlur: () => commitLabels(labelRows),
               }),
               h('input', {
                 className: 'v', value: v, placeholder: t('labelValuePh'), 'aria-label': t('labelValuePh'),
+                list: (snapshotState.config.labelDefs || {})[k] ? `todo-label-vals-${k}` : undefined,
                 onChange: (e) => { const rows = labelRows.slice(); rows[i] = [k, e.target.value]; setLabelRows(rows) },
                 onBlur: () => commitLabels(labelRows),
               }),
@@ -2862,6 +2877,61 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-dialog-body' }, body)))
     }
 
+    function LabelSettingsDialog({ t, store, onClose }) {
+      const snapshot = useSnapshot(store)
+      const [rows, setRows] = React.useState(() => Object.entries(snapshot.config.labelDefs || {}).map(([k, v]) => [k, (v || []).join(', ')]))
+      const [notice, setNotice] = React.useState(null)
+      const dialogRef = React.useRef(null)
+      useFocusTrap(dialogRef)
+      React.useEffect(() => {
+        const onKey = (event) => { if (event.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [onClose])
+      async function save() {
+        const defs = {}
+        for (const [k, v] of rows) {
+          const key = String(k).trim()
+          if (!key) continue
+          defs[key] = String(v).split(/[,，]/).map((s) => s.trim()).filter(Boolean)
+        }
+        const result = await store.setConfig({ labelDefs: defs })
+        if (result.ok) { setNotice({ kind: 'ok', text: t('labelSaved') }); onClose() }
+        else setNotice({ kind: 'error', text: requestErrorText(t, result) })
+      }
+      return h('div', { className: 'todo-overlay', role: 'presentation', onClick: onClose },
+        h('div', { className: 'todo-mask', 'aria-hidden': true }),
+        h('div', {
+          ref: dialogRef,
+          className: 'todo-dialog',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'todo-labels-title',
+          onClick: (event) => event.stopPropagation(),
+        },
+          h('div', { className: 'todo-dialog-head' },
+            h('h2', { id: 'todo-labels-title', className: 'todo-dialog-title' }, t('labelSettings')),
+            h('button', { type: 'button', className: 'todo-dialog-close', 'aria-label': t('close'), onClick: onClose }, h(CloseIcon))),
+          h('div', { className: 'todo-dialog-body' },
+            h('p', { className: 'todo-setting-desc' }, t('labelSettingsDesc')),
+            h('div', { className: 'todo-labelrows' },
+              ...rows.map(([k, v], i) => h('div', { key: i, className: 'todo-labelrow' },
+                h('input', {
+                  className: 'k', value: k, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'),
+                  onChange: (e) => { const r = rows.slice(); r[i] = [e.target.value, v]; setRows(r) },
+                }),
+                h('input', {
+                  className: 'v', value: v, placeholder: t('labelDefsValues'), 'aria-label': t('labelDefsValues'),
+                  onChange: (e) => { const r = rows.slice(); r[i] = [k, e.target.value]; setRows(r) },
+                }),
+                h('button', { type: 'button', className: 'todo-mini danger', onClick: () => setRows(rows.filter((_, j) => j !== i)) }, t('labelRemove')))),
+              h('button', { type: 'button', className: 'todo-mini', onClick: () => setRows(rows.concat([['', '']])) }, t('labelDefsAdd'))),
+            notice ? h('p', { className: notice.kind === 'error' ? 'todo-error' : 'todo-notice', role: notice.kind === 'error' ? 'alert' : 'status' }, notice.text) : null),
+          h('div', { className: 'todo-dialog-foot' },
+            h('button', { type: 'button', className: 'todo-btn', onClick: () => { void save() } }, t('save')),
+            h('button', { type: 'button', className: 'todo-btn ghost', onClick: onClose }, t('close')))))
+    }
+
     function BulkBar({ t, store, ids, workspaces, archivedView, onClear, onDone }) {
       const [busy, setBusy] = React.useState(false)
       async function applyPatch(patch) {
@@ -3080,6 +3150,7 @@ window.__ModuleLoader__.load({
       const [ctxMenu, setCtxMenu] = React.useState(null)
       const [blankMenu, setBlankMenu] = React.useState(null)
       const [moreMenu, setMoreMenu] = React.useState(null)
+      const [labelsOpen, setLabelsOpen] = React.useState(false)
       const [pendingTextEdit, setPendingTextEdit] = React.useState(null)
       const [viewport, setViewport] = React.useState({ top: 0, height: 800 })
       const [fleckSeed] = React.useState(() => Date.now() % 100000)
@@ -3223,7 +3294,7 @@ window.__ModuleLoader__.load({
       }
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
-      const labelKeys = []
+      const labelKeys = Object.keys(snapshot.config.labelDefs || {}).slice(0, 8)
       for (const task of tasks) {
         for (const k of Object.keys(task.labels || {})) {
           if (labelKeys.indexOf(k) < 0 && labelKeys.length < 8) labelKeys.push(k)
@@ -3760,6 +3831,7 @@ window.__ModuleLoader__.load({
             }))) : null,
         statusbar,
         settingsOpen ? h(SettingsDialog, { t, store, onClose: () => setSettingsOpen(false) }) : null,
+        labelsOpen ? h(LabelSettingsDialog, { t, store, onClose: () => setLabelsOpen(false) }) : null,
         trashOpen ? h(TrashDialog, { t, store, onClose: () => setTrashOpen(false) }) : null,
         ctxMenu ? h(ContextMenu, {
           menu: ctxMenu,
@@ -3802,6 +3874,7 @@ window.__ModuleLoader__.load({
           },
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); void arrange() } },
               t('arrange'), h('span', { className: 'arrow' }, 'R')),
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setLabelsOpen(true) } }, t('labelSettings')),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setTrashOpen(true) } },
               t('trash'), snapshot.trashCount ? h('span', { className: 'n' }, String(snapshot.trashCount)) : null),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setSettingsOpen(true) } }, t('settings')))) : null)

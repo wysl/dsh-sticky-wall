@@ -221,6 +221,27 @@ function normalizeLabels(value) {
   return out
 }
 
+/** 标签注册表：键 → 可选值数组（≤20 键、每键 ≤20 值）。 */
+function normalizeLabelDefs(value) {
+  if (!isPlainObject(value)) return {}
+  const out = {}
+  let n = 0
+  for (const [k, v] of Object.entries(value)) {
+    if (n >= 20) break
+    const key = String(k).trim().slice(0, 40)
+    if (!key) continue
+    const values = Array.isArray(v) ? v : []
+    const seen = []
+    for (const item of values) {
+      const s = String(item ?? '').trim().slice(0, 120)
+      if (s && seen.indexOf(s) < 0 && seen.length < 20) seen.push(s)
+    }
+    out[key] = seen
+    n += 1
+  }
+  return out
+}
+
 function normalizeAttachments(value, field = 'attachments') {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw userError(`${field} must be an array`, 400, 'ATTACHMENT_INVALID')
@@ -454,7 +475,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   }
 
   function snapshotConfig() {
-    return { llmTools: configRef.current.llmTools === true, remind: normalizeRemind(configRef.current.remind) }
+    return { llmTools: configRef.current.llmTools === true, remind: normalizeRemind(configRef.current.remind), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
   }
 
   /** 新建便签没有位置时，按当前数量落一个网格位。 */
@@ -535,7 +556,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (has(body, 'llmTools')) {
         if (typeof body.llmTools !== 'boolean') throw userError('llmTools must be a boolean', 400, 'CONFIG_INVALID')
         configRef.current = { ...configRef.current, llmTools: body.llmTools }
-        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind })
+        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
         syncTools(configRef.current.llmTools)
         log(ctx, `LLM tools ${configRef.current.llmTools ? 'enabled' : 'disabled'} from settings`)
       }
@@ -544,7 +565,11 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
           ...configRef.current,
           remind: normalizeRemind({ ...configRef.current.remind, ...(isPlainObject(body.remind) ? body.remind : {}) }),
         }
-        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind })
+        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
+      }
+      if (has(body, 'labelDefs')) {
+        configRef.current = { ...configRef.current, labelDefs: normalizeLabelDefs(body.labelDefs) }
+        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
       }
       return { ...snapshotConfig(), configFile: CONFIG_FILE }
     },
@@ -795,6 +820,18 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { mode, added, skipped, total: store.items.length }
     },
 
+    /** 标签注册表 + 实际在用键值计数，供查询接口与 UI 下拉使用。 */
+    labels() {
+      const inUse = {}
+      for (const task of store.read()) {
+        for (const [k, v] of Object.entries(task.labels || {})) {
+          if (!inUse[k]) inUse[k] = {}
+          inUse[k][v] = (inUse[k][v] || 0) + 1
+        }
+      }
+      return { defs: normalizeLabelDefs(configRef.current.labelDefs), inUse }
+    },
+
     /** 概览计数：活跃/归档/逾期/临期/回收站。 */
     stats() {
       const tasks = store.read()
@@ -995,7 +1032,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
   // 每次读写前先看 tasks.json 是否被外部改过（手改、别的进程写入），
   // 改过就先重载：面板与工具看到同一面最新的墙，回写也不盖掉外部改动。
-  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText']) {
+  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText', 'labels']) {
     const operation = operations[key]
     operations[key] = (...args) => {
       store.refresh()
@@ -1059,7 +1096,7 @@ function toolOutput() {
 }
 
 /**
- * 十七个 LLM 工具。它们只在设置 llmTools === true 时注册。
+ * 十八个 LLM 工具。它们只在设置 llmTools === true 时注册。
  * 参数与面板操作完全同义：面板与工具调用同一套 operations。
  */
 function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle) {
@@ -1506,14 +1543,24 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         return { text: `Postponed [${result.task.id}] by ${result.days} day(s) to ${result.task.planEndAt}` }
       },
     },
+    {
+      name: 'todo_labels',
+      description: 'Label registry (configured keys with suggested values) plus in-use key=value counts across the wall. '
+        + 'Use it to discover valid label keys/values before filtering with todo_list label or setting labels.',
+      parameters: {},
+      output: toolOutput(),
+      async execute() {
+        return { text: JSON.stringify(operations.labels()) }
+      },
+    },
   ]
 }
 
 /**
- * 按需加载入口：模型先只看到这一个工具，调用后才把十七个墙工具注册进
+ * 按需加载入口：模型先只看到这一个工具，调用后才把十八个墙工具注册进
  * 当前 agent 的作用域（下一步起可见）。工具随 agent 销毁；关闭开关或卸载
  * 插件时由 apply 统一撤销。
- * @param tools - 十七个墙工具定义。
+ * @param tools - 十八个墙工具定义。
  * @param agentTools - agentId → 该 agent 作用域内工具 disposer 的映射。
  */
 function createLoaderTool(tools, agentTools) {
@@ -1521,8 +1568,8 @@ function createLoaderTool(tools, agentTools) {
     name: 'todo_load_tools',
     description: 'Load the sticky-wall tools for this agent: todo_list (list pending notes), '
       + 'todo_create (add a new note), todo_update (change one note), todo_split (split a note into subtasks) '
-      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes), todo_arrange (tidy the wall into a grid), todo_archive (archive notes), todo_unarchive (restore archived notes), todo_trash (list trash), todo_empty_trash (purge trash), todo_export (export wall), todo_import (import notes), todo_stats (overview counts), todo_duplicate (copy a note) and todo_postpone (push end time later). '
-      + 'Call this once when the user asks about their sticky wall or todos; the seventeen tools become '
+      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes), todo_arrange (tidy the wall into a grid), todo_archive (archive notes), todo_unarchive (restore archived notes), todo_trash (list trash), todo_empty_trash (purge trash), todo_export (export wall), todo_import (import notes), todo_stats (overview counts), todo_duplicate (copy a note), todo_postpone (push end time later) and todo_labels (label registry + in-use values). '
+      + 'Call this once when the user asks about their sticky wall or todos; the eighteen tools become '
       + 'callable from the next step. They are not loaded before this call.',
     parameters: {},
     output: toolOutput(),
@@ -1532,7 +1579,7 @@ function createLoaderTool(tools, agentTools) {
         return { text: 'No agent context is available, so the sticky-wall tools were not loaded.' }
       }
       if (agentTools.has(agent.id)) {
-        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone.' }
+        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone, todo_labels.' }
       }
       const scoped = agent.ctx && agent.ctx.tools
       if (!scoped || typeof scoped.register !== 'function') {
@@ -1549,7 +1596,7 @@ function createLoaderTool(tools, agentTools) {
       }
       agentTools.set(agent.id, disposers)
       return {
-        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone. '
+        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone, todo_labels. '
           + 'They are callable from the next step. todo_list defaults to pending notes (planned + in progress).',
       }
     },
@@ -1572,13 +1619,14 @@ export function apply(ctx, rawConfig = {}) {
   const config = { ...DEFAULT_CONFIG, ...(isPlainObject(rawConfig) ? rawConfig : {}), ...(isPlainObject(stored) ? stored : {}) }
   config.llmTools = config.llmTools === true
   config.remind = normalizeRemind(config.remind)
-  if (!isPlainObject(stored)) writeJsonAtomic(CONFIG_FILE, { llmTools: config.llmTools, remind: config.remind })
+  config.labelDefs = normalizeLabelDefs(config.labelDefs)
+  if (!isPlainObject(stored)) writeJsonAtomic(CONFIG_FILE, { llmTools: config.llmTools, remind: config.remind, labelDefs: config.labelDefs })
 
-  const configRef = { current: { llmTools: config.llmTools, remind: config.remind } }
+  const configRef = { current: { llmTools: config.llmTools, remind: config.remind, labelDefs: config.labelDefs } }
   const store = createStore(ctx)
 
   // 工具注册/撤销：设置一改就生效，不需要重载插件。
-  // 默认只注册一个按需加载入口；十七个墙工具在模型调用入口后进入当前 agent 作用域。
+  // 默认只注册一个按需加载入口；十八个墙工具在模型调用入口后进入当前 agent 作用域。
   const toolDisposers = []
   const agentTools = new Map()
   let toolsOn = false
@@ -1673,6 +1721,7 @@ export function apply(ctx, rawConfig = {}) {
         duplicate: (body) => operations.duplicate(body),
         postpone: (body) => operations.postpone(body),
         stats: () => operations.stats(),
+        labels: () => operations.labels(),
         serveFile: (path) => operations.serveFile(path),
       })
       webCtx.effect(() => disposeRoutes, 'dsh-todo: panel routes')

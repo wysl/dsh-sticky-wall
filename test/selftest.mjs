@@ -109,7 +109,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 19 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 20 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -201,15 +201,15 @@ const fakeAgent = {
 }
 const loader = registered[0]
 const loadedText = (await loader.execute({}, { agent: fakeAgent })).text
-check('加载入口调用后出现十七个工具',
-  agentRegistered.length === 17
-  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_duplicate,todo_empty_trash,todo_export,todo_import,todo_list,todo_postpone,todo_restore,todo_split,todo_stats,todo_trash,todo_unarchive,todo_update',
+check('加载入口调用后出现十八个工具',
+  agentRegistered.length === 18
+  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_duplicate,todo_empty_trash,todo_export,todo_import,todo_labels,todo_list,todo_postpone,todo_restore,todo_split,todo_stats,todo_trash,todo_unarchive,todo_update',
   `${agentRegistered.map((tool) => tool.name).join(',')} :: ${loadedText}`)
 
 const againText = (await loader.execute({}, { agent: fakeAgent })).text
-check('重复调用不会重复注册', agentRegistered.length === 17 && /already loaded/.test(againText), againText)
+check('重复调用不会重复注册', agentRegistered.length === 18 && /already loaded/.test(againText), againText)
 const noAgentText = (await loader.execute({}, {})).text
-check('没有 agent 上下文时不加载', agentRegistered.length === 17 && /No agent context/.test(noAgentText), noAgentText)
+check('没有 agent 上下文时不加载', agentRegistered.length === 18 && /No agent context/.test(noAgentText), noAgentText)
 
 const listTool = agentRegistered.find((tool) => tool.name === 'todo_list')
 const createTool = agentRegistered.find((tool) => tool.name === 'todo_create')
@@ -325,6 +325,13 @@ const labNone = (await labTool.execute({ status: 'all', archived: 'include', lab
 check('todo_list label 不匹配排除', !labNone.includes('todo_imp1'), labNone.slice(0, 120))
 const labKeyOnly = (await labTool.execute({ status: 'all', archived: 'include', label: 'team' }, {})).text
 check('todo_list label=key 存在性', labKeyOnly.includes('todo_imp1'), labKeyOnly.slice(0, 120))
+const defSet = await callRoute('/config', 'POST', { labelDefs: { env: ['gray', 'prod'], team: ['infra'] } })
+check('标签注册表写入 config', defSet.body?.data?.labelDefs?.env?.length === 2, JSON.stringify(defSet.body?.data?.labelDefs))
+const labReg = await callRoute('/labels', 'GET')
+check('/labels 返回注册表+在用计数', labReg.body?.data?.defs?.env?.length === 2 && labReg.body?.data?.inUse?.env?.gray >= 1, JSON.stringify(labReg.body?.data).slice(0, 160))
+const labRegTool = agentRegistered.find((tool) => tool.name === 'todo_labels')
+const labRegText = (await labRegTool.execute({}, {})).text
+check('todo_labels 工具', /"defs"/.test(labRegText) && /"inUse"/.test(labRegText), labRegText.slice(0, 120))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
 const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text

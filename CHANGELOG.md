@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- **标签设定注册表**：⋯ 菜单新增「标签设定」弹层，注册标签键与可选值（存 config.labelDefs）；编辑器键/值输入接 datalist 候选；分组下拉并入注册键；新增 `/labels` 路由与 `todo_labels` 工具（注册表 + 在用键值计数），查询接口共用注册表。按需加载入口现十八个工具、路由 20 条。
+
 - **标签 K/V**：便签新增 `labels`（≤12 组，键 ≤40 / 值 ≤120 字符）。手动：展开卡「标签 K/V」行编辑（失焦保存）、小卡与列表显示标签 chips；搜索语法 `label:k=v` / `label:k`；组合态新增「分组依据」选择（按状态 / 按标签 K），同状态内按标签值再分堆（无标签单独一堆），堆可整体拖拽。LLM：`todo_create`/`todo_update`/`todo_bulk_update` 支持 `labels`，`todo_list` 支持 `label` 过滤，`describe` 输出标签。
 
 - 纸色扩展至 11 种：新增 peach 桃 / kraft 牛皮 / gray 灰 / tea 茶 / fog 雾；调色板、批量改色、LLM `color` 校验与导入导出同步。
