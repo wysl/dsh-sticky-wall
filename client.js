@@ -489,7 +489,8 @@ window.__ModuleLoader__.load({
         .todo-btn.icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
         .todo-btn.danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
       }
-      .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background-color:light-dark(#EDDAB7,#3e3126);background-image:radial-gradient(ellipse at 100% 100%,light-dark(rgba(70,45,15,.12),rgba(0,0,0,.23)),transparent 72%),radial-gradient(light-dark(rgba(120,84,40,.14),rgba(0,0,0,.28)) 1px,transparent 1.3px),radial-gradient(light-dark(rgba(255,248,228,.30),rgba(255,235,200,.07)) 1px,transparent 1.4px),radial-gradient(light-dark(rgba(146,104,52,.10),rgba(0,0,0,.20)) 1.5px,transparent 2.2px);background-size:150px 345px,22px 22px,34px 34px,47px 47px;background-position:100% 100%,0 0,11px 7px,5px 19px;background-repeat:no-repeat,repeat,repeat,repeat;box-shadow:inset 0 0 46px light-dark(rgba(90,60,25,.10),rgba(0,0,0,.35))}
+      .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable}
+      .todo-board-bg{background-color:light-dark(#EDDAB7,#3e3126);background-image:radial-gradient(ellipse at 100% 100%,light-dark(rgba(70,45,15,.12),rgba(0,0,0,.23)),transparent 72%),radial-gradient(light-dark(rgba(120,84,40,.14),rgba(0,0,0,.28)) 1px,transparent 1.3px),radial-gradient(light-dark(rgba(255,248,228,.30),rgba(255,235,200,.07)) 1px,transparent 1.4px),radial-gradient(light-dark(rgba(146,104,52,.10),rgba(0,0,0,.20)) 1.5px,transparent 2.2px);background-size:150px 345px,22px 22px,34px 34px,47px 47px;background-position:100% 100%,0 0,11px 7px,5px 19px;background-repeat:no-repeat,repeat,repeat,repeat;box-shadow:inset 0 0 46px light-dark(rgba(90,60,25,.10),rgba(0,0,0,.35))}
       .todo-flecks{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:light-dark(.5,.12)}
       .todo-flecks i{position:absolute;display:block}
       .todo-canvas{position:relative;min-width:100%;min-height:100%}
@@ -709,7 +710,9 @@ window.__ModuleLoader__.load({
       .todo-bulkbar select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
       .todo-bulkbar .n{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
       .todo-check{width:14px;height:14px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer;flex:none}
-      .todo-listview{flex:1;min-height:0;overflow:auto;padding:8px 20px 16px}
+      .todo-listview{position:relative;flex:1;min-height:0;overflow:auto;padding:8px 20px 16px}
+      .todo-list-inner{position:relative}
+      .todo-list-inner table,.todo-list-inner label,.todo-list-inner h3{position:relative;z-index:1}
       .todo-list-group{margin:0 0 14px}
       .todo-list-group>h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:6px}
       .todo-list-table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -2795,12 +2798,14 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: 'todo-mini', onClick: onClear }, t('clearSelect')))
     }
 
-    function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces }) {
+    function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, boardWidth, boardHeight, boardSeed }) {
       const groups = STATUSES
         .map((s) => ({ status: s, items: tasks.filter((x) => x.status === s) }))
         .filter((g) => g.items.length > 0)
       const allSelected = tasks.length > 0 && tasks.every((x) => selectedIds.includes(x.id))
-      return h('div', { className: 'todo-listview' },
+      return h('div', { className: 'todo-listview todo-board-bg' },
+        h('div', { className: 'todo-list-inner' },
+          h(Flecks, { width: boardWidth, height: boardHeight, seed: boardSeed }),
         h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginBottom: 8, cursor: 'pointer' } },
           h('input', { type: 'checkbox', className: 'todo-check', checked: allSelected, onChange: () => onToggleAll() }),
           t('selectAll')),
@@ -2840,7 +2845,7 @@ window.__ModuleLoader__.load({
             h('table', { className: 'todo-list-table' },
               h('thead', null, h('tr', null, ...ths)),
               h('tbody', null, ...rows)))
-        }))
+        })))
     }
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
@@ -3377,7 +3382,7 @@ window.__ModuleLoader__.load({
 
       const wall = h('div', {
         ref: scrollRef,
-        className: 'todo-scroll',
+        className: 'todo-scroll todo-board-bg',
         // 点空白墙面（非便签、非展开卡）收回小卡面；未提交文本由 NoteEditor 卸载时落盘。
         onClick: (event) => {
           if (editingId === null) return
@@ -3499,6 +3504,9 @@ window.__ModuleLoader__.load({
           onOpenEdit: openEditFromList,
           onRemove: removeNote,
           workspaces: snapshot.workspaces || [],
+          boardWidth: canvasWidth,
+          boardHeight: Math.max(canvasHeight, viewport.height),
+          boardSeed: fleckSeed,
         }) : wall,
         view === 'list' && editing ? h('div', {
           className: 'todo-overlay',
