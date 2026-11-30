@@ -2805,8 +2805,8 @@ window.__ModuleLoader__.load({
         .filter((g) => g.items.length > 0)
       const allSelected = tasks.length > 0 && tasks.every((x) => selectedIds.includes(x.id))
       return h('div', { className: 'todo-listview todo-board-bg' },
+        h(Flecks, { width: boardWidth, height: boardHeight, seed: boardSeed }),
         h('div', { className: 'todo-list-inner' },
-          h(Flecks, { width: boardWidth, height: boardHeight, seed: boardSeed }),
         h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginBottom: 8, cursor: 'pointer' } },
           h('input', { type: 'checkbox', className: 'todo-check', checked: allSelected, onChange: () => onToggleAll() }),
           t('selectAll')),
