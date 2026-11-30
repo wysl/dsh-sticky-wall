@@ -466,6 +466,11 @@ window.__ModuleLoader__.load({
         --todo-paper-sky:#dcebf5;
         --todo-paper-rose:#f7dfe3;
         --todo-paper-lilac:#e9e2f4;
+        --todo-paper-peach:#fbe4d2;
+        --todo-paper-kraft:#e3cba0;
+        --todo-paper-gray:#e8e6e1;
+        --todo-paper-tea:#e6ebd3;
+        --todo-paper-fog:#e2e7ea;
         --todo-ink:#2b271f;
         --todo-ink-soft:#5d5648;
         --todo-ink-faint:#6f6858;
