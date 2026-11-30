@@ -117,6 +117,8 @@ window.__ModuleLoader__.load({
         labelsHint: '可从「标签设定」的预置键值中选择，也可自定义填写；自定义标签只属于本卡，不会自动进入预置注册表。值支持路径式所属关系（如 平台/客户端api）：搜索 label:键=平台/ 前缀匹配，组合可按第 1 段 / 前 2 段分堆。',
         groupSeg1: '第1段',
         groupSeg2: '前2段',
+        groupByKey: '仅按键',
+        groupByKeyValue: '按键值',
         ctxPostpone1: '延期 1 天',
         ctxPostpone7: '延期 1 周',
         duplicated: '已复制：{title}',
@@ -342,6 +344,8 @@ window.__ModuleLoader__.load({
         labelsHint: 'Pick presets from Label settings or type custom pairs; custom labels stay on this note and never enter the preset registry. Values support hierarchical paths (e.g. platform/client-api): search label:key=platform/ for prefix match; stack grouping can split by segment 1 / first 2 segments.',
         groupSeg1: 'seg 1',
         groupSeg2: 'seg 1-2',
+        groupByKey: 'By key',
+        groupByKeyValue: 'By key=value',
         ctxPostpone1: 'Postpone 1 day',
         ctxPostpone7: 'Postpone 1 week',
         duplicated: 'Duplicated: {title}',
@@ -3267,7 +3271,7 @@ window.__ModuleLoader__.load({
       const [showArchived, setShowArchived] = React.useState(false)
       const [stackMode, setStackMode] = React.useState(false)
       const [pileIndex, setPileIndex] = React.useState({})
-      const [groupKey, setGroupKey] = React.useState(null)
+      const [groupMode, setGroupMode] = React.useState('key')
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
       const pointerY = React.useRef(null)
@@ -3405,52 +3409,34 @@ window.__ModuleLoader__.load({
       }
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
-      const labelKeys = Object.keys(snapshot.config.labelDefs || {}).slice(0, 8)
-      for (const task of tasks) {
-        for (const k of Object.keys(task.labels || {})) {
-          if (labelKeys.indexOf(k) < 0 && labelKeys.length < 8) labelKeys.push(k)
-        }
-      }
-      const groupSpec = groupKey
-        ? { key: groupKey.split('#')[0], level: groupKey.includes('#') ? Number(groupKey.split('#')[1]) : 0 }
-        : null
       const pileGroups = stackMode
-        ? ['planned', 'done', 'cancelled'].flatMap((status) => {
-          const statusItems = sortedVisible.filter((x) => x.status === status)
-          if (statusItems.length === 0) return []
+        ? (() => {
           const buckets = new Map()
-          if (groupSpec) {
-            for (const item of statusItems) {
-              const raw = Object.prototype.hasOwnProperty.call(item.labels || {}, groupSpec.key) ? String(item.labels[groupSpec.key]) : ''
-              const value = groupSpec.level ? raw.split('/').slice(0, groupSpec.level).join('/') : raw
-              if (!buckets.has(value)) buckets.set(value, [])
-              buckets.get(value).push(item)
+          for (const item of sortedVisible) {
+            const entries = Object.entries(item.labels || {})
+            let bucket = ''
+            if (entries.length > 0) {
+              const [k, v] = entries[0]
+              bucket = groupMode === 'kv' ? `${k}=${v}` : k
             }
-          } else {
-            buckets.set('', statusItems)
+            if (!buckets.has(bucket)) buckets.set(bucket, [])
+            buckets.get(bucket).push(item)
           }
-          return [...buckets.entries()].map(([value, items]) => {
-            const xs = items.map((t) => displayPos[t.id].x)
-            const ys = items.map((t) => displayPos[t.id].y)
-            return {
-              key: groupSpec ? `${status}|${value}` : status,
-              status,
-              value,
-              items,
-              anchor: {
-                x: Math.max(8, Math.min(Math.min(...xs), canvasWidth - NOTE_W - 22)),
-                y: Math.max(8, Math.min(...ys)),
-              },
-            }
-          })
-        })
+          return [...buckets.entries()].map(([value, items]) => ({
+            key: value || '__none__',
+            status: items[0].status,
+            value,
+            items,
+            anchor: { x: 24, y: 24 },
+          }))
+        })()
         : []
       function pileMove(key, dx, dy) {
         const g = pileGroups.find((x) => x.key === key)
         if (!g) return
         void store.arrange(g.items.map((t) => ({ id: t.id, x: (t.x ?? 24) + dx, y: (t.y ?? 24) + dy })))
       }
-      if (groupSpec && pileGroups.length > 0) {
+      if (pileGroups.length > 0) {
         const cols = Math.max(1, Math.floor((canvasWidth - 48 + 28) / (NOTE_W + 28)))
         pileGroups.forEach((g, i) => {
           g.anchor = { x: 24 + (i % cols) * (NOTE_W + 28), y: 24 + Math.floor(i / cols) * (NOTE_H + 28) }
@@ -3767,20 +3753,13 @@ window.__ModuleLoader__.load({
           }, stackMode ? t('stackGroup') : t('stackScatter')),
           stackMode ? h('select', {
             className: 'todo-groupselect',
-            value: groupKey || '',
+            value: groupMode,
             'aria-label': t('groupBy'),
             title: t('groupBy'),
-            onChange: (event) => setGroupKey(event.target.value || null),
+            onChange: (event) => setGroupMode(event.target.value),
           },
-            h('option', { value: '' }, t('groupStatus')),
-            ...labelKeys.flatMap((k) => {
-              const hasPath = tasks.some((task) => String((task.labels || {})[k] || '').includes('/'))
-              return [
-                h('option', { key: k, value: k }, `${t('groupLabel')} ${k}`),
-                hasPath ? h('option', { key: `${k}#1`, value: `${k}#1` }, `${t('groupLabel')} ${k} · ${t('groupSeg1')}`) : null,
-                hasPath ? h('option', { key: `${k}#2`, value: `${k}#2` }, `${t('groupLabel')} ${k} · ${t('groupSeg2')}`) : null,
-              ].filter(Boolean)
-            })) : null,
+            h('option', { value: 'key' }, t('groupByKey')),
+            h('option', { value: 'kv' }, t('groupByKeyValue'))) : null,
           h('button', {
             type: 'button',
             className: 'todo-btn ghost icon',
@@ -3828,7 +3807,7 @@ window.__ModuleLoader__.load({
             key: `pile-${g.key}`,
             status: g.status,
             pileKey: g.key,
-            groupLabel: groupSpec ? (g.value || t('noLabel')) : null,
+            groupLabel: g.value || t('noLabel'),
             items: g.items.map((t) => ({ ...t, x: displayPos[t.id].x, y: displayPos[t.id].y })),
             index: pileIndex[g.key] || 0,
             onCycle: (dir) => setPileIndex((prev) => ({ ...prev, [g.key]: ((prev[g.key] || 0) + dir + g.items.length) % g.items.length })),
