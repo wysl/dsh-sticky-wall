@@ -2327,10 +2327,6 @@ window.__ModuleLoader__.load({
           if (isBlank(event)) collapse()
         },
       },
-        h('datalist', { id: 'todo-label-keys' },
-          ...Object.keys(snapshotState.config.labelDefs || {}).map((k) => h('option', { key: k, value: k }))),
-        ...Object.entries(snapshotState.config.labelDefs || {}).map(([k, vals]) => h('datalist', { key: k, id: `todo-label-vals-${k}` },
-          ...(vals || []).map((v) => h('option', { key: v, value: v })))),
         h('button', {
           type: 'button',
           className: 'todo-collapse',
