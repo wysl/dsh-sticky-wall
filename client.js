@@ -706,13 +706,7 @@ window.__ModuleLoader__.load({
       .todo-boxbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}
       .todo-boxbtn[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);font-weight:600}
       .todo-boxbtn .n{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
-      .todo-pile{position:absolute;animation:todo-pile-in .25s cubic-bezier(.2,.8,.2,1)}
-      .todo-note.deal-out{animation:todo-deal-out .45s cubic-bezier(.2,.8,.2,1) both}
-      .todo-note.deal-in{animation:todo-deal-in .4s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
-      .todo-deal-ghost{position:absolute;z-index:6;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);pointer-events:none;animation:todo-deal-in .45s cubic-bezier(.4,0,.6,1) both}
-      @keyframes todo-deal-out{from{translate:var(--deal-dx) var(--deal-dy);scale:.55;opacity:0}to{translate:0 0;scale:1;opacity:1}}
-      @keyframes todo-deal-in{from{translate:0 0;scale:1;opacity:1}to{translate:var(--deal-dx) var(--deal-dy);scale:.55;opacity:0}}
-      @keyframes todo-pile-in{from{scale:.9;opacity:.4}to{scale:1;opacity:1}}
+      .todo-pile{position:absolute}
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
@@ -723,7 +717,7 @@ window.__ModuleLoader__.load({
       .todo-remind-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
       .todo-remind-grid input,.todo-remind-grid select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 6px}
-      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-note.deal-out,.todo-note.deal-in,.todo-deal-ghost,.todo-pile,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{translate:none}}
+      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{translate:none}}
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
         .todo-topbar{padding:10px 12px;gap:6px 8px}
@@ -1497,7 +1491,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 便签
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, dealClass, dealStyle }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -1599,12 +1593,11 @@ window.__ModuleLoader__.load({
 
       return h('article', {
         ref: nodeRef,
-        className: 'todo-note' + (dragging ? ' dragging' : '') + (quiet ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : '') + (dealClass ? ' ' + dealClass : ''),
+        className: 'todo-note' + (dragging ? ' dragging' : '') + (quiet ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : ''),
         role: 'button',
         tabIndex: 0,
         'aria-label': [task.title || t('titlePlaceholder'), t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
         style: {
-          ...dealStyle,
           left: `${position.x}px`,
           top: `${position.y}px`,
           '--todo-paper': paperOf(task),
@@ -2729,25 +2722,6 @@ window.__ModuleLoader__.load({
       const [selectedIds, setSelectedIds] = React.useState([])
       const [showArchived, setShowArchived] = React.useState(false)
       const [stackMode, setStackMode] = React.useState(false)
-      const [deal, setDeal] = React.useState(null)
-      const dealTimersRef = React.useRef([])
-      React.useEffect(() => () => { dealTimersRef.current.forEach(clearTimeout) }, [])
-      function toggleStack() {
-        const next = !stackMode
-        const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        if (reduce) { setStackMode(next); return }
-        if (next) {
-          // 牌堆立即落位，另铺一层飞行残影收拢进堆，避免"先消失再组合"的空档。
-          const cards = sortedVisible.filter((x) => x.status !== 'active').map((x) => ({ id: x.id, x: x.x ?? 24, y: x.y ?? 24, status: x.status, color: x.color }))
-          setStackMode(true)
-          setDeal({ dir: 'in', cards })
-          dealTimersRef.current.push(setTimeout(() => setDeal(null), 620))
-        } else {
-          setStackMode(false)
-          setDeal({ dir: 'out' })
-          dealTimersRef.current.push(setTimeout(() => setDeal(null), 700))
-        }
-      }
       const [pileIndex, setPileIndex] = React.useState({})
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
@@ -2845,11 +2819,6 @@ window.__ModuleLoader__.load({
           .filter((g) => g.items.length > 0 && inViewport(g.items[0].y ?? 0))
         : []
       const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
-      const pileAnchor = {}
-      for (const s of ['planned', 'done', 'cancelled']) {
-        const first = sortedVisible.find((x) => x.status === s)
-        if (first) pileAnchor[s] = { x: first.x ?? 24, y: first.y ?? 24 }
-      }
 
       const counts = { all: tasks.length }
       for (const status of STATUSES) counts[status] = 0
@@ -3168,7 +3137,7 @@ window.__ModuleLoader__.load({
             className: 'todo-boxbtn',
             'aria-pressed': stackMode ? 'true' : 'false',
             title: stackMode ? t('stackScatterTip') : t('stackGroupTip'),
-            onClick: () => toggleStack(),
+            onClick: () => setStackMode(!stackMode),
           }, stackMode ? t('stackGroup') : t('stackScatter')),
           h('button', {
             type: 'button',
@@ -3193,41 +3162,25 @@ window.__ModuleLoader__.load({
         },
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
-          ...looseCards.map((task) => {
-            let dealClass = ''
-            let dealStyle
-            if (deal && deal.dir === 'out' && task.status !== 'active' && pileAnchor[task.status]) {
-              const a = pileAnchor[task.status]
-              const i = looseCards.filter((x) => x.status === task.status).findIndex((x) => x.id === task.id)
-              dealClass = deal.dir === 'out' ? 'deal-out' : 'deal-in'
-              dealStyle = {
-                '--deal-dx': `${a.x - (task.x ?? 0)}px`,
-                '--deal-dy': `${a.y - (task.y ?? 0)}px`,
-                animationDelay: `${i * 45}ms`,
-              }
-            }
-            return h(NoteCard, {
-              key: task.id,
-              task: { ...task, hidden: !visibleIds.has(task.id) },
-              t,
-              canvasWidth,
-              draggingEnabled: editingId === null && !deal,
-              suppressed: editingId === task.id,
-              removing: removingIds.includes(task.id),
-              query: freeText,
-              selected: selectedIds.includes(task.id),
-              onToggleSelect: toggleSelect,
-              onDropStatus: dropStatus,
-              onOpen: () => { setClosing(false); setEditingId(task.id) },
-              onContextMenu: (event) => openCtx(event, task.id, false),
-              onMove: moveNote,
-              onDragY: (y) => { pointerY.current = y },
-              onDragStart: beginDragScroll,
-              onDragEnd: endDragScroll,
-              dealClass,
-              dealStyle,
-            })
-          }),
+          ...looseCards.map((task) => h(NoteCard, {
+            key: task.id,
+            task: { ...task, hidden: !visibleIds.has(task.id) },
+            t,
+            canvasWidth,
+            draggingEnabled: editingId === null,
+            suppressed: editingId === task.id,
+            removing: removingIds.includes(task.id),
+            query: freeText,
+            selected: selectedIds.includes(task.id),
+            onToggleSelect: toggleSelect,
+            onDropStatus: dropStatus,
+            onOpen: () => { setClosing(false); setEditingId(task.id) },
+            onContextMenu: (event) => openCtx(event, task.id, false),
+            onMove: moveNote,
+            onDragY: (y) => { pointerY.current = y },
+            onDragStart: beginDragScroll,
+            onDragEnd: endDragScroll,
+          })),
           ...pileGroups.map((g) => h(NotePile, {
             key: `pile-${g.status}`,
             status: g.status,
@@ -3244,21 +3197,6 @@ window.__ModuleLoader__.load({
             onOpen: (id) => { setClosing(false); setEditingId(id) },
             onContextMenu: (event, id) => openCtx(event, id, false),
           })),
-          deal && deal.dir === 'in' ? deal.cards.map((c, i) => {
-            const a = pileAnchor[c.status] || { x: c.x, y: c.y }
-            return h('div', {
-              key: `ghost-${c.id}`,
-              className: 'todo-deal-ghost',
-              style: {
-                left: `${c.x}px`,
-                top: `${c.y}px`,
-                '--todo-paper': `var(--todo-paper-${PAPER[c.color] ? c.color : 'cream'})`,
-                '--deal-dx': `${a.x - c.x}px`,
-                '--deal-dy': `${a.y - c.y}px`,
-                animationDelay: `${i * 45}ms`,
-              },
-            })
-          }) : null,
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
             task: editing,
