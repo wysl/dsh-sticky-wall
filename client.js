@@ -182,7 +182,7 @@ window.__ModuleLoader__.load({
         allWorkspaces: '全部工作区',
         unlinked: '不关联工作区',
         removedWorkspace: '工作区已移除',
-        wallHint: '双击新建 · 点击编辑 · 拖动移动',
+        wallHint: '双击新建/编辑 · 拖动移动',
         wallEmpty: '墙上还没有便签',
         wallEmptyHint: '点右上角「新便签」贴一张',
         noMatch: '没有匹配的便签',
@@ -409,7 +409,7 @@ window.__ModuleLoader__.load({
         allWorkspaces: 'All workspaces',
         unlinked: 'No workspace',
         removedWorkspace: 'Workspace removed',
-        wallHint: 'Double-click new · click edit · drag move',
+        wallHint: 'Double-click new/edit · drag move',
         wallEmpty: 'The wall is empty',
         wallEmptyHint: 'Use “New note” to pin one',
         noMatch: 'No notes match',
@@ -1963,6 +1963,11 @@ window.__ModuleLoader__.load({
           if (Date.now() - suppressClickRef.current < 300) return
           if (event.target.closest('.todo-tag')) return
           if ((event.ctrlKey || event.metaKey) && onToggleSelect) { onToggleSelect(task.id); return }
+        },
+        onDoubleClick: (event) => {
+          event.stopPropagation()
+          if (Date.now() - suppressClickRef.current < 300) return
+          if (event.target.closest('.todo-tag')) return
           onOpen()
         },
         onKeyDown: (event) => {
@@ -3844,7 +3849,12 @@ window.__ModuleLoader__.load({
           })),
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
-            task: autoLayout && displayPos[editing.id] ? { ...editing, x: displayPos[editing.id].x, y: displayPos[editing.id].y } : editing,
+            task: (() => {
+              const p = stackMode
+                ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
+                : (autoLayout ? displayPos[editing.id] : null)
+              return p ? { ...editing, x: p.x, y: p.y } : editing
+            })(),
             t,
             canvasWidth,
             store,
@@ -3932,7 +3942,12 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-editor-modal', onClick: (event) => event.stopPropagation() },
             h(NoteEditor, {
               key: `modal-editor-${editing.id}`,
-              task: autoLayout && displayPos[editing.id] ? { ...editing, x: displayPos[editing.id].x, y: displayPos[editing.id].y } : editing,
+              task: (() => {
+              const p = stackMode
+                ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
+                : (autoLayout ? displayPos[editing.id] : null)
+              return p ? { ...editing, x: p.x, y: p.y } : editing
+            })(),
               t,
               canvasWidth,
               store,
