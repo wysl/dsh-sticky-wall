@@ -92,7 +92,7 @@ window.__ModuleLoader__.load({
         stackScatter: '零散',
         stackGroupTip: '同状态（除进行中）叠成牌堆，堆顶标题处滚轮循环切换',
         stackScatterTip: '恢复自由摆放',
-        pileTip: '在标题处滚动滚轮切换下一张',
+        pileTip: '卡面滚轮或 ←/→ 切换下一张',
         more: '更多',
         undoDone: '已撤销上一步操作。',
         ctxArchive: '归档',
@@ -319,7 +319,7 @@ window.__ModuleLoader__.load({
         stackScatter: 'Scatter',
         stackGroupTip: 'Stack same-status notes (except active); wheel on the top title cycles',
         stackScatterTip: 'Back to free placement',
-        pileTip: 'Wheel on the title to cycle notes',
+        pileTip: 'Wheel on card or ←/→ to cycle notes',
         more: 'More',
         undoDone: 'Last action undone.',
         ctxArchive: 'Archive',
@@ -3155,7 +3155,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -3192,7 +3192,7 @@ window.__ModuleLoader__.load({
         const node = ref.current
         if (!node) return undefined
         const onWheel = (event) => {
-          if (!event.target.closest('.todo-note-title')) return
+          if (event.target.closest('input,select,textarea')) return
           event.preventDefault()
           onCycle(event.deltaY > 0 ? 1 : -1)
         }
@@ -3203,6 +3203,15 @@ window.__ModuleLoader__.load({
       return h('div', {
         ref,
         className: 'todo-pile' + (drag ? ' dragging' : ''),
+        tabIndex: 0,
+        role: 'group',
+        'aria-label': groupLabel || t('pileTip'),
+        onKeyDown: (event) => {
+          if (event.key === 'ArrowRight') { event.preventDefault(); onCycle(1) }
+          else if (event.key === 'ArrowLeft') { event.preventDefault(); onCycle(-1) }
+        },
+        onMouseEnter: () => { if (onHover) onHover(pileKey || status) },
+        onMouseLeave: () => { if (onHover) onHover(null) },
         style: {
           left: `${anchor.x}px`,
           top: `${anchor.y}px`,
@@ -3272,6 +3281,7 @@ window.__ModuleLoader__.load({
       const [stackMode, setStackMode] = React.useState(false)
       const [pileIndex, setPileIndex] = React.useState({})
       const [groupMode, setGroupMode] = React.useState('key')
+      const [hoverPile, setHoverPile] = React.useState(null)
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
       const pointerY = React.useRef(null)
@@ -3594,7 +3604,7 @@ window.__ModuleLoader__.load({
 
       // 键盘流：/ 搜索、n 新建、e 编辑、Delete 删除；守卫墙可见且焦点不在输入控件。
       const keyStateRef = React.useRef(null)
-      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds }
+      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })) }
       const actionsRef = React.useRef(null)
       actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
@@ -3622,6 +3632,13 @@ window.__ModuleLoader__.load({
           } else if (event.key === 'Delete') {
             const id = st.editingId || st.selectedIds[0]
             if (id) { event.preventDefault(); act.removeNote(id) }
+          } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && st.stackMode && st.hoverPile) {
+            const p = st.piles.find((x) => x.key === st.hoverPile)
+            if (p) {
+              event.preventDefault()
+              const dir = event.key === 'ArrowRight' ? 1 : -1
+              setPileIndex((prev) => ({ ...prev, [p.key]: ((prev[p.key] || 0) + dir + p.len) % p.len }))
+            }
           } else if (event.key === 'r') {
             event.preventDefault()
             void act.arrange()
@@ -3822,6 +3839,7 @@ window.__ModuleLoader__.load({
             onContextMenu: (event, id) => openCtx(event, id, false),
             anchor: g.anchor,
             onMovePile: pileMove,
+            onHover: setHoverPile,
             draggingEnabled: editingId === null && !autoLayout,
           })),
           editing ? h(NoteEditor, {
