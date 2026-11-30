@@ -206,6 +206,17 @@ function normalizeAttachment(input) {
   return attachment
 }
 
+/** 标签键清洗：空格→_，剔除 = : , ，（避免搜索语法与 datalist id 歧义）。 */
+function cleanLabelKey(k) {
+  return String(k).trim().replace(/\s+/g, '_').replace(/[=:,，]/g, '').slice(0, 40)
+}
+function assertLabelKeys(value) {
+  if (!isPlainObject(value)) return
+  for (const k of Object.keys(value)) {
+    if (/[\s=:,，]/.test(String(k))) throw userError(`label key must not contain spaces or = : , characters: ${k}`, 400, 'LABEL_KEY_INVALID')
+  }
+}
+
 /** 标签 K/V：最多 12 组，键 ≤40 字符、值 ≤120 字符。 */
 function normalizeLabels(value) {
   if (!isPlainObject(value)) return {}
@@ -213,7 +224,7 @@ function normalizeLabels(value) {
   let n = 0
   for (const [k, v] of Object.entries(value)) {
     if (n >= 12) break
-    const key = String(k).trim().slice(0, 40)
+    const key = cleanLabelKey(k)
     if (!key) continue
     out[key] = String(v ?? '').slice(0, 120)
     n += 1
@@ -603,6 +614,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
     create(body = {}) {
       if (!isPlainObject(body)) throw userError('task payload must be an object')
+      assertLabelKeys(body.labels)
       if (store.items.length >= MAX_TASKS) throw userError(`the wall already holds ${MAX_TASKS} notes`, 409, 'WALL_FULL')
       const task = buildTask(body)
       placeNewTask(task)
@@ -623,7 +635,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (has(patch, 'note')) task.note = textField(patch.note, 'note', MAX_NOTE) ?? ''
       if (has(patch, 'status')) task.status = statusField(patch.status)
       if (has(patch, 'archived')) task.archived = patch.archived === true
-      if (has(patch, 'labels')) task.labels = normalizeLabels(patch.labels)
+      if (has(patch, 'labels')) { assertLabelKeys(patch.labels); task.labels = normalizeLabels(patch.labels) }
       if (has(patch, 'color')) task.color = colorField(patch.color)
       if (has(patch, 'x')) task.x = positionField(patch.x, 'x') ?? task.x
       if (has(patch, 'y')) task.y = positionField(patch.y, 'y') ?? task.y
@@ -784,7 +796,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
     /** 导出整面墙（备份）。 */
     exportWall() {
-      return { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read() }
+      return { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read(), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
     },
 
     /** 导入备份：merge 只补不存在的 id；replace 整墙替换（调用方需先确认）。 */
@@ -819,6 +831,19 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
           present.add(task.id)
           added += 1
         }
+      }
+      if (isPlainObject(body.labelDefs)) {
+        const incoming = normalizeLabelDefs(body.labelDefs)
+        if (mode === 'replace') {
+          configRef.current = { ...configRef.current, labelDefs: incoming }
+        } else {
+          const merged = { ...normalizeLabelDefs(configRef.current.labelDefs) }
+          for (const [k, vals] of Object.entries(incoming)) {
+            merged[k] = [...new Set([...(merged[k] || []), ...vals])].slice(0, 20)
+          }
+          configRef.current = { ...configRef.current, labelDefs: merged }
+        }
+        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
       }
       store.persist()
       return { mode, added, skipped, total: store.items.length }
@@ -938,7 +963,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         if (!task) { failed.push(id); continue }
         if (has(patch, 'status')) task.status = statusField(patch.status)
         if (has(patch, 'archived')) task.archived = patch.archived === true
-        if (has(patch, 'labels')) task.labels = normalizeLabels(patch.labels)
+        if (has(patch, 'labels')) { assertLabelKeys(patch.labels); task.labels = normalizeLabels(patch.labels) }
         if (has(patch, 'color')) task.color = colorField(patch.color)
         if (has(patch, 'workspaceId')) task.workspaceId = textField(patch.workspaceId, 'workspaceId', 200) ?? null
         if (has(patch, 'planStartAt')) task.planStartAt = isoField(patch.planStartAt, 'planStartAt')

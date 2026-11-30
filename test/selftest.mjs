@@ -337,6 +337,16 @@ const prefixHit = (await labTool.execute({ status: 'all', archived: 'include', l
 check('label 前缀匹配（路径所属）', prefixHit.includes('todo_imp1'), prefixHit.slice(0, 120))
 const prefixMiss = (await labTool.execute({ status: 'all', archived: 'include', label: 'svc=客户端/' }, {})).text
 check('label 前缀不匹配排除', !prefixMiss.includes('todo_imp1'), prefixMiss.slice(0, 120))
+let keyErr = ''
+try { await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { labels: { 'bad key': 'x' } } }) } catch (e) { keyErr = String(e.message || e) }
+check('非法标签键报 LABEL_KEY_INVALID', /LABEL_KEY_INVALID|spaces/.test(keyErr), keyErr)
+const expJson = await callRoute('/export', 'GET')
+check('导出携带 labelDefs', expJson.body?.data?.labelDefs && Array.isArray(expJson.body.data.labelDefs.env), JSON.stringify(expJson.body?.data?.labelDefs))
+const impDefs = await callRoute('/import', 'POST', { mode: 'merge', tasks: [], labelDefs: { env: ['staging'], zone: ['cn'] } })
+const defsAfter = (await callRoute('/labels', 'GET')).body?.data?.defs
+check('merge 导入并集恢复注册表', impDefs.body?.data?.added === 0 && defsAfter.env.includes('staging') && defsAfter.env.includes('gray') && Array.isArray(defsAfter.zone), JSON.stringify(defsAfter))
+const bulkLab = await callRoute('/tasks/bulk', 'POST', { ids: ['todo_imp1'], patch: { labels: { env: 'prod' } } })
+check('批量标签替换', bulkLab.body?.data?.updated === 1, JSON.stringify(bulkLab.body))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
 const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text

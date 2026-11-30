@@ -111,6 +111,9 @@ window.__ModuleLoader__.load({
         labelDefsValues: '可选值（逗号分隔）',
         labelDefsAdd: '加标签键',
         labelSaved: '标签设定已保存。',
+        bulkLabels: '批量标签',
+        bulkLabelApply: '设为该标签',
+        bulkLabelClear: '清空标签',
         labelsHint: '可从「标签设定」的预置键值中选择，也可自定义填写；自定义标签只属于本卡，不会自动进入预置注册表。值支持路径式所属关系（如 平台/客户端api）：搜索 label:键=平台/ 前缀匹配，组合可按第 1 段 / 前 2 段分堆。',
         groupSeg1: '第1段',
         groupSeg2: '前2段',
@@ -333,6 +336,9 @@ window.__ModuleLoader__.load({
         labelDefsValues: 'values (comma separated)',
         labelDefsAdd: 'add key',
         labelSaved: 'Label settings saved.',
+        bulkLabels: 'Bulk labels',
+        bulkLabelApply: 'set label',
+        bulkLabelClear: 'clear labels',
         labelsHint: 'Pick presets from Label settings or type custom pairs; custom labels stay on this note and never enter the preset registry. Values support hierarchical paths (e.g. platform/client-api): search label:key=platform/ for prefix match; stack grouping can split by segment 1 / first 2 segments.',
         groupSeg1: 'seg 1',
         groupSeg2: 'seg 1-2',
@@ -1942,11 +1948,17 @@ window.__ModuleLoader__.load({
       function commitLabels(rows) {
         const obj = {}
         for (const [k, v] of rows) {
-          const key = String(k).trim()
+          const key = String(k).trim().replace(/\s+/g, '_').replace(/[=:,，]/g, '').slice(0, 40)
           if (key) obj[key] = v
         }
         void store.update(task.id, { labels: obj })
       }
+      const labelFocusRef = React.useRef(false)
+      const labelsJson = JSON.stringify(task.labels || {})
+      React.useEffect(() => {
+        if (labelFocusRef.current) return
+        setLabelRows((cur) => (JSON.stringify(Object.fromEntries(cur.filter(([k]) => String(k).trim()))) === labelsJson ? cur : Object.entries(task.labels || {})))
+      }, [labelsJson])
       const [dragging, setDragging] = React.useState(false)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -2394,13 +2406,15 @@ window.__ModuleLoader__.load({
               h('input', {
                 className: 'k', value: k, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'), list: 'todo-label-keys',
                 onChange: (e) => { const rows = labelRows.slice(); rows[i] = [e.target.value, v]; setLabelRows(rows) },
-                onBlur: () => commitLabels(labelRows),
+                onFocus: () => { labelFocusRef.current = true },
+                onBlur: () => { labelFocusRef.current = false; commitLabels(labelRows) },
               }),
               h('input', {
                 className: 'v', value: v, placeholder: t('labelValuePh'), 'aria-label': t('labelValuePh'),
                 list: (snapshotState.config.labelDefs || {})[k] ? `todo-label-vals-${k}` : undefined,
                 onChange: (e) => { const rows = labelRows.slice(); rows[i] = [k, e.target.value]; setLabelRows(rows) },
-                onBlur: () => commitLabels(labelRows),
+                onFocus: () => { labelFocusRef.current = true },
+                onBlur: () => { labelFocusRef.current = false; commitLabels(labelRows) },
               }),
               h('button', { type: 'button', className: 'todo-mini danger', onClick: () => { const rows = labelRows.filter((_, j) => j !== i); setLabelRows(rows); commitLabels(rows) } }, t('labelRemove')))),
             h('button', { type: 'button', className: 'todo-mini', onClick: () => setLabelRows(labelRows.concat([['', '']])) }, t('labelAdd')))),
@@ -2688,11 +2702,21 @@ window.__ModuleLoader__.load({
       }
       async function doImport(file) {
         let tasks
-        try { tasks = detectImport(file.name, await file.text()) } catch { setNotice({ kind: 'error', text: t('importBadFile') }); return }
+        let labelDefs
+        const text = await file.text()
+        try {
+          if (/\.json$/i.test(file.name)) {
+            const parsed = JSON.parse(text)
+            tasks = Array.isArray(parsed) ? parsed : parsed.tasks
+            labelDefs = parsed && parsed.labelDefs
+          } else {
+            tasks = detectImport(file.name, text)
+          }
+        } catch { setNotice({ kind: 'error', text: t('importBadFile') }); return }
         if (!tasks) { setNotice({ kind: 'error', text: t('importBadFile') }); return }
         if (importMode === 'replace' && !window.confirm(t('importConfirm'))) return
         setBusy(true)
-        const result = await store.importWall({ mode: importMode, tasks })
+        const result = await store.importWall({ mode: importMode, tasks, labelDefs })
         setBusy(false)
         setNotice(result.ok
           ? { kind: 'ok', text: t('imported', { added: result.data.added, skipped: result.data.skipped }) }
@@ -2898,7 +2922,7 @@ window.__ModuleLoader__.load({
       async function save() {
         const defs = {}
         for (const [k, v] of rows) {
-          const key = String(k).trim()
+          const key = String(k).trim().replace(/\s+/g, '_').replace(/[=:,，]/g, '').slice(0, 40)
           if (!key) continue
           defs[key] = String(v).split(/[,，]/).map((s) => s.trim()).filter(Boolean)
         }
@@ -2941,6 +2965,18 @@ window.__ModuleLoader__.load({
 
     function BulkBar({ t, store, ids, workspaces, archivedView, onClear, onDone }) {
       const [busy, setBusy] = React.useState(false)
+      const [bulkK, setBulkK] = React.useState('')
+      const [bulkV, setBulkV] = React.useState('')
+      async function applyLabels(clear) {
+        if (busy) return
+        const key = bulkK.trim().replace(/\s+/g, '_').replace(/[=:,，]/g, '').slice(0, 40)
+        if (!clear && !key) return
+        setBusy(true)
+        const result = await store.bulk(ids, { labels: clear ? {} : { [key]: bulkV } })
+        setBusy(false)
+        if (result.ok) onDone(t('bulkDone', { n: result.data.updated }))
+        else onDone(null, requestErrorText(t, result))
+      }
       async function applyPatch(patch) {
         if (busy) return
         setBusy(true)
@@ -2990,6 +3026,13 @@ window.__ModuleLoader__.load({
           h('option', { value: '' }, t('bulkWorkspace')),
           h('option', { value: '__none' }, t('unlinked')),
           ...workspaces.map((w) => h('option', { key: w.id, value: w.id }, w.title || w.path || w.id))),
+        h('details', { className: 'todo-details', style: { display: 'inline-block' } },
+          h('summary', { style: { cursor: 'pointer', fontSize: 12 } }, t('bulkLabels')),
+          h('div', { className: 'todo-labelrow', style: { marginTop: 6 } },
+            h('input', { className: 'k', value: bulkK, placeholder: t('labelKeyPh'), 'aria-label': t('labelKeyPh'), onChange: (e) => setBulkK(e.target.value) }),
+            h('input', { className: 'v', value: bulkV, placeholder: t('labelValuePh'), 'aria-label': t('labelValuePh'), onChange: (e) => setBulkV(e.target.value) }),
+            h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void applyLabels(false) } }, t('bulkLabelApply')),
+            h('button', { type: 'button', className: 'todo-mini danger', disabled: busy, onClick: () => { void applyLabels(true) } }, t('bulkLabelClear')))),
         h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void arch() } }, archivedView ? t('bulkUnarchive') : t('bulkArchive')),
         h('button', { type: 'button', className: 'todo-mini danger', disabled: busy, onClick: () => { void del() } }, t('bulkDelete')),
         h('button', { type: 'button', className: 'todo-mini', onClick: onClear }, t('clearSelect')))
