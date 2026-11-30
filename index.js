@@ -502,7 +502,11 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (!labelKey) return true
       const labels = task.labels || {}
       if (!Object.prototype.hasOwnProperty.call(labels, labelKey)) return false
-      return labelVal === null || String(labels[labelKey]) === labelVal
+      if (labelVal === null) return true
+      const actual = String(labels[labelKey])
+      // 值以 / 结尾 = 前缀匹配（所属关系：平台/ 命中 平台/客户端api）
+      if (labelVal.endsWith('/')) return actual.startsWith(labelVal)
+      return actual === labelVal
     }
     const query = typeof options.query === 'string' ? options.query.trim().toLowerCase() : ''
     const workspace = typeof options.workspace === 'string' ? options.workspace.trim().toLowerCase() : ''
@@ -1145,7 +1149,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         },
         label: {
           type: 'string',
-          description: 'Label filter: "key=value" matches exact pair, "key" matches any note having that key. Omit for no label filter.',
+          description: 'Label filter: "key=value" exact pair; "key=value/" prefix match (hierarchy, e.g. env=platform/ matches platform/client-api); "key" matches any note having that key. Omit for no label filter.',
         },
       },
       output: toolOutput(),

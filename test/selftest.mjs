@@ -332,6 +332,11 @@ check('/labels 返回注册表+在用计数', labReg.body?.data?.defs?.env?.leng
 const labRegTool = agentRegistered.find((tool) => tool.name === 'todo_labels')
 const labRegText = (await labRegTool.execute({}, {})).text
 check('todo_labels 工具', /"defs"/.test(labRegText) && /"inUse"/.test(labRegText), labRegText.slice(0, 120))
+await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { labels: { env: 'gray', svc: '平台/客户端api' } } })
+const prefixHit = (await labTool.execute({ status: 'all', archived: 'include', label: 'svc=平台/' }, {})).text
+check('label 前缀匹配（路径所属）', prefixHit.includes('todo_imp1'), prefixHit.slice(0, 120))
+const prefixMiss = (await labTool.execute({ status: 'all', archived: 'include', label: 'svc=客户端/' }, {})).text
+check('label 前缀不匹配排除', !prefixMiss.includes('todo_imp1'), prefixMiss.slice(0, 120))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
 const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text
