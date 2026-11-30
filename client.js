@@ -710,7 +710,7 @@ window.__ModuleLoader__.load({
       .todo-bulkbar select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
       .todo-bulkbar .n{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
       .todo-check{width:14px;height:14px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer;flex:none}
-      .todo-listview{position:relative;flex:1;min-height:0;overflow:auto;padding:8px 20px 16px;scrollbar-width:none}
+      .todo-listview{position:relative;flex:1;min-height:0;overflow:auto;padding:8px 20px 16px;scrollbar-width:none;scrollbar-gutter:stable}
       .todo-listview::-webkit-scrollbar{display:none}
       .todo-list-inner{position:relative}
       .todo-list-inner table,.todo-list-inner label,.todo-list-inner h3{position:relative;z-index:1}
