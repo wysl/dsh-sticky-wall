@@ -1767,7 +1767,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 原地编辑
 
-    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched }) {
+    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched }) {
       const snapshotState = useSnapshot(store)
       // null = 查看/快捷改态；'title' / 'note' = 该文本字段进入编辑。
       const [textMode, setTextMode] = React.useState(initialTextMode || null)
@@ -1967,10 +1967,12 @@ window.__ModuleLoader__.load({
         const dx = to.left - from.left
         const dy = to.top - from.top
         node.style.transformOrigin = 'top left'
-        node.style.transition = 'transform .18s cubic-bezier(.4,0,.6,1)'
+        node.style.transition = 'transform .18s cubic-bezier(.4,0,.6,1), opacity .08s ease .19s'
         node.style.transform = `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})`
-        const timer = setTimeout(onExited, 190)
-        return () => clearTimeout(timer)
+        node.style.opacity = '0'
+        const t1 = setTimeout(() => { if (onHandoff) onHandoff() }, 190)
+        const t2 = setTimeout(onExited, 280)
+        return () => { clearTimeout(t1); clearTimeout(t2) }
       }, [closing])
 
       function autosize() {
@@ -2853,6 +2855,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
       const [revealId, setRevealId] = React.useState(null)
+      const [handoff, setHandoff] = React.useState(false)
       const [removingIds, setRemovingIds] = React.useState([])
       const [trashOpen, setTrashOpen] = React.useState(false)
       const [ctxMenu, setCtxMenu] = React.useState(null)
@@ -3195,6 +3198,7 @@ window.__ModuleLoader__.load({
         maybeCancelDraft()
         draftRef.current = null
         setClosing(false)
+        setHandoff(false)
         setEditingId(null)
         setTimeout(() => setRevealId(null), 220)
       }
@@ -3334,7 +3338,7 @@ window.__ModuleLoader__.load({
             t,
             canvasWidth,
             draggingEnabled: editingId === null && !autoLayout,
-            suppressed: editingId === task.id,
+            suppressed: editingId === task.id && !handoff,
             instant: task.id === revealId,
             removing: removingIds.includes(task.id),
             query: freeText,
@@ -3376,6 +3380,7 @@ window.__ModuleLoader__.load({
             onConsumeText: () => setPendingTextEdit(null),
             onContextMenu: (event) => openCtx(event, editing.id, true),
             onClose: collapseEditor,
+            onHandoff: () => setHandoff(true),
             onExited: finishClose,
             onRemove: removeNote,
             onChanged: (message) => setNotice({ kind: 'ok', text: message }),
