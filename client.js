@@ -1728,7 +1728,7 @@ window.__ModuleLoader__.load({
           top: `${position.y}px`,
           '--todo-paper': paperOf(task),
           transform: dragging ? 'rotate(0deg) scale(1.02)' : `rotate(${tiltOf(task.id)}deg)`,
-          display: (task.hidden || suppressed) ? 'none' : undefined,
+          visibility: (task.hidden || suppressed) ? 'hidden' : undefined,
         },
         onPointerDown: handlePointerDown,
         onPointerMove: handlePointerMove,
