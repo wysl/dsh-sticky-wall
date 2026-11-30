@@ -2855,7 +2855,6 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
       const [revealId, setRevealId] = React.useState(null)
-      const [handoff, setHandoff] = React.useState(false)
       const [removingIds, setRemovingIds] = React.useState([])
       const [trashOpen, setTrashOpen] = React.useState(false)
       const [ctxMenu, setCtxMenu] = React.useState(null)
@@ -3189,16 +3188,16 @@ window.__ModuleLoader__.load({
       }, [])
 
       /** 收回展开卡：先播缩回小卡的形变，再卸载。 */
+      /** 收回展开卡：一帧落位（无中间态动画），避免淡接/形变带来的闪烁与重影。 */
       function collapseEditor() {
-        if (editingId === null || closing) return
+        if (editingId === null) return
         setRevealId(editingId)
-        setClosing(true)
+        finishClose()
       }
       function finishClose() {
         maybeCancelDraft()
         draftRef.current = null
         setClosing(false)
-        setHandoff(false)
         setEditingId(null)
         setTimeout(() => setRevealId(null), 220)
       }
@@ -3338,7 +3337,7 @@ window.__ModuleLoader__.load({
             t,
             canvasWidth,
             draggingEnabled: editingId === null && !autoLayout,
-            suppressed: editingId === task.id && !handoff,
+            suppressed: editingId === task.id,
             instant: task.id === revealId,
             removing: removingIds.includes(task.id),
             query: freeText,
@@ -3380,7 +3379,6 @@ window.__ModuleLoader__.load({
             onConsumeText: () => setPendingTextEdit(null),
             onContextMenu: (event) => openCtx(event, editing.id, true),
             onClose: collapseEditor,
-            onHandoff: () => setHandoff(true),
             onExited: finishClose,
             onRemove: removeNote,
             onChanged: (message) => setNotice({ kind: 'ok', text: message }),
