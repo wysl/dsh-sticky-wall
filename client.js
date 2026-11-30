@@ -455,7 +455,7 @@ window.__ModuleLoader__.load({
       .todo-chip[data-status="done"] .dot{background:var(--dsw-alias-state-done-primary)}
       .todo-chip[data-status="cancelled"] .dot{background:var(--dsw-alias-label-tertiary)}
       .todo-chip .n{color:var(--dsw-alias-label-tertiary);font-weight:400;font-variant-numeric:tabular-nums}
-      .todo-chip-sep{color:var(--dsw-alias-border-l3);font-size:12px;line-height:1;user-select:none}
+      .todo-chip-sep{color:var(--dsw-alias-border-l3);font-size:12px;line-height:1;padding:0 2px;user-select:none}
       .todo-chip-archive[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}
       .todo-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 12px;border:1px solid transparent;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;transition:background-color .12s}
       .todo-btn:disabled{cursor:not-allowed;opacity:.4}
@@ -3120,15 +3120,15 @@ window.__ModuleLoader__.load({
             },
               chip.status === 'all' ? null : h('i', { className: 'dot' }),
               chip.label,
-              h('span', { className: 'n' }, String(counts[chip.status] || 0))))),
-          h('span', { className: 'todo-chip-sep', 'aria-hidden': true }, '|'),
-          h('button', {
-            type: 'button',
-            className: 'todo-chip todo-chip-archive',
-            'aria-pressed': showArchived ? 'true' : 'false',
-            title: (showArchived ? t('archiveHide') : t('archiveShow')) + ` (${archivedCount})`,
-            onClick: () => setShowArchived(!showArchived),
-          }, t('archive'), h('span', { className: 'n' }, String(archivedCount))),
+              h('span', { className: 'n' }, String(counts[chip.status] || 0)))),
+            h('span', { className: 'todo-chip-sep', 'aria-hidden': true }, '|'),
+            h('button', {
+              type: 'button',
+              className: 'todo-chip todo-chip-archive',
+              'aria-pressed': showArchived ? 'true' : 'false',
+              title: (showArchived ? t('archiveHide') : t('archiveShow')) + ` (${archivedCount})`,
+              onClick: () => setShowArchived(!showArchived),
+            }, t('archive'), h('span', { className: 'n' }, String(archivedCount)))),
           h('div', { className: 'todo-viewtoggle', role: 'group', 'aria-label': t('viewToggle') },
             h('button', { type: 'button', 'aria-pressed': view === 'wall' ? 'true' : 'false', onClick: () => setView('wall') }, t('viewWall')),
             h('button', { type: 'button', 'aria-pressed': view === 'list' ? 'true' : 'false', onClick: () => setView('list') }, t('viewList'))),
