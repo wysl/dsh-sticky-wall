@@ -709,6 +709,7 @@ window.__ModuleLoader__.load({
       .todo-pile{position:absolute;animation:todo-pile-in .25s cubic-bezier(.2,.8,.2,1)}
       .todo-note.deal-out{animation:todo-deal-out .45s cubic-bezier(.2,.8,.2,1) both}
       .todo-note.deal-in{animation:todo-deal-in .4s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
+      .todo-deal-ghost{position:absolute;z-index:6;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);pointer-events:none;animation:todo-deal-in .45s cubic-bezier(.4,0,.6,1) both}
       @keyframes todo-deal-out{from{translate:var(--deal-dx) var(--deal-dy);scale:.55;opacity:0}to{translate:0 0;scale:1;opacity:1}}
       @keyframes todo-deal-in{from{translate:0 0;scale:1;opacity:1}to{translate:var(--deal-dx) var(--deal-dy);scale:.55;opacity:0}}
       @keyframes todo-pile-in{from{scale:.9;opacity:.4}to{scale:1;opacity:1}}
@@ -722,7 +723,7 @@ window.__ModuleLoader__.load({
       .todo-remind-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
       .todo-remind-grid input,.todo-remind-grid select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 6px}
-      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-note.deal-out,.todo-note.deal-in,.todo-pile,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{translate:none}}
+      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-note.deal-out,.todo-note.deal-in,.todo-deal-ghost,.todo-pile,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{translate:none}}
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
         .todo-topbar{padding:10px 12px;gap:6px 8px}
@@ -2736,8 +2737,11 @@ window.__ModuleLoader__.load({
         const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
         if (reduce) { setStackMode(next); return }
         if (next) {
-          setDeal({ dir: 'in' })
-          dealTimersRef.current.push(setTimeout(() => { setStackMode(true); setDeal(null) }, 620))
+          // 牌堆立即落位，另铺一层飞行残影收拢进堆，避免"先消失再组合"的空档。
+          const cards = sortedVisible.filter((x) => x.status !== 'active').map((x) => ({ id: x.id, x: x.x ?? 24, y: x.y ?? 24, status: x.status, color: x.color }))
+          setStackMode(true)
+          setDeal({ dir: 'in', cards })
+          dealTimersRef.current.push(setTimeout(() => setDeal(null), 620))
         } else {
           setStackMode(false)
           setDeal({ dir: 'out' })
@@ -3192,7 +3196,7 @@ window.__ModuleLoader__.load({
           ...looseCards.map((task) => {
             let dealClass = ''
             let dealStyle
-            if (deal && task.status !== 'active' && pileAnchor[task.status]) {
+            if (deal && deal.dir === 'out' && task.status !== 'active' && pileAnchor[task.status]) {
               const a = pileAnchor[task.status]
               const i = looseCards.filter((x) => x.status === task.status).findIndex((x) => x.id === task.id)
               dealClass = deal.dir === 'out' ? 'deal-out' : 'deal-in'
@@ -3240,6 +3244,21 @@ window.__ModuleLoader__.load({
             onOpen: (id) => { setClosing(false); setEditingId(id) },
             onContextMenu: (event, id) => openCtx(event, id, false),
           })),
+          deal && deal.dir === 'in' ? deal.cards.map((c, i) => {
+            const a = pileAnchor[c.status] || { x: c.x, y: c.y }
+            return h('div', {
+              key: `ghost-${c.id}`,
+              className: 'todo-deal-ghost',
+              style: {
+                left: `${c.x}px`,
+                top: `${c.y}px`,
+                '--todo-paper': `var(--todo-paper-${PAPER[c.color] ? c.color : 'cream'})`,
+                '--deal-dx': `${a.x - c.x}px`,
+                '--deal-dy': `${a.y - c.y}px`,
+                animationDelay: `${i * 45}ms`,
+              },
+            })
+          }) : null,
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
             task: editing,
