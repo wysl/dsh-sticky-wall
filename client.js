@@ -538,7 +538,7 @@ window.__ModuleLoader__.load({
       .todo-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
       .todo-search{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:160px;height:32px;padding:0 9px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
       .todo-search-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:250px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.7;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .12s}
-      .todo-search:hover .todo-search-tip,.todo-search:focus-within .todo-search-tip{opacity:1}
+      .todo-search-tip.show{opacity:1}
       .todo-search:focus-within{border-color:var(--dsw-alias-state-business-primary)}
       .todo-search svg{flex:none;width:14px;height:14px}
       .todo-search input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
@@ -3291,6 +3291,14 @@ window.__ModuleLoader__.load({
       const [pileIndex, setPileIndex] = React.useState({})
       const [groupMode, setGroupMode] = React.useState('key')
       const [hoverPile, setHoverPile] = React.useState(null)
+      const [searchTip, setSearchTip] = React.useState(false)
+      React.useEffect(() => {
+        if (!searchTip) return undefined
+        const hide = () => setSearchTip(false)
+        window.addEventListener('mousemove', hide, { once: true })
+        return () => window.removeEventListener('mousemove', hide)
+      }, [searchTip])
+      React.useEffect(() => { if (query) setSearchTip(false) }, [query])
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
       const pointerY = React.useRef(null)
@@ -3736,19 +3744,23 @@ window.__ModuleLoader__.load({
 
       const topbar = h('div', { className: 'todo-topbar' },
         h('div', { className: 'todo-tools' },
-          h('div', { className: 'todo-search' },
+          h('div', {
+            className: 'todo-search',
+            onMouseEnter: () => { if (!query) setSearchTip(true) },
+            onMouseLeave: () => setSearchTip(false),
+          },
             h(SearchIcon),
             h('input', {
               ref: searchRef,
               value: query,
               placeholder: t('searchHint'),
               'aria-label': t('search'),
-              onChange: (event) => setQuery(event.target.value),
+              onChange: (event) => { setQuery(event.target.value); setSearchTip(false) },
               onKeyDown: (event) => {
                 if (event.key === 'Enter') { event.preventDefault(); locateFirst() }
               },
             }),
-            h('div', { className: 'todo-search-tip', role: 'tooltip' }, t('searchTip'))),
+            h('div', { className: 'todo-search-tip' + (searchTip ? ' show' : ''), role: 'tooltip' }, t('searchTip'))),
           h('div', { className: 'todo-chips', role: 'group', 'aria-label': t('statusField') },
             ...chips.map((chip) => h('button', {
               key: chip.status,
