@@ -1621,6 +1621,22 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    const Flecks = React.memo(function Flecks({ width, height, seed }) {
+      return h('div', { className: 'todo-flecks', 'aria-hidden': true },
+        ...makeFlecks(width, height, seed).map((f, i) => h('i', {
+          key: i,
+          style: {
+            left: `${f.x}px`,
+            top: `${f.y}px`,
+            width: `${f.w}px`,
+            height: `${f.h}px`,
+            background: f.color,
+            clipPath: f.shape,
+            transform: `rotate(${f.rot}deg)`,
+          },
+        })))
+    })
+
     function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
@@ -3370,19 +3386,7 @@ window.__ModuleLoader__.load({
         },
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
-          h('div', { className: 'todo-flecks', 'aria-hidden': true },
-            ...makeFlecks(canvasWidth, Math.max(canvasHeight, viewport.height), fleckSeed).map((f, i) => h('i', {
-              key: i,
-              style: {
-                left: `${f.x}px`,
-                top: `${f.y}px`,
-                width: `${f.w}px`,
-                height: `${f.h}px`,
-                background: f.color,
-                clipPath: f.shape,
-                transform: `rotate(${f.rot}deg)`,
-              },
-            }))),
+          h(Flecks, { width: canvasWidth, height: Math.max(canvasHeight, viewport.height), seed: fleckSeed }),
           ...looseCards.map((task) => h(NoteCard, {
             key: task.id,
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
