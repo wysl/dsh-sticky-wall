@@ -111,6 +111,7 @@ window.__ModuleLoader__.load({
         labelDefsValues: '可选值（逗号分隔）',
         labelDefsAdd: '加标签键',
         labelSaved: '标签设定已保存。',
+        labelsHint: '可从「标签设定」的预置键值中选择，也可自定义填写；自定义标签只属于本卡，不会自动进入预置注册表。',
         ctxPostpone1: '延期 1 天',
         ctxPostpone7: '延期 1 周',
         duplicated: '已复制：{title}',
@@ -330,6 +331,7 @@ window.__ModuleLoader__.load({
         labelDefsValues: 'values (comma separated)',
         labelDefsAdd: 'add key',
         labelSaved: 'Label settings saved.',
+        labelsHint: 'Pick from presets in Label settings or type custom pairs; custom labels stay on this note and are never auto-added to the preset registry.',
         ctxPostpone1: 'Postpone 1 day',
         ctxPostpone7: 'Postpone 1 week',
         duplicated: 'Duplicated: {title}',
@@ -2382,6 +2384,7 @@ window.__ModuleLoader__.load({
           }, h('i', { className: 'dot' }), t('status' + value.charAt(0).toUpperCase() + value.slice(1))))),
         h('details', { className: 'todo-details' },
           h('summary', null, t('labelsField')),
+          h('p', { className: 'todo-setting-desc', style: { margin: '0 0 6px' } }, t('labelsHint')),
           h('div', { className: 'todo-labelrows' },
             ...labelRows.map(([k, v], i) => h('div', { key: i, className: 'todo-labelrow' },
               h('input', {
