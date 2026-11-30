@@ -489,7 +489,9 @@ window.__ModuleLoader__.load({
         .todo-btn.icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
         .todo-btn.danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
       }
-      .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background-color:light-dark(#EDDAB7,#3e3126);background-image:radial-gradient(ellipse at 100% 100%,light-dark(rgba(70,45,15,.12),rgba(0,0,0,.23)),transparent 72%),radial-gradient(ellipse 2.5px 1.2px at 30% 40%,light-dark(rgba(255,252,240,.55),rgba(255,240,210,.06)) 98%,transparent),radial-gradient(ellipse 1.4px 2.2px at 70% 65%,light-dark(rgba(247,223,227,.40),rgba(247,223,227,.05)) 98%,transparent),radial-gradient(ellipse 2px 1px at 55% 20%,light-dark(rgba(220,239,225,.38),rgba(220,239,225,.05)) 98%,transparent),radial-gradient(ellipse 1.2px 1.8px at 20% 80%,light-dark(rgba(120,84,40,.12),rgba(0,0,0,.16)) 98%,transparent),radial-gradient(light-dark(rgba(120,84,40,.14),rgba(0,0,0,.28)) 1px,transparent 1.3px),radial-gradient(light-dark(rgba(255,248,228,.30),rgba(255,235,200,.07)) 1px,transparent 1.4px),radial-gradient(light-dark(rgba(146,104,52,.10),rgba(0,0,0,.20)) 1.5px,transparent 2.2px);background-size:150px 345px,137px 151px,173px 191px,211px 233px,157px 179px,22px 22px,34px 34px,47px 47px;background-position:100% 100%,17px 23px,61px 89px,101px 47px,37px 131px,0 0,11px 7px,5px 19px;background-repeat:no-repeat,repeat,repeat,repeat,repeat,repeat,repeat,repeat;box-shadow:inset 0 0 46px light-dark(rgba(90,60,25,.10),rgba(0,0,0,.35))}
+      .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background-color:light-dark(#EDDAB7,#3e3126);background-image:radial-gradient(ellipse at 100% 100%,light-dark(rgba(70,45,15,.12),rgba(0,0,0,.23)),transparent 72%),radial-gradient(light-dark(rgba(120,84,40,.14),rgba(0,0,0,.28)) 1px,transparent 1.3px),radial-gradient(light-dark(rgba(255,248,228,.30),rgba(255,235,200,.07)) 1px,transparent 1.4px),radial-gradient(light-dark(rgba(146,104,52,.10),rgba(0,0,0,.20)) 1.5px,transparent 2.2px);background-size:150px 345px,22px 22px,34px 34px,47px 47px;background-position:100% 100%,0 0,11px 7px,5px 19px;background-repeat:no-repeat,repeat,repeat,repeat;box-shadow:inset 0 0 46px light-dark(rgba(90,60,25,.10),rgba(0,0,0,.35))}
+      .todo-flecks{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:light-dark(.5,.12)}
+      .todo-flecks i{position:absolute;display:block}
       .todo-canvas{position:relative;min-width:100%;min-height:100%}
       .todo-notice{margin:8px 20px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
       .todo-error{margin:8px 20px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}
@@ -1581,6 +1583,40 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------------------------------------------------------- 便签
+
+    /** 剪纸碎渣：seeded 随机散布，三角形为主，多色；铺在画布上随内容滚动。 */
+    const FLECK_COLORS = ['#fffcf0', '#8fb596', '#7a98b5', '#c46e64', '#d6b25a']
+    const FLECK_SHAPES = [
+      'polygon(50% 0,100% 100%,0 100%)',
+      'polygon(0 0,100% 0,50% 100%)',
+      'polygon(0 0,100% 50%,0 100%)',
+      'polygon(100% 0,100% 100%,0 60%)',
+      'polygon(20% 0,100% 30%,60% 100%,0 70%)',
+    ]
+    function makeFlecks(width, height) {
+      let seed = 7
+      const rnd = () => {
+        seed |= 0; seed = (seed + 0x6D2B79F5) | 0
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+      }
+      const count = Math.max(24, Math.min(90, Math.round((width * height) / 26000)))
+      const out = []
+      for (let i = 0; i < count; i += 1) {
+        const size = 4 + rnd() * 5
+        out.push({
+          x: rnd() * Math.max(1, width - 10),
+          y: rnd() * Math.max(1, height - 10),
+          w: size,
+          h: size * (0.6 + rnd() * 0.8),
+          rot: Math.floor(rnd() * 360),
+          color: FLECK_COLORS[Math.floor(rnd() * FLECK_COLORS.length)],
+          shape: FLECK_SHAPES[Math.floor(rnd() * (rnd() < 0.8 ? 4 : 5))],
+        })
+      }
+      return out
+    }
 
     function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
       const nodeRef = React.useRef(null)
@@ -3330,6 +3366,19 @@ window.__ModuleLoader__.load({
         },
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
+          h('div', { className: 'todo-flecks', 'aria-hidden': true },
+            ...makeFlecks(canvasWidth, canvasHeight).map((f, i) => h('i', {
+              key: i,
+              style: {
+                left: `${f.x}px`,
+                top: `${f.y}px`,
+                width: `${f.w}px`,
+                height: `${f.h}px`,
+                background: f.color,
+                clipPath: f.shape,
+                transform: `rotate(${f.rot}deg)`,
+              },
+            }))),
           ...looseCards.map((task) => h(NoteCard, {
             key: task.id,
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
