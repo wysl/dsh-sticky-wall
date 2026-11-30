@@ -3166,27 +3166,32 @@ window.__ModuleLoader__.load({
       const anchor = anchorProp || { x: items[0].x ?? 24, y: items[0].y ?? 24 }
       function pilePointerDown(event) {
         if (!draggingEnabled || event.button !== 0) return
-        if (event.target.closest('.todo-tag')) return
-        dragRef.current = { sx: event.clientX, sy: event.clientY, dx: 0, dy: 0, active: false }
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }
-      function pilePointerMove(event) {
-        const d = dragRef.current
-        if (!d) return
-        d.dx = event.clientX - d.sx
-        d.dy = event.clientY - d.sy
-        if (!d.active && Math.hypot(d.dx, d.dy) > 4) d.active = true
-        if (d.active) setDrag({ dx: d.dx, dy: d.dy })
-      }
-      function pilePointerUp(event) {
-        const d = dragRef.current
-        dragRef.current = null
-        setDrag(null)
-        if (!d) return
-        if (d.active) {
-          suppressClickRef.current = Date.now()
-          if (onMovePile) onMovePile(pileKey || status, Math.round(d.dx), Math.round(d.dy))
+        if (event.target.closest('input,select,textarea,button')) return
+        const d = { sx: event.clientX, sy: event.clientY, dx: 0, dy: 0, active: false }
+        dragRef.current = d
+        const move = (e) => {
+          d.dx = e.clientX - d.sx
+          d.dy = e.clientY - d.sy
+          if (!d.active && Math.hypot(d.dx, d.dy) > 4) {
+            d.active = true
+            try { ref.current.setPointerCapture(e.pointerId) } catch { /* 捕获失败不影响拖拽 */ }
+          }
+          if (d.active) setDrag({ dx: d.dx, dy: d.dy })
         }
+        const up = () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', up)
+          dragRef.current = null
+          setDrag(null)
+          if (d.active) {
+            suppressClickRef.current = Date.now()
+            if (onMovePile) onMovePile(pileKey || status, Math.round(d.dx), Math.round(d.dy))
+          }
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
       }
       React.useEffect(() => {
         const node = ref.current
@@ -3199,7 +3204,7 @@ window.__ModuleLoader__.load({
         node.addEventListener('wheel', onWheel, { passive: false })
         return () => node.removeEventListener('wheel', onWheel)
       }, [onCycle])
-      const backs = items.slice(1, 3)
+      const backs = [items[(idx + 1) % len], items[(idx + 2) % len]].filter((task, i, arr) => task && task.id !== top.id && arr.findIndex((x) => x && x.id === task.id) === i)
       return h('div', {
         ref,
         className: 'todo-pile' + (drag ? ' dragging' : ''),
@@ -3220,9 +3225,6 @@ window.__ModuleLoader__.load({
           transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
         },
         onPointerDown: pilePointerDown,
-        onPointerMove: pilePointerMove,
-        onPointerUp: pilePointerUp,
-        onPointerCancel: pilePointerUp,
       },
         ...backs.map((task, i) => h('div', {
           key: task.id,
