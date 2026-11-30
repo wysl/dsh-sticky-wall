@@ -129,7 +129,7 @@ window.__ModuleLoader__.load({
         previewLoad: '加载中…',
         previewFail: '无法加载附件。',
         dropStatus: '已移到 {status}',
-        kbdHint: '快捷键：/ 搜索 · n 新建 · e 编辑 · Delete 删除',
+        kbdHint: '快捷键：/ 搜索 · n 新建 · e 编辑 · Delete 删除 · r 整理',
         collapse: '收起',
         quickHint: '双击标题/正文编辑 · 点空白收起',
         title: '便签墙',
@@ -315,7 +315,7 @@ window.__ModuleLoader__.load({
         previewLoad: 'Loading…',
         previewFail: 'Cannot load attachment.',
         dropStatus: 'Moved to {status}',
-        kbdHint: 'Keys: / search · n new · e edit · Delete delete',
+        kbdHint: 'Keys: / search · n new · e edit · Delete delete · r tidy',
         collapse: 'Collapse',
         quickHint: 'Double-click title/body to edit · click blank to collapse',
         title: 'Sticky wall',
@@ -2987,7 +2987,7 @@ window.__ModuleLoader__.load({
       const keyStateRef = React.useRef(null)
       keyStateRef.current = { byFilter, renderTasks, visibleIds, editingId, selectedIds }
       const actionsRef = React.useRef(null)
-      actionsRef.current = { createNote, removeNote }
+      actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
         const onKey = (event) => {
           const root = scrollRef.current && scrollRef.current.closest('.todo-root')
@@ -3012,6 +3012,9 @@ window.__ModuleLoader__.load({
           } else if (event.key === 'Delete') {
             const id = st.editingId || st.selectedIds[0]
             if (id) { event.preventDefault(); act.removeNote(id) }
+          } else if (event.key === 'r') {
+            event.preventDefault()
+            void act.arrange()
           }
         }
         window.addEventListener('keydown', onKey)
@@ -3128,7 +3131,6 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-viewtoggle', role: 'group', 'aria-label': t('viewToggle') },
             h('button', { type: 'button', 'aria-pressed': view === 'wall' ? 'true' : 'false', onClick: () => setView('wall') }, t('viewWall')),
             h('button', { type: 'button', 'aria-pressed': view === 'list' ? 'true' : 'false', onClick: () => setView('list') }, t('viewList'))),
-          h('button', { type: 'button', className: 'todo-boxbtn', onClick: () => { void arrange() } }, t('arrange')),
           h('button', {
             type: 'button',
             className: 'todo-boxbtn',
@@ -3339,6 +3341,8 @@ window.__ModuleLoader__.load({
             style: { left: `${Math.max(8, moreMenu.x - 190)}px`, top: `${moreMenu.y}px` },
             onClick: (event) => event.stopPropagation(),
           },
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); void arrange() } },
+              t('arrange'), h('span', { className: 'arrow' }, 'R')),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setTrashOpen(true) } },
               t('trash'), snapshot.trashCount ? h('span', { className: 'n' }, String(snapshot.trashCount)) : null),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setSettingsOpen(true) } }, t('settings')))) : null)
