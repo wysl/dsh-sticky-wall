@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- LLM 工具链路对齐归档：`todo_list` 默认排除归档，新增 `archived=exclude|only|include` 参数；`describe` 输出归档标记 `<状态> -> archived`，模型可分辨归档与活跃便签。
 - **真归档**：新增独立 `archived` 字段与 archive/unarchive 操作/路由/Agent 工具（`todo_archive`/`todo_unarchive`）；右键菜单与批量条支持归档/取消归档；归档 chip 改为活跃墙↔归档区切换（计数随区）；归档不删数据不改状态，Ctrl+Z 可撤销。按需加载入口现十个工具。
 
 - 组合/零散切换为**即时切换（无过渡动画）**；曾尝试发牌/收拢动画，按用户要求移除。

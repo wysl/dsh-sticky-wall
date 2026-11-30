@@ -290,6 +290,12 @@ check('取消归档还原', unarchRes.body?.data?.count === 1, JSON.stringify(un
 const archTool = agentRegistered.find((tool) => tool.name === 'todo_archive')
 const archToolText = (await archTool.execute({ ids: ['todo_imp1'] }, {})).text
 check('todo_archive 工具可用', /Archived 1/.test(archToolText), archToolText)
+const listDefault = (await listTool.execute({ status: 'all' }, {})).text
+check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
+const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text
+check('todo_list archived=only 只列归档且带标记', listOnly.includes('todo_imp1') && /-> archived/.test(listOnly), listOnly.slice(0, 200))
+const listInclude = (await listTool.execute({ status: 'all', archived: 'include' }, {})).text
+check('todo_list archived=include 混合且带标记', listInclude.includes('todo_imp1') && /-> archived/.test(listInclude), listInclude.slice(0, 200))
 const trashRes = await callRoute('/trash', 'GET')
 check('回收站列表可读', trashRes.body?.ok === true && Array.isArray(trashRes.body.data.items), JSON.stringify(trashRes.body?.data))
 const emptyRes = await callRoute('/trash/empty', 'POST')

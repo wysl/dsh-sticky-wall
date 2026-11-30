@@ -410,7 +410,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   }
 
   function describe(task, verbose = false) {
-    const parts = [task.status]
+    const parts = [task.archived ? `${task.status} -> archived` : task.status]
     if (task.workspaceId) parts.push(`workspace ${resolveWorkspace(task.workspaceId)}`)
     const start = task.planStartAt ? `start ${shortWhen(task.planStartAt)}` : ''
     const end = task.planEndAt ? `end ${shortWhen(task.planEndAt)}` : ''
@@ -453,6 +453,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       : status === 'all'
         ? STATUSES
         : [statusField(status)]
+    const archivedMode = options.archived === 'only' ? 'only' : options.archived === 'include' ? 'include' : 'exclude'
     const query = typeof options.query === 'string' ? options.query.trim().toLowerCase() : ''
     const workspace = typeof options.workspace === 'string' ? options.workspace.trim().toLowerCase() : ''
     const workspaces = workspaceOptions(ctx)
@@ -467,6 +468,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     const offset = Number.isFinite(options.offset) ? Math.max(0, Math.floor(options.offset)) : 0
     const filtered = store.items
       .filter((task) => wanted.indexOf(task.status) >= 0)
+      .filter((task) => (archivedMode === 'include' ? true : archivedMode === 'only' ? task.archived === true : task.archived !== true))
       .filter(matchWorkspace)
       .filter((task) => !query || task.title.toLowerCase().includes(query) || task.note.toLowerCase().includes(query))
       .sort((left, right) => {
@@ -949,6 +951,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         + 'completed and cancelled notes stay hidden unless status asks for them. Read-only. '
         + 'Call it before todo_update, todo_split or todo_delete to get the current task ids. '
         + 'Set includeBody to also read full body text and attachment ids (needed for removeAttachments). '
+        + 'Archived notes are excluded by default; set archived to "only" to list the archive or "include" to mix '
+        + '(archived rows are marked "<status> -> archived"). '
         + 'Use offset to page through more than limit notes. '
         + 'A note may have no workspace, no start or end time and no attachment: those fields are optional, '
         + 'and such a note is a plain sticky note.',
@@ -978,6 +982,11 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           type: 'boolean',
           description: 'Include each note\'s full body text and attachment ids/paths. Defaults to false (summary only).',
         },
+        archived: {
+          type: 'string',
+          enum: ['exclude', 'only', 'include'],
+          description: 'Archive scope: exclude (default, active wall only), only (archive view), include (both, archived marked).',
+        },
       },
       output: toolOutput(),
       async execute(args) {
@@ -987,6 +996,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           query: args.query,
           limit: args.limit,
           offset: args.offset,
+          archived: args.archived,
         })
         return { text: renderList(result, args.includeBody === true) }
       },
