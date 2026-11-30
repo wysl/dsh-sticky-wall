@@ -447,6 +447,7 @@ window.__ModuleLoader__.load({
         --todo-danger:#a4443c;
         --todo-paper-line:rgba(120,100,60,.2);
         --todo-paper-line-strong:rgba(120,100,60,.32);
+        --todo-shade:light-dark(rgba(70,45,15,.14),rgba(0,0,0,.28));
         box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;
         overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);
         font-size:14px;line-height:1.6;container-type:inline-size;color-scheme:light dark;
@@ -490,7 +491,7 @@ window.__ModuleLoader__.load({
         .todo-btn.danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
       }
       .todo-scroll{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background-color:light-dark(#e9d6b4,#3e3126);background-image:radial-gradient(light-dark(rgba(120,84,40,.14),rgba(0,0,0,.28)) 1px,transparent 1.3px),radial-gradient(light-dark(rgba(255,248,228,.30),rgba(255,235,200,.07)) 1px,transparent 1.4px),radial-gradient(light-dark(rgba(146,104,52,.10),rgba(0,0,0,.20)) 1.5px,transparent 2.2px);background-size:22px 22px,34px 34px,47px 47px;background-position:0 0,11px 7px,5px 19px;box-shadow:inset 0 0 46px light-dark(rgba(90,60,25,.10),rgba(0,0,0,.35))}
-      .todo-corner-shade{position:sticky;bottom:0;z-index:5;pointer-events:none;width:150px;height:345px;margin:-345px 0 0 auto;background:radial-gradient(ellipse at 100% 100%,light-dark(rgba(70,45,15,.14),rgba(0,0,0,.28)),transparent 72%)}
+      .todo-corner-shade{position:sticky;bottom:0;z-index:5;pointer-events:none;width:150px;height:345px;margin:-345px 0 0 auto;background:radial-gradient(ellipse at 100% 100%,var(--todo-shade),transparent 72%)}
       .todo-canvas{position:relative;min-width:100%;min-height:100%}
       .todo-notice{margin:8px 20px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
       .todo-error{margin:8px 20px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}
@@ -3330,7 +3331,7 @@ window.__ModuleLoader__.load({
           collapseEditor()
         },
       },
-        h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
+        h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `max(${canvasHeight}px, 100%)` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
           ...looseCards.map((task) => h(NoteCard, {
             key: task.id,
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
