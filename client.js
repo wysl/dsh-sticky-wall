@@ -137,7 +137,7 @@ window.__ModuleLoader__.load({
         previewLoad: '加载中…',
         previewFail: '无法加载附件。',
         dropStatus: '已移到 {status}',
-        kbdHint: '快捷键：/ 搜索 · n 新建 · e 编辑 · Delete 删除 · r 整理',
+        kbdHint: '快捷键：/ 搜索 · n 新建 · Delete 删除 · r 整理',
         collapse: '收起',
         quickHint: '双击标题/正文编辑 · 点空白收起',
         title: '便签墙',
@@ -331,7 +331,7 @@ window.__ModuleLoader__.load({
         previewLoad: 'Loading…',
         previewFail: 'Cannot load attachment.',
         dropStatus: 'Moved to {status}',
-        kbdHint: 'Keys: / search · n new · e edit · Delete delete · r tidy',
+        kbdHint: 'Keys: / search · n new · Delete delete · r tidy',
         collapse: 'Collapse',
         quickHint: 'Double-click title/body to edit · click blank to collapse',
         title: 'Sticky wall',
@@ -3131,11 +3131,6 @@ window.__ModuleLoader__.load({
           } else if (event.key === 'n') {
             event.preventDefault()
             void act.createNote()
-          } else if (event.key === 'e') {
-            event.preventDefault()
-            const first = st.renderTasks.find((x) => st.visibleIds.has(x.id)) || st.byFilter[0]
-            const id = st.editingId || (first && first.id)
-            if (id) { setClosing(false); setEditingId(id) }
           } else if (event.key === 'Delete') {
             const id = st.editingId || st.selectedIds[0]
             if (id) { event.preventDefault(); act.removeNote(id) }
