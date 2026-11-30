@@ -528,9 +528,10 @@ window.__ModuleLoader__.load({
       .todo-tag[data-status="cancelled"] .dot{background:#a7a196}
       .todo-tag[data-status="cancelled"]{text-decoration:line-through}
       .todo-note-title{flex:none;margin:0 0 5px;font-size:15px;line-height:1.35;font-weight:650;letter-spacing:.1px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--todo-ink)}
-      .todo-note-body{flex:1;min-height:0;margin:0;padding-right:2px;font-size:13px;line-height:1.6;color:var(--todo-ink-soft);position:relative;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-width:none}
+      .todo-note-body{flex:1;min-height:0;margin:0;padding-right:2px;font-size:13px;line-height:1.6;color:var(--todo-ink-soft);overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-width:none}
       .todo-note-body::-webkit-scrollbar{display:none}
-      .todo-note-more{position:absolute;right:4px;bottom:2px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 70%, #7a621f);color:var(--todo-ink-soft);font-size:10px;line-height:14px;font-variant-numeric:tabular-nums;pointer-events:none}
+      .todo-note-more-row{flex:none;display:flex;justify-content:flex-end;height:16px;margin-top:2px}
+      .todo-note-more{padding:1px 6px;border-radius:999px;background:color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 70%, #7a621f);color:var(--todo-ink-soft);font-size:10px;line-height:14px;font-variant-numeric:tabular-nums;pointer-events:none}
       .todo-note-body::-webkit-scrollbar{width:5px}
       .todo-note-body::-webkit-scrollbar-thumb{background:rgba(120,100,60,.22);border-radius:3px}
       .todo-note-body::-webkit-scrollbar-thumb:hover{background:rgba(120,100,60,.4)}
@@ -1677,8 +1678,9 @@ window.__ModuleLoader__.load({
         const sync = () => {
           const overflowing = body.scrollHeight > body.clientHeight + 2
           body.classList.toggle('can-scroll', overflowing)
-          const lines = Math.round(body.scrollHeight / 20.8)
-          setMoreLines(overflowing ? Math.max(1, lines - 5) : 0)
+          const visible = Math.floor(body.clientHeight / 20.8)
+          const total = Math.round(body.scrollHeight / 20.8)
+          setMoreLines(overflowing ? Math.max(1, total - visible) : 0)
         }
         sync()
         window.addEventListener('resize', sync)
@@ -1726,8 +1728,9 @@ window.__ModuleLoader__.load({
         }, t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
-          renderMarkdown(task.note, query, `nb-${task.id}`),
-          moreLines > 0 ? h('span', { className: 'todo-note-more', 'aria-hidden': true }, `+${moreLines}`) : null),
+          renderMarkdown(task.note, query, `nb-${task.id}`)),
+        moreLines > 0 ? h('div', { className: 'todo-note-more-row' },
+          h('span', { className: 'todo-note-more', 'aria-hidden': true }, `+${moreLines}`)) : null,
         (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
           task.archived
             ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (when ? ' · ' + when : '')
