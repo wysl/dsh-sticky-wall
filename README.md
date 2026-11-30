@@ -62,7 +62,7 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 | 标题 `title` | **是** | 便签上的标题，最长 200 字。它是便签本身，不是业务前置校验 |
 | 正文 `note` | 否 | 便签正文，最长 4000 字；放不下时在便签内部滚动 |
 | 状态 `status` | 否 | `planned` 规划中、`active` 进行中、`done` 已完成、`cancelled` 已撤销；新建默认「规划中」 |
-| 纸色 `color` | 否 | 六种暖色纸：`cream` 米黄（默认）、`lemon` 柠檬、`mint` 薄荷、`sky` 天空、`rose` 樱花、`lilac` 丁香 |
+| 纸色 `color` | 否 | 十一种纸：`cream` 米黄（默认）、`lemon` 柠檬、`mint` 薄荷、`sky` 天空、`rose` 樱花、`lilac` 丁香、`peach` 桃、`kraft` 牛皮、`gray` 灰、`tea` 茶、`fog` 雾 |
 | 位置 `x` / `y` | 否 | 便签在墙上的像素坐标；旧数据没有时按网格自动补齐 |
 | 关联工作区 `workspaceId` | 否 | 取自 DSH 的工作区清单；不选即不关联（在编辑态「更多字段」里） |
 | 计划开始 `planStartAt` | 否 | ISO 时间；编辑态用日期时间选择器 |

@@ -30,8 +30,13 @@ window.__ModuleLoader__.load({
       sky: '#dcebf5',
       rose: '#f7dfe3',
       lilac: '#e9e2f4',
+      peach: '#fbe4d2',
+      kraft: '#e3cba0',
+      gray: '#e8e6e1',
+      tea: '#e6ebd3',
+      fog: '#e2e7ea',
     }
-    const PAPER_ORDER = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac']
+    const PAPER_ORDER = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog']
     const NOTE_W = 220
     const NOTE_H = 260
     const GAP = 20
@@ -204,6 +209,11 @@ window.__ModuleLoader__.load({
         colorSky: '天空',
         colorRose: '樱花',
         colorLilac: '丁香',
+        colorPeach: '桃',
+        colorKraft: '牛皮',
+        colorGray: '灰',
+        colorTea: '茶',
+        colorFog: '雾',
         settings: '设置',
         settingsTitle: '便签墙设置',
         llmTitle: '允许 LLM 读取和改写任务',
@@ -404,6 +414,11 @@ window.__ModuleLoader__.load({
         colorSky: 'Sky',
         colorRose: 'Rose',
         colorLilac: 'Lilac',
+        colorPeach: 'Peach',
+        colorKraft: 'Kraft',
+        colorGray: 'Gray',
+        colorTea: 'Tea',
+        colorFog: 'Fog',
         settings: 'Settings',
         settingsTitle: 'Sticky wall settings',
         llmTitle: 'Allow the LLM to read and change tasks',

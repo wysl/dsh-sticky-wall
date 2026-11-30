@@ -34,7 +34,7 @@ const STATUSES = ['planned', 'active', 'done', 'cancelled']
 const PENDING = ['planned', 'active']
 
 /** 便签纸预选色；与原型一致，暖色板。 */
-const NOTE_COLORS = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac']
+const NOTE_COLORS = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog']
 const DEFAULT_NOTE_COLOR = 'cream'
 /** 没有摆放位置的旧便签按这个网格补齐。 */
 const GRID_COLUMNS = 4

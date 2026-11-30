@@ -313,6 +313,8 @@ check('todo_import merge', /added 1/.test(impText), impText)
 const trashTool = agentRegistered.find((tool) => tool.name === 'todo_trash')
 const trashText = (await trashTool.execute({}, {})).text
 check('todo_trash 列表', typeof trashText === 'string', trashText.slice(0, 60))
+const newColor = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { color: 'kraft' } })
+check('新纸色 kraft 可用', newColor.body?.data?.task?.color === 'kraft', JSON.stringify(newColor.body).slice(0, 120))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
 const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text
