@@ -761,7 +761,8 @@ window.__ModuleLoader__.load({
       .todo-boxbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}
       .todo-boxbtn[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);font-weight:600}
       .todo-boxbtn .n{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
-      .todo-pile{position:absolute}
+      .todo-pile{position:absolute;cursor:grab}
+      .todo-pile.dragging{cursor:grabbing;z-index:9998}
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
@@ -2914,12 +2915,39 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu }) {
+    function NotePile({ status, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled }) {
       const ref = React.useRef(null)
+      const [drag, setDrag] = React.useState(null)
+      const dragRef = React.useRef(null)
+      const suppressClickRef = React.useRef(0)
       const len = items.length
       const idx = ((index % len) + len) % len
       const top = items[idx]
-      const anchor = { x: items[0].x ?? 24, y: items[0].y ?? 24 }
+      const anchor = anchorProp || { x: items[0].x ?? 24, y: items[0].y ?? 24 }
+      function pilePointerDown(event) {
+        if (!draggingEnabled || event.button !== 0) return
+        if (event.target.closest('.todo-tag')) return
+        dragRef.current = { sx: event.clientX, sy: event.clientY, dx: 0, dy: 0, active: false }
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }
+      function pilePointerMove(event) {
+        const d = dragRef.current
+        if (!d) return
+        d.dx = event.clientX - d.sx
+        d.dy = event.clientY - d.sy
+        if (!d.active && Math.hypot(d.dx, d.dy) > 4) d.active = true
+        if (d.active) setDrag({ dx: d.dx, dy: d.dy })
+      }
+      function pilePointerUp(event) {
+        const d = dragRef.current
+        dragRef.current = null
+        setDrag(null)
+        if (!d) return
+        if (d.active) {
+          suppressClickRef.current = Date.now()
+          if (onMovePile) onMovePile(status, Math.round(d.dx), Math.round(d.dy))
+        }
+      }
       React.useEffect(() => {
         const node = ref.current
         if (!node) return undefined
@@ -2934,8 +2962,18 @@ window.__ModuleLoader__.load({
       const backs = items.slice(1, 3)
       return h('div', {
         ref,
-        className: 'todo-pile',
-        style: { left: `${anchor.x}px`, top: `${anchor.y}px`, width: `${NOTE_W + 14}px`, height: `${NOTE_H + 14}px` },
+        className: 'todo-pile' + (drag ? ' dragging' : ''),
+        style: {
+          left: `${anchor.x}px`,
+          top: `${anchor.y}px`,
+          width: `${NOTE_W + 14}px`,
+          height: `${NOTE_H + 14}px`,
+          transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
+        },
+        onPointerDown: pilePointerDown,
+        onPointerMove: pilePointerMove,
+        onPointerUp: pilePointerUp,
+        onPointerCancel: pilePointerUp,
       },
         ...backs.map((task, i) => h('div', {
           key: task.id,
@@ -2954,7 +2992,7 @@ window.__ModuleLoader__.load({
             selected: selectedIds.includes(top.id),
             onToggleSelect: () => onToggleSelect(top.id),
             onDropStatus: () => {},
-            onOpen: () => onOpen(top.id),
+            onOpen: () => { if (Date.now() - suppressClickRef.current < 300) return; onOpen(top.id) },
             onContextMenu: (event) => onContextMenu(event, top.id),
             onMove: () => {},
             onDragY: () => {},
@@ -3120,9 +3158,27 @@ window.__ModuleLoader__.load({
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
       const pileGroups = stackMode
         ? ['planned', 'done', 'cancelled']
-          .map((status) => ({ status, items: sortedVisible.filter((x) => x.status === status) }))
-          .filter((g) => g.items.length > 0)
+          .map((status) => {
+            const items = sortedVisible.filter((x) => x.status === status)
+            if (items.length === 0) return null
+            const xs = items.map((t) => displayPos[t.id].x)
+            const ys = items.map((t) => displayPos[t.id].y)
+            return {
+              status,
+              items,
+              anchor: {
+                x: Math.max(8, Math.min(Math.min(...xs), canvasWidth - NOTE_W - 22)),
+                y: Math.max(8, Math.min(...ys)),
+              },
+            }
+          })
+          .filter(Boolean)
         : []
+      function pileMove(status, dx, dy) {
+        const g = pileGroups.find((x) => x.status === status)
+        if (!g) return
+        void store.arrange(g.items.map((t) => ({ id: t.id, x: (t.x ?? 24) + dx, y: (t.y ?? 24) + dy })))
+      }
       const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
 
       const canvasHeight = Math.max(
@@ -3490,6 +3546,9 @@ window.__ModuleLoader__.load({
             editingId,
             onOpen: (id) => { setClosing(false); setEditingId(id) },
             onContextMenu: (event, id) => openCtx(event, id, false),
+            anchor: g.anchor,
+            onMovePile: pileMove,
+            draggingEnabled: editingId === null && !autoLayout,
           })),
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
