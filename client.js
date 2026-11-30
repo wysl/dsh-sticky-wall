@@ -90,6 +90,13 @@ window.__ModuleLoader__.load({
         pileTip: '在标题处滚动滚轮切换下一张',
         more: '更多',
         undoDone: '已撤销上一步操作。',
+        ctxArchive: '归档',
+        ctxUnarchive: '取消归档',
+        bulkArchive: '归档',
+        bulkUnarchive: '取消归档',
+        bulkArchived: '已处理 {n} 张归档操作。',
+        archiveViewTip: '查看归档区',
+        archiveBackTip: '回到活跃墙',
         pasteEmpty: '剪贴板为空。',
         pasteFail: '无法读取剪贴板。',
         viewWall: '墙',
@@ -277,6 +284,13 @@ window.__ModuleLoader__.load({
         pileTip: 'Wheel on the title to cycle notes',
         more: 'More',
         undoDone: 'Last action undone.',
+        ctxArchive: 'Archive',
+        ctxUnarchive: 'Unarchive',
+        bulkArchive: 'Archive',
+        bulkUnarchive: 'Unarchive',
+        bulkArchived: 'Archive action applied to {n} note(s).',
+        archiveViewTip: 'View archive',
+        archiveBackTip: 'Back to active wall',
         pasteEmpty: 'Clipboard is empty.',
         pasteFail: 'Cannot read clipboard.',
         viewWall: 'Wall',
@@ -1317,6 +1331,16 @@ window.__ModuleLoader__.load({
           if (result.ok) void refresh()
           return result
         },
+        async archive(ids) {
+          const result = await post('/tasks/archive', { ids })
+          if (result.ok) void refresh()
+          return result
+        },
+        async unarchive(ids) {
+          const result = await post('/tasks/unarchive', { ids })
+          if (result.ok) void refresh()
+          return result
+        },
         async serveFile(path) {
           return get(`/file?path=${encodeURIComponent(path)}`)
         },
@@ -1334,7 +1358,7 @@ window.__ModuleLoader__.load({
     }
     ;(() => {
       const s = WALL_STORE
-      const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall }
+      const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall, archive: s.archive, unarchive: s.unarchive }
       const snap = () => s.getSnapshot().tasks
       const inverse = (t) => ({
         title: t.title, note: t.note, status: t.status, color: t.color,
@@ -1373,6 +1397,16 @@ window.__ModuleLoader__.load({
         const prev = snap()
         const r = await orig.importWall(payload)
         if (r.ok) pushUndo(() => orig.importWall({ mode: 'replace', tasks: prev }))
+        return r
+      }
+      s.archive = async (ids) => {
+        const r = await orig.archive(ids)
+        if (r.ok) pushUndo(() => orig.unarchive(ids))
+        return r
+      }
+      s.unarchive = async (ids) => {
+        const r = await orig.unarchive(ids)
+        if (r.ok) pushUndo(() => orig.archive(ids))
         return r
       }
     })()
@@ -1646,7 +1680,7 @@ window.__ModuleLoader__.load({
 
       return h('article', {
         ref: nodeRef,
-        className: 'todo-note' + (dragging ? ' dragging' : '') + (quiet ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : ''),
+        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : ''),
         role: 'button',
         tabIndex: 0,
         'aria-label': [task.title || t('titlePlaceholder'), t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
@@ -2278,6 +2312,10 @@ window.__ModuleLoader__.load({
           item('copyTitle', t('ctxCopyTitle'), () => { void copy(task.title) }),
           item('copyBody', t('ctxCopyBody'), () => { void copy(task.note) }),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
+          item('archive', task.archived ? t('ctxUnarchive') : t('ctxArchive'), () => {
+            void (task.archived ? store.unarchive([task.id]) : store.archive([task.id])).then(() => onClose())
+          }),
+          h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('delete', t('ctxDelete'), () => onDelete(task.id))))
     }
 
@@ -2603,7 +2641,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-dialog-body' }, body)))
     }
 
-    function BulkBar({ t, store, ids, workspaces, onClear, onDone }) {
+    function BulkBar({ t, store, ids, workspaces, archivedView, onClear, onDone }) {
       const [busy, setBusy] = React.useState(false)
       async function applyPatch(patch) {
         if (busy) return
@@ -2624,6 +2662,14 @@ window.__ModuleLoader__.load({
         setBusy(false)
         onDone(t('bulkDeleted', { n }))
         onClear()
+      }
+      async function arch() {
+        if (busy) return
+        setBusy(true)
+        const result = archivedView ? await store.unarchive(ids) : await store.archive(ids)
+        setBusy(false)
+        if (result.ok) { onDone(t('bulkArchived', { n: result.data.count })); onClear() }
+        else onDone(null, requestErrorText(t, result))
       }
       return h('div', { className: 'todo-bulkbar', role: 'toolbar', 'aria-label': t('selectedN', { n: ids.length }) },
         h('span', { className: 'n' }, t('selectedN', { n: ids.length })),
@@ -2646,6 +2692,7 @@ window.__ModuleLoader__.load({
           h('option', { value: '' }, t('bulkWorkspace')),
           h('option', { value: '__none' }, t('unlinked')),
           ...workspaces.map((w) => h('option', { key: w.id, value: w.id }, w.title || w.path || w.id))),
+        h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void arch() } }, archivedView ? t('bulkUnarchive') : t('bulkArchive')),
         h('button', { type: 'button', className: 'todo-mini danger', disabled: busy, onClick: () => { void del() } }, t('bulkDelete')),
         h('button', { type: 'button', className: 'todo-mini', onClick: onClear }, t('clearSelect')))
     }
@@ -2838,7 +2885,7 @@ window.__ModuleLoader__.load({
       const parsed = parseQuery(query)
       const freeText = parsed.text
       const isArchived = (task) => task.status === 'done' || task.status === 'cancelled'
-      const hideArchived = !showArchived && filter !== 'done' && filter !== 'cancelled'
+      const inArchiveScope = (task) => (showArchived ? task.archived === true : task.archived !== true)
       const matchWorkspace = (task) => {
         if (!parsed.workspace) return true
         if (!task.workspaceId) return false
@@ -2849,7 +2896,7 @@ window.__ModuleLoader__.load({
       const byFilter = tasks.filter((task) => {
         if (filter !== 'all' && task.status !== filter) return false
         if (parsed.status && task.status !== parsed.status) return false
-        if (hideArchived && isArchived(task)) return false
+        if (!inArchiveScope(task)) return false
         if (!matchWorkspace(task)) return false
         if (!freeText) return true
         const needle = freeText.toLowerCase()
@@ -2858,16 +2905,17 @@ window.__ModuleLoader__.load({
           || timeText(task, t).toLowerCase().includes(needle)
       })
       const visibleIds = new Set(byFilter.map((task) => task.id))
-      const archivedCount = tasks.filter(isArchived).length
+      const archivedCount = tasks.filter((task) => task.archived === true).length
       const renderTasks = tasks.filter((task) => {
-        if (hideArchived && isArchived(task)) return false
+        if (!inArchiveScope(task)) return false
         const y = task.y ?? 0
         return y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       })
 
-      const counts = { all: tasks.length }
+      const scopeTasks = tasks.filter(inArchiveScope)
+      const counts = { all: scopeTasks.length }
       for (const status of STATUSES) counts[status] = 0
-      for (const task of tasks) counts[task.status] += 1
+      for (const task of scopeTasks) counts[task.status] += 1
 
       const canvasRef = React.useRef(null)
       const [canvasWidth, setCanvasWidth] = React.useState(900)
@@ -3205,7 +3253,7 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'todo-chip todo-chip-archive',
               'aria-pressed': showArchived ? 'true' : 'false',
-              title: (showArchived ? t('archiveHide') : t('archiveShow')) + ` (${archivedCount})`,
+              title: (showArchived ? t('archiveBackTip') : t('archiveViewTip')) + ` (${archivedCount})`,
               onClick: () => setShowArchived(!showArchived),
             }, t('archive'), h('span', { className: 'n' }, String(archivedCount)))),
           h('div', { className: 'todo-viewtoggle', role: 'group', 'aria-label': t('viewToggle') },
@@ -3341,6 +3389,7 @@ window.__ModuleLoader__.load({
           store,
           ids: selectedIds,
           workspaces: snapshot.workspaces || [],
+          archivedView: showArchived,
           onClear: () => setSelectedIds([]),
           onDone: (msg, err) => setNotice(err ? { kind: 'error', text: err } : { kind: 'ok', text: msg }),
         }) : null,

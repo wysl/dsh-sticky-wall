@@ -83,7 +83,7 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 - **编辑文本**：在标题或正文上**双击**进入该字段编辑；标题按 Enter、正文按 Ctrl/⌘+Enter 或失焦即提交；与现值相同不算修改。
 - **收起**：点任何空白区域（墙面或卡内空白）或按 Esc 收回小卡面，未提交文本自动落盘。删除需两次确认。
 - **列表视图**：顶栏「墙 / 列表」切换；列表按状态分组表格，行内改状态/工作区、点标题**就地模态编辑**（不跳回墙）、复选批量、删除。
-- **归档**：顶栏「归档」开关默认隐藏已完成/已撤销（带计数）；筛选到 done/cancelled 时例外显示。
+- **归档（真归档）**：独立于状态的 `archived` 标记。手动：右键卡 → 归档/取消归档；列表勾选 → 批量条「归档/取消归档」。归档 chip 切换**活跃墙 ↔ 归档区**（默认活跃墙只显未归档；归档区只显已归档，淡化显示），计数随当前区。Agent：`todo_archive` / `todo_unarchive`（≤50 ids）。归档不删数据、不改状态；Ctrl+Z 可撤销归档操作。
 - **回收站与撤销**：删除进回收站（保留最近 50 条），删除后通知条带「撤销」；顶栏回收站按钮可列表恢复 / 清空（清空需两次确认）。
 - **备份与恢复**：设置弹层「备份与恢复」可导出整墙 **JSON / Markdown checklist / CSV**；导入自动识别 `.json/.md/.csv`，支持合并（只补新 id）或替换整墙（需确认）。MD/CSV 不含附件往返（JSON 保留）。
 - **大墙性能**：只渲染视口附近（上下各一屏余量）的便签，滚动按 rAF 更新可见集合；上千张墙不整墙重渲染。
@@ -104,15 +104,15 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 
 工具**默认不注册**。开关在「设置 → 通用」或便签墙底部的 LLM 状态按钮里，值保存在 `%DSH_HOME%\dsh-todo\config.json` 的 `llmTools`（默认 `false`）。
 
-开启后并不是一口气塞进八个工具，而是**按需加载**：
+开启后并不是一口气塞进十个工具，而是**按需加载**：
 
 1. 模型先只看到 `todo_load_tools` 一个入口（描述里说明它能加载什么）。
-2. 模型调用一次，八个墙工具才注册进**当前 agent 的作用域**，从下一步起可见可调用。子 agent 要各自加载。
+2. 模型调用一次，十个墙工具才注册进**当前 agent 的作用域**，从下一步起可见可调用。子 agent 要各自加载。
 3. 关掉开关：入口和已经加载的工具一起撤销；重新开启后需要模型再次调用入口。
 
 | 工具 | 作用 | 主要参数 |
 | --- | --- | --- |
-| `todo_load_tools` | 按需加载入口：把下面八个工具加载到当前 agent | 无 |
+| `todo_load_tools` | 按需加载入口：把下面十个工具加载到当前 agent | 无 |
 | `todo_list` | 查看工具区（便签墙）内待完成的任务：默认只返回「规划中 + 进行中」，只读；`includeBody` 读全文与附件 id，`offset` 翻页 | `status`（`pending`/`planned`/`active`/`done`/`cancelled`/`all`）、`workspace`（工作区 id 或标题片段）、`query`、`limit`（1–50，默认 20）、`offset`、`includeBody` |
 | `todo_create` | 新建一张便签：只有标题必填，其余可选；**省略工作区时自动关联当前会话工作区**；默认「规划中」，自动落网格位。不要直接改存储文件 | `title`（必填）、`note`、`status`、`workspaceId`（省略=自动关联）、`planStartAt`、`planEndAt`、`attachments` |
 | `todo_update` | 修改一张便签：标题、正文、四状态、工作区、起止时间、附件增删；`clear` 可清空可选字段 | `id`（必填）、`title`、`note`、`status`、`workspaceId`、`planStartAt`、`planEndAt`、`clear`、`addAttachments`、`removeAttachments` |
@@ -121,8 +121,10 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 | `todo_restore` | 从回收站恢复一张便签回墙 | `id`（必填） |
 | `todo_bulk_update` | 批量改状态/纸色/工作区/起止时间（≤50 张），一次落盘 | `ids`（必填）、`status`、`color`、`workspaceId`、`planStartAt`、`planEndAt` |
 | `todo_arrange` | 把整墙按「状态→最近修改」码成网格 | `columns`（1–12，默认 4） |
+| `todo_archive` | 归档（独立于状态）：移出活跃墙进入归档区 | `ids`（必填，1–50） |
+| `todo_unarchive` | 取消归档：回到活跃墙，状态不变 | `ids`（必填，1–50） |
 
-- **开启后**：只注册 `todo_load_tools`；调用后八个工具进入当前 agent 作用域，面板与工具调用同一套 operations。
+- **开启后**：只注册 `todo_load_tools`；调用后十个工具进入当前 agent 作用域，面板与工具调用同一套 operations。
 - **关闭时**：注册被撤销（包括已加载到各 agent 的工具），工具不出现在工具表里，模型既看不到也无法调用；已创建的便签不受影响。切换立即生效，不需要重启。
 - 便签的摆放位置与纸色由面板维护；LLM 工具不修改这两个字段。
 

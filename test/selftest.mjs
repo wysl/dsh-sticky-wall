@@ -109,7 +109,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 14 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 16 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -201,15 +201,15 @@ const fakeAgent = {
 }
 const loader = registered[0]
 const loadedText = (await loader.execute({}, { agent: fakeAgent })).text
-check('加载入口调用后出现八个工具',
-  agentRegistered.length === 8
-  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_list,todo_restore,todo_split,todo_update',
+check('加载入口调用后出现十个工具',
+  agentRegistered.length === 10
+  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_list,todo_restore,todo_split,todo_unarchive,todo_update',
   `${agentRegistered.map((tool) => tool.name).join(',')} :: ${loadedText}`)
 
 const againText = (await loader.execute({}, { agent: fakeAgent })).text
-check('重复调用不会重复注册', agentRegistered.length === 8 && /already loaded/.test(againText), againText)
+check('重复调用不会重复注册', agentRegistered.length === 10 && /already loaded/.test(againText), againText)
 const noAgentText = (await loader.execute({}, {})).text
-check('没有 agent 上下文时不加载', agentRegistered.length === 8 && /No agent context/.test(noAgentText), noAgentText)
+check('没有 agent 上下文时不加载', agentRegistered.length === 10 && /No agent context/.test(noAgentText), noAgentText)
 
 const listTool = agentRegistered.find((tool) => tool.name === 'todo_list')
 const createTool = agentRegistered.find((tool) => tool.name === 'todo_create')
@@ -281,6 +281,15 @@ const bulkText = (await bulkTool.execute({ ids: ['todo_imp1', autoWsTask.id], st
 check('todo_bulk_update 批量改状态', /Bulk updated 2/.test(bulkText), bulkText)
 const arrangeText = (await arrangeTool.execute({ columns: 2 }, {})).text
 check('todo_arrange 整理成网格', /Arranged \d+ note/.test(arrangeText), arrangeText)
+const archRes = await callRoute('/tasks/archive', 'POST', { ids: ['todo_imp1'] })
+check('归档置位 archived', archRes.body?.data?.count === 1, JSON.stringify(archRes.body))
+const archState = await callRoute('/state', 'GET')
+check('归档后 task.archived=true', archState.body.data.tasks.find((t) => t.id === 'todo_imp1')?.archived === true, 'archived flag')
+const unarchRes = await callRoute('/tasks/unarchive', 'POST', { ids: ['todo_imp1'] })
+check('取消归档还原', unarchRes.body?.data?.count === 1, JSON.stringify(unarchRes.body))
+const archTool = agentRegistered.find((tool) => tool.name === 'todo_archive')
+const archToolText = (await archTool.execute({ ids: ['todo_imp1'] }, {})).text
+check('todo_archive 工具可用', /Archived 1/.test(archToolText), archToolText)
 const trashRes = await callRoute('/trash', 'GET')
 check('回收站列表可读', trashRes.body?.ok === true && Array.isArray(trashRes.body.data.items), JSON.stringify(trashRes.body?.data))
 const emptyRes = await callRoute('/trash/empty', 'POST')

@@ -323,6 +323,7 @@ function createStore(ctx) {
               }))
             : [],
           parentId: typeof task.parentId === 'string' ? task.parentId : null,
+          archived: task.archived === true,
           color: NOTE_COLORS.indexOf(task.color) >= 0 ? task.color : DEFAULT_NOTE_COLOR,
           x: typeof task.x === 'number' && Number.isFinite(task.x) && task.x >= 0 ? Math.round(task.x) : null,
           y: typeof task.y === 'number' && Number.isFinite(task.y) && task.y >= 0 ? Math.round(task.y) : null,
@@ -392,6 +393,7 @@ function buildTask(input = {}, overrides = {}) {
     planEndAt: isoField(input.planEndAt, 'planEndAt'),
     attachments: normalizeAttachments(input.attachments),
     parentId: textField(input.parentId, 'parentId', 80) ?? null,
+    archived: input.archived === true,
     color: colorField(input.color),
     x: positionField(input.x, 'x'),
     y: positionField(input.y, 'y'),
@@ -559,6 +561,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (has(patch, 'title')) task.title = textField(patch.title, 'title', MAX_TITLE, true)
       if (has(patch, 'note')) task.note = textField(patch.note, 'note', MAX_NOTE) ?? ''
       if (has(patch, 'status')) task.status = statusField(patch.status)
+      if (has(patch, 'archived')) task.archived = patch.archived === true
       if (has(patch, 'color')) task.color = colorField(patch.color)
       if (has(patch, 'x')) task.x = positionField(patch.x, 'x') ?? task.x
       if (has(patch, 'y')) task.y = positionField(patch.y, 'y') ?? task.y
@@ -680,6 +683,43 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { count }
     },
 
+    /** 真归档：独立于状态的 archived 标记，批量置位。 */
+    archive(body = {}) {
+      if (!isPlainObject(body)) throw userError('archive payload must be an object')
+      const ids = Array.isArray(body.ids) ? body.ids : null
+      if (ids === null || ids.length === 0) throw userError('ids must contain at least one id', 400, 'IDS_INVALID')
+      if (ids.length > 50) throw userError('archive at most 50 notes at a time', 400, 'IDS_INVALID')
+      let count = 0
+      const now = nowIso()
+      for (const id of ids) {
+        const task = store.items.find((item) => item.id === id)
+        if (!task || task.archived) continue
+        task.archived = true
+        task.updatedAt = now
+        count += 1
+      }
+      store.persist()
+      return { count }
+    },
+
+    unarchive(body = {}) {
+      if (!isPlainObject(body)) throw userError('unarchive payload must be an object')
+      const ids = Array.isArray(body.ids) ? body.ids : null
+      if (ids === null || ids.length === 0) throw userError('ids must contain at least one id', 400, 'IDS_INVALID')
+      if (ids.length > 50) throw userError('unarchive at most 50 notes at a time', 400, 'IDS_INVALID')
+      let count = 0
+      const now = nowIso()
+      for (const id of ids) {
+        const task = store.items.find((item) => item.id === id)
+        if (!task || !task.archived) continue
+        task.archived = false
+        task.updatedAt = now
+        count += 1
+      }
+      store.persist()
+      return { count }
+    },
+
     /** 导出整面墙（备份）。 */
     exportWall() {
       return { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read() }
@@ -736,6 +776,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         const task = store.items.find((item) => item.id === id)
         if (!task) { failed.push(id); continue }
         if (has(patch, 'status')) task.status = statusField(patch.status)
+        if (has(patch, 'archived')) task.archived = patch.archived === true
         if (has(patch, 'color')) task.color = colorField(patch.color)
         if (has(patch, 'workspaceId')) task.workspaceId = textField(patch.workspaceId, 'workspaceId', 200) ?? null
         if (has(patch, 'planStartAt')) task.planStartAt = isoField(patch.planStartAt, 'planStartAt')
@@ -833,7 +874,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
   // 每次读写前先看 tasks.json 是否被外部改过（手改、别的进程写入），
   // 改过就先重载：面板与工具看到同一面最新的墙，回写也不盖掉外部改动。
-  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid']) {
+  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive']) {
     const operation = operations[key]
     operations[key] = (...args) => {
       store.refresh()
@@ -897,7 +938,7 @@ function toolOutput() {
 }
 
 /**
- * 八个 LLM 工具。它们只在设置 llmTools === true 时注册。
+ * 十个 LLM 工具。它们只在设置 llmTools === true 时注册。
  * 参数与面板操作完全同义：面板与工具调用同一套 operations。
  */
 function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle) {
@@ -1201,14 +1242,40 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         return { text: `Arranged ${result.count} note(s) into a grid` }
       },
     },
+    {
+      name: 'todo_archive',
+      description: 'Archive notes (independent of status): archived notes leave the active wall and live in the '
+        + 'archive view (toggle the archive chip to browse / restore). Use for finished work you want out of the '
+        + 'way without deleting or changing status. Up to 50 ids.',
+      parameters: {
+        ids: { type: 'array', items: { type: 'string' }, required: true, description: 'Task ids from todo_list, 1-50.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        const result = operations.archive({ ids: args.ids })
+        return { text: `Archived ${result.count} note(s)` }
+      },
+    },
+    {
+      name: 'todo_unarchive',
+      description: 'Restore archived notes back to the active wall (status unchanged). Up to 50 ids.',
+      parameters: {
+        ids: { type: 'array', items: { type: 'string' }, required: true, description: 'Archived task ids, 1-50.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        const result = operations.unarchive({ ids: args.ids })
+        return { text: `Unarchived ${result.count} note(s)` }
+      },
+    },
   ]
 }
 
 /**
- * 按需加载入口：模型先只看到这一个工具，调用后才把八个墙工具注册进
+ * 按需加载入口：模型先只看到这一个工具，调用后才把十个墙工具注册进
  * 当前 agent 的作用域（下一步起可见）。工具随 agent 销毁；关闭开关或卸载
  * 插件时由 apply 统一撤销。
- * @param tools - 八个墙工具定义。
+ * @param tools - 十个墙工具定义。
  * @param agentTools - agentId → 该 agent 作用域内工具 disposer 的映射。
  */
 function createLoaderTool(tools, agentTools) {
@@ -1216,8 +1283,8 @@ function createLoaderTool(tools, agentTools) {
     name: 'todo_load_tools',
     description: 'Load the sticky-wall tools for this agent: todo_list (list pending notes), '
       + 'todo_create (add a new note), todo_update (change one note), todo_split (split a note into subtasks) '
-      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes) and todo_arrange (tidy the wall into a grid). '
-      + 'Call this once when the user asks about their sticky wall or todos; the eight tools become '
+      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes), todo_arrange (tidy the wall into a grid), todo_archive (archive notes) and todo_unarchive (restore archived notes). '
+      + 'Call this once when the user asks about their sticky wall or todos; the ten tools become '
       + 'callable from the next step. They are not loaded before this call.',
     parameters: {},
     output: toolOutput(),
@@ -1227,7 +1294,7 @@ function createLoaderTool(tools, agentTools) {
         return { text: 'No agent context is available, so the sticky-wall tools were not loaded.' }
       }
       if (agentTools.has(agent.id)) {
-        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange.' }
+        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive.' }
       }
       const scoped = agent.ctx && agent.ctx.tools
       if (!scoped || typeof scoped.register !== 'function') {
@@ -1244,7 +1311,7 @@ function createLoaderTool(tools, agentTools) {
       }
       agentTools.set(agent.id, disposers)
       return {
-        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange. '
+        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive. '
           + 'They are callable from the next step. todo_list defaults to pending notes (planned + in progress).',
       }
     },
@@ -1273,7 +1340,7 @@ export function apply(ctx, rawConfig = {}) {
   const store = createStore(ctx)
 
   // 工具注册/撤销：设置一改就生效，不需要重载插件。
-  // 默认只注册一个按需加载入口；八个墙工具在模型调用入口后进入当前 agent 作用域。
+  // 默认只注册一个按需加载入口；十个墙工具在模型调用入口后进入当前 agent 作用域。
   const toolDisposers = []
   const agentTools = new Map()
   let toolsOn = false
@@ -1363,6 +1430,8 @@ export function apply(ctx, rawConfig = {}) {
         trash: () => operations.trash(),
         emptyTrash: () => operations.emptyTrash(),
         bulkUpdate: (body) => operations.bulkUpdate(body),
+        archive: (body) => operations.archive(body),
+        unarchive: (body) => operations.unarchive(body),
         serveFile: (path) => operations.serveFile(path),
       })
       webCtx.effect(() => disposeRoutes, 'dsh-todo: panel routes')
