@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- 能力对齐首批：新增 LLM 工具 `todo_trash`/`todo_empty_trash`/`todo_export`/`todo_import`/`todo_stats`/`todo_duplicate`/`todo_postpone`（按需加载入口现十七个工具）；手动右键新增「复制便签 / 延期 1 天 / 延期 1 周」，均接入 Ctrl+Z 撤销；replace 导入与清空回收站在 LLM 侧需显式 `confirm:true` 闸门。
+
 - 放宽 `engines.dsh` 到 `^0.2.2-rc.1 || ^0.2.3-alpha.2`；老版本缺右栏服务时运行时降级为「左导航 + 主面板」，右栏服务就绪后自动撤销降级入口。
 
 - LLM 工具链路对齐归档：`todo_list` 默认排除归档，新增 `archived=exclude|only|include` 参数；`describe` 输出归档标记 `<状态> -> archived`，模型可分辨归档与活跃便签。

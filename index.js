@@ -764,6 +764,93 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { mode, added, skipped, total: store.items.length }
     },
 
+    /** 概览计数：活跃/归档/逾期/临期/回收站。 */
+    stats() {
+      const tasks = store.read()
+      const now = Date.now()
+      const byStatus = {}
+      for (const s of STATUSES) byStatus[s] = 0
+      let archived = 0
+      let overdue = 0
+      let dueSoon = 0
+      for (const task of tasks) {
+        if (task.archived) { archived += 1; continue }
+        byStatus[task.status] += 1
+        if (PENDING.indexOf(task.status) >= 0 && task.planEndAt) {
+          const end = new Date(task.planEndAt).getTime()
+          if (!Number.isNaN(end)) {
+            if (end < now) overdue += 1
+            else if (end - now <= 3600000) dueSoon += 1
+          }
+        }
+      }
+      return {
+        total: tasks.length,
+        archived,
+        byStatus,
+        pending: byStatus.planned + byStatus.active,
+        overdue,
+        dueSoon,
+        trash: store.trash.length,
+      }
+    },
+
+    /** 复制便签（含附件/时间/工作区），落位偏移，不归档。 */
+    duplicate(body = {}) {
+      if (!isPlainObject(body)) throw userError('duplicate payload must be an object')
+      const source = store.items.find((item) => item.id === body.id)
+      if (!source) throw userError('note not found', 404, 'NOT_FOUND')
+      if (store.items.length >= MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
+      const copy = buildTask({ ...source, title: `${source.title} (副本)` }, { id: undefined, createdAt: nowIso() })
+      copy.archived = false
+      copy.x = (source.x ?? 24) + 24
+      copy.y = (source.y ?? 24) + 24
+      store.items.push(copy)
+      store.persist()
+      return { task: copy }
+    },
+
+    /** 延期：把预计结束时间往后推 N 天（无结束时间则从当前起算）。 */
+    postpone(body = {}) {
+      if (!isPlainObject(body)) throw userError('postpone payload must be an object')
+      const task = store.items.find((item) => item.id === body.id)
+      if (!task) throw userError('note not found', 404, 'NOT_FOUND')
+      const days = Number.isFinite(body.days) ? Math.max(1, Math.min(365, Math.floor(body.days))) : 1
+      const base = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+      const from = Number.isNaN(base) ? Date.now() : base
+      task.planEndAt = new Date(from + days * 86400000).toISOString()
+      task.updatedAt = nowIso()
+      store.persist()
+      return { task, days }
+    },
+
+    /** 导出文本：json / md / csv，供 LLM 工具直接取回。 */
+    exportText(format) {
+      const fmt = format === 'md' || format === 'csv' ? format : 'json'
+      const data = { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read() }
+      if (fmt === 'json') return { format: fmt, text: JSON.stringify(data, null, 2) }
+      if (fmt === 'md') {
+        const lines = ['# Sticky Wall', '']
+        for (const s of STATUSES) {
+          const items = data.tasks.filter((t) => t.status === s)
+          if (items.length === 0) continue
+          lines.push(`## ${s}`, '')
+          for (const t of items) {
+            lines.push(`- [${t.id}] ${t.title}${t.archived ? ' (archived)' : ''}`)
+            if (t.note) lines.push(`  ${t.note.replace(/\n/g, '\n  ')}`)
+          }
+          lines.push('')
+        }
+        return { format: fmt, text: lines.join('\n') }
+      }
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+      const rows = [['id', 'title', 'status', 'archived', 'workspaceId', 'planStartAt', 'planEndAt', 'note'].join(',')]
+      for (const t of data.tasks) {
+        rows.push([t.id, t.title, t.status, t.archived, t.workspaceId, t.planStartAt, t.planEndAt, t.note].map(esc).join(','))
+      }
+      return { format: fmt, text: rows.join('\n') }
+    },
+
     /** 批量改状态/工作区/时间/纸色；一次落盘。 */
     bulkUpdate(body = {}) {
       if (!isPlainObject(body)) throw userError('bulk payload must be an object')
@@ -876,7 +963,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
   // 每次读写前先看 tasks.json 是否被外部改过（手改、别的进程写入），
   // 改过就先重载：面板与工具看到同一面最新的墙，回写也不盖掉外部改动。
-  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive']) {
+  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText']) {
     const operation = operations[key]
     operations[key] = (...args) => {
       store.refresh()
@@ -940,7 +1027,7 @@ function toolOutput() {
 }
 
 /**
- * 十个 LLM 工具。它们只在设置 llmTools === true 时注册。
+ * 十七个 LLM 工具。它们只在设置 llmTools === true 时注册。
  * 参数与面板操作完全同义：面板与工具调用同一套 operations。
  */
 function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle) {
@@ -1278,14 +1365,108 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         return { text: `Unarchived ${result.count} note(s)` }
       },
     },
+    {
+      name: 'todo_trash',
+      description: 'List deleted notes currently in the trash (recoverable via todo_restore). Read-only.',
+      parameters: {},
+      output: toolOutput(),
+      async execute() {
+        const result = operations.trash()
+        const items = (result.trash || []).map((t) => `- [${t.id}] ${t.title} (deleted ${t.deletedAt || '?'})`)
+        return { text: items.length ? items.join('\n') : 'Trash is empty' }
+      },
+    },
+    {
+      name: 'todo_empty_trash',
+      description: 'Permanently delete everything in the trash. Destructive and irreversible: requires confirm:true.',
+      parameters: {
+        confirm: { type: 'boolean', required: true, description: 'Must be true to actually empty the trash.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        if (args.confirm !== true) throw userError('emptying the trash requires confirm:true', 400, 'CONFIRM_REQUIRED')
+        const result = operations.emptyTrash()
+        return { text: `Emptied trash (${result.count} note(s) permanently deleted)` }
+      },
+    },
+    {
+      name: 'todo_export',
+      description: 'Export the whole wall (including archived) as json, markdown or csv text. Read-only.',
+      parameters: {
+        format: { type: 'string', enum: ['json', 'md', 'csv'], description: 'Output format. Defaults to json.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        const result = operations.exportText(args.format)
+        return { text: result.text }
+      },
+    },
+    {
+      name: 'todo_import',
+      description: 'Import notes from a tasks array (or a JSON string in content). merge adds only new ids; '
+        + 'replace overwrites the whole wall and requires confirm:true.',
+      parameters: {
+        mode: { type: 'string', enum: ['merge', 'replace'], description: 'Defaults to merge.' },
+        tasks: { type: 'array', items: { type: 'object' }, description: 'Note objects with at least a title.' },
+        content: { type: 'string', description: 'Alternative: JSON string of {tasks:[...]} or [...].' },
+        confirm: { type: 'boolean', description: 'Must be true when mode is replace.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        let tasks = Array.isArray(args.tasks) ? args.tasks : null
+        if (tasks === null && typeof args.content === 'string') {
+          let parsed
+          try { parsed = JSON.parse(args.content) } catch { throw userError('content is not valid JSON', 400, 'IMPORT_INVALID') }
+          tasks = Array.isArray(parsed) ? parsed : parsed.tasks
+        }
+        if (!Array.isArray(tasks)) throw userError('tasks array (or JSON content) required', 400, 'IMPORT_INVALID')
+        if (args.mode === 'replace' && args.confirm !== true) throw userError('replace import requires confirm:true', 400, 'CONFIRM_REQUIRED')
+        const result = operations.importWall({ mode: args.mode, tasks })
+        return { text: `Imported: added ${result.added}, skipped ${result.skipped}, total ${result.total}` }
+      },
+    },
+    {
+      name: 'todo_stats',
+      description: 'Wall overview counts: total, per-status (active wall), archived, pending, overdue, due within 1h, trash. Read-only.',
+      parameters: {},
+      output: toolOutput(),
+      async execute() {
+        return { text: JSON.stringify(operations.stats()) }
+      },
+    },
+    {
+      name: 'todo_duplicate',
+      description: 'Duplicate a note (title suffixed, attachments/times/workspace copied, placed offset, not archived).',
+      parameters: {
+        id: { type: 'string', required: true, description: 'Task id from todo_list.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        const result = operations.duplicate({ id: args.id })
+        return { text: `Duplicated as [${result.task.id}] ${result.task.title}` }
+      },
+    },
+    {
+      name: 'todo_postpone',
+      description: 'Push a note\'s planned end time later by N days (from its current end, or from now if unset).',
+      parameters: {
+        id: { type: 'string', required: true, description: 'Task id from todo_list.' },
+        days: { type: 'number', description: 'Days to postpone, 1-365. Defaults to 1.' },
+      },
+      output: toolOutput(),
+      async execute(args) {
+        const result = operations.postpone({ id: args.id, days: args.days })
+        return { text: `Postponed [${result.task.id}] by ${result.days} day(s) to ${result.task.planEndAt}` }
+      },
+    },
   ]
 }
 
 /**
- * 按需加载入口：模型先只看到这一个工具，调用后才把十个墙工具注册进
+ * 按需加载入口：模型先只看到这一个工具，调用后才把十七个墙工具注册进
  * 当前 agent 的作用域（下一步起可见）。工具随 agent 销毁；关闭开关或卸载
  * 插件时由 apply 统一撤销。
- * @param tools - 十个墙工具定义。
+ * @param tools - 十七个墙工具定义。
  * @param agentTools - agentId → 该 agent 作用域内工具 disposer 的映射。
  */
 function createLoaderTool(tools, agentTools) {
@@ -1293,8 +1474,8 @@ function createLoaderTool(tools, agentTools) {
     name: 'todo_load_tools',
     description: 'Load the sticky-wall tools for this agent: todo_list (list pending notes), '
       + 'todo_create (add a new note), todo_update (change one note), todo_split (split a note into subtasks) '
-      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes), todo_arrange (tidy the wall into a grid), todo_archive (archive notes) and todo_unarchive (restore archived notes). '
-      + 'Call this once when the user asks about their sticky wall or todos; the ten tools become '
+      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes), todo_arrange (tidy the wall into a grid), todo_archive (archive notes), todo_unarchive (restore archived notes), todo_trash (list trash), todo_empty_trash (purge trash), todo_export (export wall), todo_import (import notes), todo_stats (overview counts), todo_duplicate (copy a note) and todo_postpone (push end time later). '
+      + 'Call this once when the user asks about their sticky wall or todos; the seventeen tools become '
       + 'callable from the next step. They are not loaded before this call.',
     parameters: {},
     output: toolOutput(),
@@ -1304,7 +1485,7 @@ function createLoaderTool(tools, agentTools) {
         return { text: 'No agent context is available, so the sticky-wall tools were not loaded.' }
       }
       if (agentTools.has(agent.id)) {
-        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive.' }
+        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone.' }
       }
       const scoped = agent.ctx && agent.ctx.tools
       if (!scoped || typeof scoped.register !== 'function') {
@@ -1321,7 +1502,7 @@ function createLoaderTool(tools, agentTools) {
       }
       agentTools.set(agent.id, disposers)
       return {
-        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive. '
+        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone. '
           + 'They are callable from the next step. todo_list defaults to pending notes (planned + in progress).',
       }
     },
@@ -1350,7 +1531,7 @@ export function apply(ctx, rawConfig = {}) {
   const store = createStore(ctx)
 
   // 工具注册/撤销：设置一改就生效，不需要重载插件。
-  // 默认只注册一个按需加载入口；十个墙工具在模型调用入口后进入当前 agent 作用域。
+  // 默认只注册一个按需加载入口；十七个墙工具在模型调用入口后进入当前 agent 作用域。
   const toolDisposers = []
   const agentTools = new Map()
   let toolsOn = false
@@ -1442,6 +1623,9 @@ export function apply(ctx, rawConfig = {}) {
         bulkUpdate: (body) => operations.bulkUpdate(body),
         archive: (body) => operations.archive(body),
         unarchive: (body) => operations.unarchive(body),
+        duplicate: (body) => operations.duplicate(body),
+        postpone: (body) => operations.postpone(body),
+        stats: () => operations.stats(),
         serveFile: (path) => operations.serveFile(path),
       })
       webCtx.effect(() => disposeRoutes, 'dsh-todo: panel routes')

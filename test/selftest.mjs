@@ -109,7 +109,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 16 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 19 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -201,15 +201,15 @@ const fakeAgent = {
 }
 const loader = registered[0]
 const loadedText = (await loader.execute({}, { agent: fakeAgent })).text
-check('加载入口调用后出现十个工具',
-  agentRegistered.length === 10
-  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_list,todo_restore,todo_split,todo_unarchive,todo_update',
+check('加载入口调用后出现十七个工具',
+  agentRegistered.length === 17
+  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_duplicate,todo_empty_trash,todo_export,todo_import,todo_list,todo_postpone,todo_restore,todo_split,todo_stats,todo_trash,todo_unarchive,todo_update',
   `${agentRegistered.map((tool) => tool.name).join(',')} :: ${loadedText}`)
 
 const againText = (await loader.execute({}, { agent: fakeAgent })).text
-check('重复调用不会重复注册', agentRegistered.length === 10 && /already loaded/.test(againText), againText)
+check('重复调用不会重复注册', agentRegistered.length === 17 && /already loaded/.test(againText), againText)
 const noAgentText = (await loader.execute({}, {})).text
-check('没有 agent 上下文时不加载', agentRegistered.length === 10 && /No agent context/.test(noAgentText), noAgentText)
+check('没有 agent 上下文时不加载', agentRegistered.length === 17 && /No agent context/.test(noAgentText), noAgentText)
 
 const listTool = agentRegistered.find((tool) => tool.name === 'todo_list')
 const createTool = agentRegistered.find((tool) => tool.name === 'todo_create')
@@ -292,6 +292,27 @@ check('取消归档还原', unarchRes.body?.data?.count === 1, JSON.stringify(un
 const archTool = agentRegistered.find((tool) => tool.name === 'todo_archive')
 const archToolText = (await archTool.execute({ ids: ['todo_imp1'] }, {})).text
 check('todo_archive 工具可用', /Archived 1/.test(archToolText), archToolText)
+const dupTool = agentRegistered.find((tool) => tool.name === 'todo_duplicate')
+const dupText = (await dupTool.execute({ id: 'todo_imp1' }, {})).text
+check('todo_duplicate 复制', /Duplicated as \[todo_/.test(dupText), dupText)
+const postTool = agentRegistered.find((tool) => tool.name === 'todo_postpone')
+const postText = (await postTool.execute({ id: 'todo_imp1', days: 2 }, {})).text
+check('todo_postpone 延期', /Postponed \[todo_imp1\] by 2/.test(postText), postText)
+const statsTool = agentRegistered.find((tool) => tool.name === 'todo_stats')
+const statsText = (await statsTool.execute({}, {})).text
+check('todo_stats 概览', /"pending":/.test(statsText) && /"archived":/.test(statsText), statsText)
+const expTool = agentRegistered.find((tool) => tool.name === 'todo_export')
+const expText = (await expTool.execute({ format: 'csv' }, {})).text
+check('todo_export csv', expText.startsWith('id,title,status'), expText.slice(0, 60))
+const impTool = agentRegistered.find((tool) => tool.name === 'todo_import')
+let impGate = ''
+try { await impTool.execute({ mode: 'replace', tasks: [{ title: 'x' }] }, {}) } catch (e) { impGate = String(e.message || e) }
+check('todo_import replace 需 confirm', /confirm/.test(impGate), impGate)
+const impText = (await impTool.execute({ mode: 'merge', tasks: [{ title: '导入测试' }] }, {})).text
+check('todo_import merge', /added 1/.test(impText), impText)
+const trashTool = agentRegistered.find((tool) => tool.name === 'todo_trash')
+const trashText = (await trashTool.execute({}, {})).text
+check('todo_trash 列表', typeof trashText === 'string', trashText.slice(0, 60))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
 const listOnly = (await listTool.execute({ status: 'all', archived: 'only' }, {})).text

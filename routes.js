@@ -113,6 +113,9 @@ export function registerRoutes(webServer, service) {
     route('/tasks/bulk', ['POST'], ({ body }) => service.bulkUpdate(body))
     route('/tasks/archive', ['POST'], ({ body }) => service.archive(body))
     route('/tasks/unarchive', ['POST'], ({ body }) => service.unarchive(body))
+    route('/tasks/duplicate', ['POST'], ({ body }) => service.duplicate(body))
+    route('/tasks/postpone', ['POST'], ({ body }) => service.postpone(body))
+    route('/stats', ['GET'], () => service.stats())
     route('/file', ['GET'], ({ url }) => service.serveFile(url.searchParams.get('path')))
   } catch (error) {
     // 部分注册失败不能泄漏已经注册上的路由。

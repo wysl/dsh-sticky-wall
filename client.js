@@ -91,6 +91,11 @@ window.__ModuleLoader__.load({
         more: '更多',
         undoDone: '已撤销上一步操作。',
         ctxArchive: '归档',
+        ctxDuplicate: '复制便签',
+        ctxPostpone1: '延期 1 天',
+        ctxPostpone7: '延期 1 周',
+        duplicated: '已复制：{title}',
+        postponed: '已延期 {n} 天。',
         ctxUnarchive: '取消归档',
         bulkArchive: '归档',
         bulkUnarchive: '取消归档',
@@ -286,6 +291,11 @@ window.__ModuleLoader__.load({
         more: 'More',
         undoDone: 'Last action undone.',
         ctxArchive: 'Archive',
+        ctxDuplicate: 'Duplicate',
+        ctxPostpone1: 'Postpone 1 day',
+        ctxPostpone7: 'Postpone 1 week',
+        duplicated: 'Duplicated: {title}',
+        postponed: 'Postponed {n} day(s).',
         ctxUnarchive: 'Unarchive',
         bulkArchive: 'Archive',
         bulkUnarchive: 'Unarchive',
@@ -1351,6 +1361,16 @@ window.__ModuleLoader__.load({
           if (result.ok) void refresh()
           return result
         },
+        async duplicate(id) {
+          const result = await post('/tasks/duplicate', { id })
+          if (result.ok) void refresh()
+          return result
+        },
+        async postpone(id, days) {
+          const result = await post('/tasks/postpone', { id, days })
+          if (result.ok) void refresh()
+          return result
+        },
         async serveFile(path) {
           return get(`/file?path=${encodeURIComponent(path)}`)
         },
@@ -1368,7 +1388,7 @@ window.__ModuleLoader__.load({
     }
     ;(() => {
       const s = WALL_STORE
-      const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall, archive: s.archive, unarchive: s.unarchive }
+      const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall, archive: s.archive, unarchive: s.unarchive, duplicate: s.duplicate, postpone: s.postpone }
       const snap = () => s.getSnapshot().tasks
       const inverse = (t) => ({
         title: t.title, note: t.note, status: t.status, color: t.color,
@@ -1417,6 +1437,17 @@ window.__ModuleLoader__.load({
       s.unarchive = async (ids) => {
         const r = await orig.unarchive(ids)
         if (r.ok) pushUndo(() => orig.archive(ids))
+        return r
+      }
+      s.duplicate = async (id) => {
+        const r = await orig.duplicate(id)
+        if (r.ok) pushUndo(() => orig.remove(r.data.task.id))
+        return r
+      }
+      s.postpone = async (id, days) => {
+        const prev = snap().find((t) => t.id === id)
+        const r = await orig.postpone(id, days)
+        if (r.ok && prev) pushUndo(() => orig.update(id, { planEndAt: prev.planEndAt }))
         return r
       }
     })()
@@ -2319,7 +2350,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 设置弹层
 
-    function ContextMenu({ menu, task, t, store, workspaces, onClose, onOpen, onEditText, onCollapse, onDelete }) {
+    function ContextMenu({ menu, task, t, store, workspaces, onClose, onOpen, onEditText, onCollapse, onDelete, onNotice }) {
       const [openSub, setOpenSub] = React.useState(null)
       const menuRef = React.useRef(null)
       React.useEffect(() => {
@@ -2414,6 +2445,18 @@ window.__ModuleLoader__.load({
           item('copyTitle', t('ctxCopyTitle'), () => { void copy(task.title) }),
           item('copyBody', t('ctxCopyBody'), () => { void copy(task.note) }),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
+          item('duplicate', t('ctxDuplicate'), () => {
+            void store.duplicate(task.id).then((r) => {
+              onClose()
+              if (r.ok) onNotice({ kind: 'ok', text: t('duplicated', { title: r.data.task.title }) })
+            })
+          }),
+          item('postpone1', t('ctxPostpone1'), () => {
+            void store.postpone(task.id, 1).then((r) => { onClose(); if (r.ok) onNotice({ kind: 'ok', text: t('postponed', { n: 1 }) }) })
+          }),
+          item('postpone7', t('ctxPostpone7'), () => {
+            void store.postpone(task.id, 7).then((r) => { onClose(); if (r.ok) onNotice({ kind: 'ok', text: t('postponed', { n: 7 }) }) })
+          }),
           item('archive', task.archived ? t('ctxUnarchive') : t('ctxArchive'), () => {
             void (task.archived ? store.unarchive([task.id]) : store.archive([task.id])).then(() => onClose())
           }),
@@ -3548,6 +3591,7 @@ window.__ModuleLoader__.load({
           onEditText: ctxEditText,
           onCollapse: () => { setCtxMenu(null); collapseEditor() },
           onDelete: (id) => { setCtxMenu(null); removeNote(id) },
+          onNotice: setNotice,
         }) : null,
         blankMenu ? h('div', {
           className: 'todo-ctx-overlay',

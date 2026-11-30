@@ -105,15 +105,15 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 
 工具**默认不注册**。开关在「设置 → 通用」或便签墙底部的 LLM 状态按钮里，值保存在 `%DSH_HOME%\dsh-todo\config.json` 的 `llmTools`（默认 `false`）。
 
-开启后并不是一口气塞进十个工具，而是**按需加载**：
+开启后并不是一口气塞进十七个工具，而是**按需加载**：
 
 1. 模型先只看到 `todo_load_tools` 一个入口（描述里说明它能加载什么）。
-2. 模型调用一次，十个墙工具才注册进**当前 agent 的作用域**，从下一步起可见可调用。子 agent 要各自加载。
+2. 模型调用一次，十七个墙工具才注册进**当前 agent 的作用域**，从下一步起可见可调用。子 agent 要各自加载。
 3. 关掉开关：入口和已经加载的工具一起撤销；重新开启后需要模型再次调用入口。
 
 | 工具 | 作用 | 主要参数 |
 | --- | --- | --- |
-| `todo_load_tools` | 按需加载入口：把下面十个工具加载到当前 agent | 无 |
+| `todo_load_tools` | 按需加载入口：把下面十七个工具加载到当前 agent | 无 |
 | `todo_list` | 查看工具区（便签墙）内待完成的任务：默认只返回「规划中 + 进行中」且**排除归档**，只读；`includeBody` 读全文与附件 id，`offset` 翻页，`archived` 控制归档范围 | `status`（`pending`/`planned`/`active`/`done`/`cancelled`/`all`）、`workspace`（工作区 id 或标题片段）、`query`、`limit`（1–50，默认 20）、`offset`、`includeBody`、`archived`（`exclude` 默认/`only` 归档区/`include` 混合且标记 `<状态> -> archived`） |
 | `todo_create` | 新建一张便签：只有标题必填，其余可选；**省略工作区时自动关联当前会话工作区**；默认「规划中」，自动落网格位。不要直接改存储文件 | `title`（必填）、`note`、`status`、`workspaceId`（省略=自动关联）、`planStartAt`、`planEndAt`、`attachments` |
 | `todo_update` | 修改一张便签：标题、正文、四状态、工作区、起止时间、附件增删；`clear` 可清空可选字段 | `id`（必填）、`title`、`note`、`status`、`workspaceId`、`planStartAt`、`planEndAt`、`clear`、`addAttachments`、`removeAttachments` |
@@ -124,8 +124,15 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 | `todo_arrange` | 把整墙按「状态→最近修改」码成网格 | `columns`（1–12，默认 4） |
 | `todo_archive` | 归档（独立于状态）：移出活跃墙进入归档区 | `ids`（必填，1–50） |
 | `todo_unarchive` | 取消归档：回到活跃墙，状态不变 | `ids`（必填，1–50） |
+| `todo_trash` | 查看回收站（可恢复） | 无 |
+| `todo_empty_trash` | 清空回收站（不可逆，需 `confirm:true`） | `confirm` |
+| `todo_export` | 整墙导出 json/md/csv 文本 | `format` |
+| `todo_import` | 导入 notes（merge/replace；replace 需 `confirm:true`） | `mode`、`tasks` 或 `content`、`confirm` |
+| `todo_stats` | 概览计数（状态/归档/逾期/临期/回收站） | 无 |
+| `todo_duplicate` | 复制便签（附件/时间/工作区同带，落位偏移） | `id` |
+| `todo_postpone` | 预计结束时间后推 N 天 | `id`、`days`（1–365，默认 1） |
 
-- **开启后**：只注册 `todo_load_tools`；调用后十个工具进入当前 agent 作用域，面板与工具调用同一套 operations。
+- **开启后**：只注册 `todo_load_tools`；调用后十七个工具进入当前 agent 作用域，面板与工具调用同一套 operations。
 - **关闭时**：注册被撤销（包括已加载到各 agent 的工具），工具不出现在工具表里，模型既看不到也无法调用；已创建的便签不受影响。切换立即生效，不需要重启。
 - 便签的摆放位置与纸色由面板维护；LLM 工具不修改这两个字段。
 
