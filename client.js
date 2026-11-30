@@ -1602,12 +1602,15 @@ window.__ModuleLoader__.load({
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
       }
       const count = Math.max(24, Math.min(90, Math.round((width * height) / 26000)))
+      const upperRatio = 0.6 + rnd() * 0.15
+      const half = Math.max(1, height - 10) / 2
       const out = []
       for (let i = 0; i < count; i += 1) {
         const size = 4 + rnd() * 5
+        const upper = rnd() < upperRatio
         out.push({
           x: rnd() * Math.max(1, width - 10),
-          y: rnd() * Math.max(1, height - 10),
+          y: upper ? rnd() * half : half + rnd() * half,
           w: size,
           h: size * (0.6 + rnd() * 0.8),
           rot: Math.floor(rnd() * 360),
