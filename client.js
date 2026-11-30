@@ -506,7 +506,6 @@ window.__ModuleLoader__.load({
 
       /* ---------------- 便签 ---------------- */
       .todo-note{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;width:${NOTE_W}px;height:${NOTE_H}px;padding:14px 15px 11px;border-radius:12px;background:var(--todo-paper, var(--todo-paper-cream));border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);box-shadow:var(--dsw-elevation-panel);color:var(--todo-ink);cursor:pointer;user-select:none;touch-action:none;transition:box-shadow .16s,opacity .2s,background-color .25s,margin-top .16s;animation:todo-note-in .18s cubic-bezier(.2,.8,.2,1)}
-      .todo-note.instant{animation:none}
       .todo-note.dragging{cursor:grabbing;z-index:9998;box-shadow:var(--dsw-elevation-prominent)}
       .todo-note.selected{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
       .todo-note:hover{margin-top:-2px;box-shadow:var(--dsw-elevation-prominent)}
@@ -1582,7 +1581,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 便签
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, instant, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -1678,6 +1677,7 @@ window.__ModuleLoader__.load({
         const compute = () => {
           const source = task.note || ''
           if (!source) { setTruncText(''); return }
+          if (body.clientHeight < 10) { setTruncText(source); return }
           const cs = getComputedStyle(body)
           if (!measureRef.current) measureRef.current = document.createElement('canvas').getContext('2d')
           const m = measureRef.current
@@ -1715,11 +1715,11 @@ window.__ModuleLoader__.load({
         compute()
         window.addEventListener('resize', compute)
         return () => window.removeEventListener('resize', compute)
-      }, [task.note, canvasWidth])
+      }, [task.note, canvasWidth, suppressed])
 
       return h('article', {
         ref: nodeRef,
-        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : '') + (instant ? ' instant' : ''),
+        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : ''),
         role: 'button',
         tabIndex: 0,
         'aria-label': [task.title || t('titlePlaceholder'), t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
@@ -2854,7 +2854,6 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
-      const [revealId, setRevealId] = React.useState(null)
       const [removingIds, setRemovingIds] = React.useState([])
       const [trashOpen, setTrashOpen] = React.useState(false)
       const [ctxMenu, setCtxMenu] = React.useState(null)
@@ -3188,10 +3187,9 @@ window.__ModuleLoader__.load({
       }, [])
 
       /** 收回展开卡：先播缩回小卡的形变，再卸载。 */
-      /** 收回展开卡：一帧落位（无中间态动画），避免淡接/形变带来的闪烁与重影。 */
+      /** 收回展开卡：一帧落位（小卡常驻挂载，仅切换显示，无动画重播）。 */
       function collapseEditor() {
         if (editingId === null) return
-        setRevealId(editingId)
         finishClose()
       }
       function finishClose() {
@@ -3199,7 +3197,6 @@ window.__ModuleLoader__.load({
         draftRef.current = null
         setClosing(false)
         setEditingId(null)
-        setTimeout(() => setRevealId(null), 220)
       }
       /** 草稿未做任何编辑/选项操作 → 取消创建。需要在清空 draftRef 之前调用。 */
       function maybeCancelDraft() {
@@ -3338,7 +3335,6 @@ window.__ModuleLoader__.load({
             canvasWidth,
             draggingEnabled: editingId === null && !autoLayout,
             suppressed: editingId === task.id,
-            instant: task.id === revealId,
             removing: removingIds.includes(task.id),
             query: freeText,
             selected: selectedIds.includes(task.id),
