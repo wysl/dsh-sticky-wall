@@ -1974,7 +1974,6 @@ window.__ModuleLoader__.load({
         const t2 = setTimeout(onExited, 280)
         return () => { clearTimeout(t1); clearTimeout(t2) }
       }, [closing])
-
       function autosize() {
         const node = bodyRef.current
         if (!node) return
@@ -2854,6 +2853,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
+      const [handoff, setHandoff] = React.useState(false)
       const [removingIds, setRemovingIds] = React.useState([])
       const [trashOpen, setTrashOpen] = React.useState(false)
       const [ctxMenu, setCtxMenu] = React.useState(null)
@@ -3187,15 +3187,16 @@ window.__ModuleLoader__.load({
       }, [])
 
       /** 收回展开卡：先播缩回小卡的形变，再卸载。 */
-      /** 收回展开卡：一帧落位（小卡常驻挂载，仅切换显示，无动画重播）。 */
+      /** 收回展开卡：缩到小卡矩形后同矩形对齐淡接，小卡常驻挂载不会重播入场动画。 */
       function collapseEditor() {
-        if (editingId === null) return
-        finishClose()
+        if (editingId === null || closing) return
+        setClosing(true)
       }
       function finishClose() {
         maybeCancelDraft()
         draftRef.current = null
         setClosing(false)
+        setHandoff(false)
         setEditingId(null)
       }
       /** 草稿未做任何编辑/选项操作 → 取消创建。需要在清空 draftRef 之前调用。 */
@@ -3334,7 +3335,7 @@ window.__ModuleLoader__.load({
             t,
             canvasWidth,
             draggingEnabled: editingId === null && !autoLayout,
-            suppressed: editingId === task.id,
+            suppressed: editingId === task.id && !handoff,
             removing: removingIds.includes(task.id),
             query: freeText,
             selected: selectedIds.includes(task.id),
@@ -3375,6 +3376,7 @@ window.__ModuleLoader__.load({
             onConsumeText: () => setPendingTextEdit(null),
             onContextMenu: (event) => openCtx(event, editing.id, true),
             onClose: collapseEditor,
+            onHandoff: () => setHandoff(true),
             onExited: finishClose,
             onRemove: removeNote,
             onChanged: (message) => setNotice({ kind: 'ok', text: message }),
