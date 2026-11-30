@@ -153,7 +153,7 @@ window.__ModuleLoader__.load({
         listEnd: '结束',
         listActions: '操作',
         searchHint: '搜索（支持 status: / workspace: / label:）',
-        searchTip: 'status:planned / active / done / cancelled\nworkspace:名称或 id\nlabel:键=值（值以 / 结尾 = 前缀匹配）\nlabel:键（存在性）\n其余文字匹配标题 / 正文 / 标签键值\nEnter 定位首个匹配',
+        searchTip: 'status: / workspace: / label:键=值\nlabel:键=平台/ → 前缀匹配\n其余文字搜标题/正文/标签\nEnter 定位首个',
         remindTitle: '到期提醒',
         remindDesc: '对设了预计结束且仍待完成的便签，在临近 / 到期时弹悬浮提醒。',
         remindEnabled: '启用提醒',
@@ -381,7 +381,7 @@ window.__ModuleLoader__.load({
         listEnd: 'Due',
         listActions: 'Actions',
         searchHint: 'Search (status: / workspace: / label: supported)',
-        searchTip: 'status:planned / active / done / cancelled\nworkspace:title or id\nlabel:key=value (trailing / = prefix match)\nlabel:key (existence)\nOther text matches title / body / label keys & values\nEnter jumps to first match',
+        searchTip: 'status: / workspace: / label:key=value\nlabel:key=platform/ → prefix\nPlain text: title/body/labels\nEnter: first match',
         remindTitle: 'Due reminders',
         remindDesc: 'Floating reminders for pending notes with an expected end, when near / past due.',
         remindEnabled: 'Enable reminders',
@@ -536,8 +536,8 @@ window.__ModuleLoader__.load({
       .todo-brand h1{margin:0;font-size:18px;line-height:26px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}
       .todo-brand .sub{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-      .todo-search{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:120px;height:32px;padding:0 9px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
-      .todo-search-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:250px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.7;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .12s}
+      .todo-search{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:110px;height:32px;padding:0 9px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
+      .todo-search-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:220px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.7;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .12s}
       .todo-search-tip.show{opacity:1}
       .todo-search:focus-within{border-color:var(--dsw-alias-state-business-primary)}
       .todo-search svg{flex:none;width:14px;height:14px}
@@ -797,7 +797,7 @@ window.__ModuleLoader__.load({
       @keyframes todo-note-in{from{opacity:0;scale:.92}to{opacity:1;scale:1}}
       @keyframes todo-note-out{to{opacity:0;scale:.9}}
       @keyframes todo-dot-pulse{0%{scale:1}45%{scale:1.7}100%{scale:1}}
-      @media (max-width:900px){.todo-search{width:120px}.todo-brand .sub{display:none}}
+      @media (max-width:900px){.todo-search{width:110px}.todo-brand .sub{display:none}}
       @media (max-width:720px){.todo-topbar{padding:10px 10px}.todo-statusbar{padding:8px 14px}}
       .todo-bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;animation:todo-fade .15s ease}
       .todo-bulkbar select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
@@ -840,7 +840,7 @@ window.__ModuleLoader__.load({
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
         .todo-topbar{padding:10px 10px;gap:6px 8px}
-        .todo-search{width:120px}
+        .todo-search{width:110px}
         .todo-tools{flex-wrap:nowrap}
         .todo-chips{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
         .todo-chips::-webkit-scrollbar{display:none}
