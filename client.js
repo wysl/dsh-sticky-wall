@@ -536,7 +536,7 @@ window.__ModuleLoader__.load({
       .todo-brand h1{margin:0;font-size:18px;line-height:26px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}
       .todo-brand .sub{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-      .todo-search{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:160px;height:32px;padding:0 9px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
+      .todo-search{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:120px;height:32px;padding:0 9px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
       .todo-search-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:250px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.7;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .12s}
       .todo-search-tip.show{opacity:1}
       .todo-search:focus-within{border-color:var(--dsw-alias-state-business-primary)}
@@ -797,7 +797,7 @@ window.__ModuleLoader__.load({
       @keyframes todo-note-in{from{opacity:0;scale:.92}to{opacity:1;scale:1}}
       @keyframes todo-note-out{to{opacity:0;scale:.9}}
       @keyframes todo-dot-pulse{0%{scale:1}45%{scale:1.7}100%{scale:1}}
-      @media (max-width:900px){.todo-search{width:160px}.todo-brand .sub{display:none}}
+      @media (max-width:900px){.todo-search{width:120px}.todo-brand .sub{display:none}}
       @media (max-width:720px){.todo-topbar{padding:10px 10px}.todo-statusbar{padding:8px 14px}}
       .todo-bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;animation:todo-fade .15s ease}
       .todo-bulkbar select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
@@ -840,7 +840,7 @@ window.__ModuleLoader__.load({
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
         .todo-topbar{padding:10px 10px;gap:6px 8px}
-        .todo-search{width:160px}
+        .todo-search{width:120px}
         .todo-tools{flex-wrap:nowrap}
         .todo-chips{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
         .todo-chips::-webkit-scrollbar{display:none}
@@ -3294,8 +3294,11 @@ window.__ModuleLoader__.load({
       const [searchTip, setSearchTip] = React.useState(false)
       React.useEffect(() => {
         if (!searchTip) return undefined
-        const hide = () => setSearchTip(false)
-        window.addEventListener('mousemove', hide, { once: true })
+        const hide = (event) => {
+          if (event.target && event.target.closest && event.target.closest('.todo-search')) return
+          setSearchTip(false)
+        }
+        window.addEventListener('mousemove', hide)
         return () => window.removeEventListener('mousemove', hide)
       }, [searchTip])
       React.useEffect(() => { if (query) setSearchTip(false) }, [query])
