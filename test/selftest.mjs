@@ -319,11 +319,11 @@ const labSet = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch
 check('标签 K/V 设定', labSet.body?.data?.task?.labels?.env === 'gray', JSON.stringify(labSet.body?.data?.task?.labels))
 const labList = await callRoute('/tasks', 'GET')
 const labTool = agentRegistered.find((tool) => tool.name === 'todo_list')
-const labText = (await labTool.execute({ status: 'all', label: 'env=gray' }, {})).text
+const labText = (await labTool.execute({ status: 'all', archived: 'include', label: 'env=gray' }, {})).text
 check('todo_list label=k=v 查询', labText.includes('todo_imp1'), labText.slice(0, 120))
-const labNone = (await labTool.execute({ status: 'all', label: 'env=prod' }, {})).text
+const labNone = (await labTool.execute({ status: 'all', archived: 'include', label: 'env=prod' }, {})).text
 check('todo_list label 不匹配排除', !labNone.includes('todo_imp1'), labNone.slice(0, 120))
-const labKeyOnly = (await labTool.execute({ status: 'all', label: 'team' }, {})).text
+const labKeyOnly = (await labTool.execute({ status: 'all', archived: 'include', label: 'team' }, {})).text
 check('todo_list label=key 存在性', labKeyOnly.includes('todo_imp1'), labKeyOnly.slice(0, 120))
 const listDefault = (await listTool.execute({ status: 'all' }, {})).text
 check('todo_list 默认排除归档', !listDefault.includes('todo_imp1'), listDefault.slice(0, 200))
