@@ -850,10 +850,10 @@ window.__ModuleLoader__.load({
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.side{top:86px;right:auto;left:-9px;width:19px;height:18px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:0 0 4px 4px;background:#5d5648;color:#fdf6d9;font-size:10px;line-height:1;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-      .todo-pile-badge.side[data-status="active"]{background:#264c60}
-      .todo-pile-badge.side[data-status="done"]{background:#34593a}
-      .todo-pile-badge.side[data-status="cancelled"]{background:#66615a}
+      .todo-pile-badge.side{top:86px;right:auto;left:-9px;box-sizing:border-box;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;padding:8px 4px;border-radius:4px;font-size:11px;line-height:1;font-weight:600;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none}
+      .todo-pile-badge.side[data-status="active"]{background:#2f5d74}
+      .todo-pile-badge.side[data-status="done"]{background:#3f6b45}
+      .todo-pile-badge.side[data-status="cancelled"]{background:#7a746a}
       .todo-attach-thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid rgba(120,100,60,.25);flex:none;cursor:zoom-in;background:rgba(255,255,255,.4)}
       .todo-preview-img{max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px;display:block;margin:0 auto}
       .todo-preview-pre{margin:0;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto}
