@@ -4015,7 +4015,7 @@ window.__ModuleLoader__.load({
                   : stackMode
                     ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
                     : (autoLayout ? displayPos[editing.id] : null)
-              return p ? { ...editing, x: p.x, y: p.y } : editing
+              return p ? { ...editing, x: p.x - 12, y: p.y } : editing
             })(),
             t,
             canvasWidth,
@@ -4112,7 +4112,7 @@ window.__ModuleLoader__.load({
                   : stackMode
                     ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
                     : (autoLayout ? displayPos[editing.id] : null)
-              return p ? { ...editing, x: p.x, y: p.y } : editing
+              return p ? { ...editing, x: p.x - 12, y: p.y } : editing
             })(),
               t,
               canvasWidth,

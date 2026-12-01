@@ -125,6 +125,18 @@ try {
   await flush()
   console.log('TOUR_VIA_ARROW=', !!q('.todo-pile'))
   key('Escape')
+  // 量编辑卡锚位：双击父卡 -> 点子任务行 -> 比较左缘
+  const parentCard = q('.todo-note')
+  act(() => { parentCard.dispatchEvent(new win.MouseEvent('dblclick', { bubbles: true, cancelable: true })) })
+  await flush()
+  const childRow = q('.todo-child-row')
+  if (childRow) {
+    click(childRow)
+    await flush()
+    const ed = q('.todo-editor')
+    const rootRect = q('.todo-root').getBoundingClientRect()
+    console.log('EDITOR_LEFT=', ed && ed.style.left, 'ROOT_W=', rootRect.width, 'EDITOR_W=', ed && ed.getBoundingClientRect().width)
+  } else console.log('NO_CHILD_ROW')
   if (errors.length) { console.error('WINDOW ERRORS:', errors); process.exit(1) }
   console.log('INTERACT_OK')
   process.exit(0)
