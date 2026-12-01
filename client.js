@@ -3720,6 +3720,11 @@ window.__ModuleLoader__.load({
             setTour((prev) => (prev && st.tourLen ? { ...prev, index: (prev.index + dir + st.tourLen) % st.tourLen } : prev))
             return
           }
+          if (st.tour && !st.editingId && event.key === 'Escape') {
+            event.preventDefault()
+            setTour(null)
+            return
+          }
           if (!st.tour && st.hoverCard && st.hoverKids > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
             event.preventDefault()
             setTour({ parentId: st.hoverCard, index: event.key === 'ArrowUp' ? st.hoverKids - 1 : 0 })
@@ -3907,7 +3912,30 @@ window.__ModuleLoader__.load({
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
           h(Flecks, { width: canvasWidth, height: Math.max(canvasHeight, viewport.height), seed: fleckSeed }),
-          ...looseCards.map((task) => h(NoteCard, {
+          ...looseCards.map((task) => (tour && tour.parentId === task.id && childrenOf(task.id).length > 0 ? h(NotePile, {
+            key: `tourpile-${task.id}`,
+            status: task.status,
+            pileKey: `tour-${task.id}`,
+            groupLabel: t('childrenField'),
+            items: childrenOf(task.id).map((c) => ({ ...c, x: displayPos[task.id].x, y: displayPos[task.id].y })),
+            index: tour.index,
+            onCycle: (dir) => setTour((prev) => (prev ? { ...prev, index: (prev.index + dir + childrenOf(task.id).length) % childrenOf(task.id).length } : prev)),
+            t,
+            canvasWidth,
+            query: freeText,
+            selectedIds,
+            onToggleSelect: toggleSelect,
+            removingIds,
+            editingId,
+            onOpen: (id) => { setClosing(false); setEditingId(id) },
+            onContextMenu: (event, id) => openCtx(event, id, false),
+            anchor: displayPos[task.id],
+            getChildren: childrenOf,
+            getLag: lagOf,
+            onCardHover: setHoverCard,
+            onHover: setHoverPile,
+            draggingEnabled: false,
+          }) : h(NoteCard, {
             key: task.id,
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
             t,
@@ -3932,7 +3960,7 @@ window.__ModuleLoader__.load({
             onDragY: (y) => { pointerY.current = y },
             onDragStart: beginDragScroll,
             onDragEnd: endDragScroll,
-          })),
+          }))),
           ...pileGroups.map((g) => h(NotePile, {
             key: `pile-${g.key}`,
             status: g.status,
@@ -4078,27 +4106,6 @@ window.__ModuleLoader__.load({
         statusbar,
         settingsOpen ? h(SettingsDialog, { t, store, onClose: () => setSettingsOpen(false) }) : null,
         labelsOpen ? h(LabelSettingsDialog, { t, store, onClose: () => setLabelsOpen(false) }) : null,
-        tour && tourKids.length > 0 ? h('div', { className: 'todo-overlay', role: 'presentation', onClick: () => setTour(null) },
-          h('div', { className: 'todo-mask', 'aria-hidden': true }),
-          h('div', { className: 'todo-tour', onClick: (event) => event.stopPropagation() },
-            h('div', { className: 'todo-tour-head' },
-              h('span', { className: 'grow' }, t('tourTitle', { i: tour.index + 1, n: tourKids.length, parent: (tasks.find((x) => x.id === tour.parentId) || {}).title || '' })),
-              h('button', { type: 'button', className: 'todo-mini', onClick: () => cycleTour(-1) }, t('tourPrev')),
-              h('button', { type: 'button', className: 'todo-mini', onClick: () => cycleTour(1) }, t('tourNext')),
-              h('button', { type: 'button', className: 'todo-dialog-close', 'aria-label': t('close'), onClick: () => setTour(null) }, h(CloseIcon))),
-            h(NoteEditor, {
-              key: `tour-${tourKids[tour.index].id}`,
-              task: tourKids[tour.index],
-              t,
-              canvasWidth,
-              store,
-              modal: true,
-              onClose: () => setTour(null),
-              onExited: () => setTour(null),
-              onOpenChild: (id) => { const i = tourKids.findIndex((c) => c.id === id); if (i >= 0) setTour({ ...tour, index: i }) },
-              onRemove: (id) => { setTour(null); removeNote(id) },
-              onChanged: (message) => setNotice({ kind: 'ok', text: message }),
-            }))) : null,
         trashOpen ? h(TrashDialog, { t, store, onClose: () => setTrashOpen(false) }) : null,
         ctxMenu ? h(ContextMenu, {
           menu: ctxMenu,

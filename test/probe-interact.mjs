@@ -105,11 +105,11 @@ try {
   if (!pin) { console.error('FAIL: no pin rendered'); process.exit(1) }
   click(pin)
   await flush()
-  console.log('TOUR_AFTER_PIN=', !!q('.todo-tour'))
+  console.log('TOUR_AFTER_PIN=', !!q('.todo-pile'))
   key('ArrowDown')
-  console.log('TOUR_HEAD=', (q('.todo-tour-head .grow') || {}).textContent)
+  console.log('TOUR_HEAD=', (q('.todo-pile-badge') || {}).textContent)
   key('Escape')
-  console.log('TOUR_CLOSED=', !q('.todo-tour'))
+  console.log('TOUR_CLOSED=', !q('.todo-pile'))
   const stackBtn = buttonByText('零散') || buttonByText('组合')
   click(stackBtn)
   await flush()
@@ -123,7 +123,7 @@ try {
   act(() => { card.dispatchEvent(new win.MouseEvent('mouseover', { bubbles: true, relatedTarget: null })) })
   key('ArrowDown')
   await flush()
-  console.log('TOUR_VIA_ARROW=', !!q('.todo-tour'))
+  console.log('TOUR_VIA_ARROW=', !!q('.todo-pile'))
   key('Escape')
   if (errors.length) { console.error('WINDOW ERRORS:', errors); process.exit(1) }
   console.log('INTERACT_OK')
