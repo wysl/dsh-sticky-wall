@@ -74,7 +74,20 @@ jobs:
       - name: Self-test
         run: node test/selftest.mjs
 
+      # 版本已在 npm 上（例如 tag 触发发过、又补建 GitHub Release）则跳过，避免重复发布报错
+      - name: Check whether version already published
+        id: published
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "@wysl/dsh-sticky-wall@$VERSION" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "version $VERSION already on npm; skipping publish"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # Trusted Publisher 权限为 "npm stage publish"：先暂存，维护者在 npmjs.com 用 2FA 批准后才上线。
       # OIDC 发布会自动附带 provenance。
       - name: Stage publish (OIDC)
+        if: steps.published.outputs.exists != 'true'
         run: npm stage publish --access public
