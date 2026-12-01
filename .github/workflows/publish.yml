@@ -39,6 +39,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing / staged publishing 需要较新的 npm CLI
+      - name: Upgrade npm
+        run: npm install -g npm@latest
 
       - name: Show versions
         run: |
@@ -67,5 +72,7 @@ jobs:
       - name: Self-test
         run: node test/selftest.mjs
 
-      - name: Publish
-        run: npm publish --access public --provenance
+      # Trusted Publisher 权限为 "npm stage publish"：先暂存，维护者在 npmjs.com 用 2FA 批准后才上线。
+      # OIDC 发布会自动附带 provenance。
+      - name: Stage publish (OIDC)
+        run: npm stage publish --access public

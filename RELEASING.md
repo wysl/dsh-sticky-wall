@@ -37,10 +37,13 @@
 1. 更新 `package.json` 的 `version`（SemVer），同步 `CHANGELOG.md`。
 2. 提交并推送 `main`。
 3. 二选一触发发布：
-   - **GitHub Release**：创建 tag `v<version>`（例如 `v0.1.1`）并发布 Release；
-     工作流会先校验 tag 与 `package.json` 版本一致，再发布。
+   - **GitHub Release**：创建 tag `v<version>`（例如 `v0.2.1`）并发布 Release；
+     工作流会先校验 tag 与 `package.json` 版本一致，再暂存发布。
    - **手动**：Actions → **Publish** → **Run workflow**（发布 `main` 上的当前版本）。
-4. 到 npm 包页面确认新版本与 **Provenance** 标识；GitHub Actions 运行记录里有完整日志。
+4. 工作流执行 `npm stage publish`（Trusted Publisher 权限为 **npm stage publish**）：
+   版本先进入**暂存区**，到 npmjs.com 包页面用 **2FA 批准**后才真正上线；拒绝则删除。
+5. 到 npm 包页面确认新版本与 **Provenance** 标识；GitHub Actions 运行记录里有完整日志。
+   首次 OIDC 发布成功后，Trusted Publisher 的 **Pending validation** 会自动变为已验证。
 
 ## 注意
 

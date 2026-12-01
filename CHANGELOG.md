@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- 发布流程验证版：内容与 0.2.0 相同，首次改由 GitHub Actions（OIDC Trusted Publishing，staged publish + 人工批准）发布，用于验证 Trusted Publisher 配置。
+
 ## 0.2.0
 
 - 子任务查看改为**原卡面就地牌堆**（同组合模式手感）：点图钉或悬停父卡按 ↑/↓，父卡原位变成子任务牌堆（i/n 徽标、滚轮/方向键循环、背后纸边），**不弹模态放大**；Esc 返回父卡。
