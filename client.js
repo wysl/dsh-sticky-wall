@@ -851,10 +851,7 @@ window.__ModuleLoader__.load({
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1;width:${NOTE_W}px;height:${NOTE_H}px}
       .todo-pile-top .todo-note{box-shadow:-5px 1px 7px rgba(60,40,15,.35)}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.side{top:86px;left:-24px;right:auto;box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:4.5px 24px 4.5px 2px;clip-path:inset(0 calc(100% - 24px) 0 0);border-radius:6px 0 0 6px;font-size:10px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
-      .todo-pile-badge.side[data-status="active"]{background:#2f5d74}
-      .todo-pile-badge.side[data-status="done"]{background:#3f6b45}
-      .todo-pile-badge.side[data-status="cancelled"]{background:#7a746a}
+      .todo-pile-badge.side{top:86px;left:-24px;right:auto;box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:4.5px 24px 4.5px 2px;clip-path:inset(0 calc(100% - 24px) 0 0);border-radius:6px 0 0 6px;font-size:10px;line-height:1.2;font-weight:400;color:#fff8ee;background:#c0392b;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
       .todo-attach-thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid rgba(120,100,60,.25);flex:none;cursor:zoom-in;background:rgba(255,255,255,.4)}
       .todo-preview-img{max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px;display:block;margin:0 auto}
       .todo-preview-pre{margin:0;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto}
