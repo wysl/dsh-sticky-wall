@@ -2809,7 +2809,7 @@ window.__ModuleLoader__.load({
                 h(Switch, { checked: enabled, onChange: toggle, disabled: busy, label: t('llmTitle') })),
               h('p', { className: 'todo-setting-desc' }, t('llmHelp')),
               h('div', { className: 'todo-tool-pills' },
-                ...[t('toolLoader'), 'todo_list', 'todo_create', 'todo_update', 'todo_split', 'todo_delete', 'todo_restore', 'todo_bulk_update', 'todo_arrange'].map((name) => h('code', { key: name }, name)))),
+                ...[t('toolLoader'), 'todo_list', 'todo_create', 'todo_update', 'todo_split', 'todo_delete', 'todo_restore', 'todo_bulk_update', 'todo_arrange', 'todo_archive', 'todo_unarchive', 'todo_trash', 'todo_empty_trash', 'todo_export', 'todo_import', 'todo_stats', 'todo_duplicate', 'todo_postpone', 'todo_labels'].map((name) => h('code', { key: name }, name)))),
             h('section', { className: 'todo-set' },
               h('div', { className: 'todo-set-head' },
                 h('span', { className: 'todo-setting-title' }, t('backupTitle'))),
