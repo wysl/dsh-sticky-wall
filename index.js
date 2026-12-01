@@ -452,6 +452,30 @@ function buildTask(input = {}, overrides = {}) {
 }
 
 function createOperations(ctx, store, configRef, syncTools, wdRef) {
+  /** 父→子级联：父状态改变时所有后代跟随同一状态。 */
+  function cascadeStatus(task, now) {
+    for (const child of store.items) {
+      if (child.parentId === task.id && child.status !== task.status) {
+        child.status = task.status
+        child.updatedAt = now
+        cascadeStatus(child, now)
+      }
+    }
+  }
+  /** 子规划⇒父规划：向上回溯把祖先强制为规划中（子完成不推父完成）。 */
+  function floorParentPlanned(task, now) {
+    let pid = task.parentId
+    while (pid) {
+      const parent = store.items.find((t) => t.id === pid)
+      if (!parent) break
+      if (parent.status !== 'planned') {
+        parent.status = 'planned'
+        parent.updatedAt = now
+      }
+      pid = parent.parentId
+    }
+  }
+
   function resolveWorkspace(workspaceId) {
     if (!workspaceId) return null
     const found = workspaceOptions(ctx).find((item) => item.id === workspaceId)
@@ -619,6 +643,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const task = buildTask(body)
       placeNewTask(task)
       store.items.push(task)
+      if (task.parentId && task.status === 'planned') floorParentPlanned(task, nowIso())
       store.persist()
       return { task: clone(task), warning: timeWarning(task) }
     },
@@ -668,7 +693,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         task.attachments = normalizeAttachments(patch.attachments)
       }
 
-      task.updatedAt = nowIso()
+      const now = nowIso()
+      if (has(patch, 'status')) {
+        cascadeStatus(task, now)
+        if (task.status === 'planned' && task.parentId) floorParentPlanned(task, now)
+      }
+      task.updatedAt = now
       store.items[index] = task
       store.persist()
       return { task: clone(task), warning: timeWarning(task) }
@@ -961,7 +991,11 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       for (const id of ids) {
         const task = store.items.find((item) => item.id === id)
         if (!task) { failed.push(id); continue }
-        if (has(patch, 'status')) task.status = statusField(patch.status)
+        if (has(patch, 'status')) {
+          task.status = statusField(patch.status)
+          cascadeStatus(task, now)
+          if (task.status === 'planned' && task.parentId) floorParentPlanned(task, now)
+        }
         if (has(patch, 'archived')) task.archived = patch.archived === true
         if (has(patch, 'labels')) { assertLabelKeys(patch.labels); task.labels = normalizeLabels(patch.labels) }
         if (has(patch, 'color')) task.color = colorField(patch.color)
@@ -1009,7 +1043,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (store.items.length + entries.length > MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
 
       const inheritWorkspace = body.inheritWorkspace !== false
-      const status = body.status === undefined || body.status === null ? 'planned' : statusField(body.status)
+      const status = body.status === undefined || body.status === null ? parent.status : statusField(body.status)
       const created = []
       for (const entry of entries) {
         const source = typeof entry === 'string' ? { title: entry } : entry
@@ -1034,6 +1068,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         parent.updatedAt = nowIso()
         parentView = parent
       }
+      if (created.some((c) => c.status === 'planned')) floorParentPlanned(parent, nowIso())
       store.persist()
       return { parent: clone(parentView), created: created.map(clone), warning: timeWarning(parentView) }
     },

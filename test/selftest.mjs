@@ -238,8 +238,21 @@ const splitText = (await splitTool.execute({ id: plainId, subtasks: ['收集图�
 check('todo_split 生成两张子便签', /into 2 note/.test(splitText), splitText)
 const afterSplit = await callRoute('/state', 'GET')
 const children = afterSplit.body.data.tasks.filter((task) => task.parentId === plainId)
-check('子便签带 parentId 且为规划中', children.length === 2 && children.every((task) => task.status === 'planned'),
+check('子便签带 parentId 且继承父状态', children.length === 2 && children.every((task) => task.status === 'active'),
   JSON.stringify(children.map((task) => [task.title, task.status])))
+const childId = children[0].id
+await callRoute('/tasks/update', 'POST', { id: childId, patch: { status: 'done' } })
+let cascadeState = (await callRoute('/state', 'GET')).body.data.tasks
+check('子完成不推父完成', cascadeState.find((t) => t.id === plainId).status === 'active' && cascadeState.find((t) => t.id === childId).status === 'done',
+  JSON.stringify([cascadeState.find((t) => t.id === plainId).status, cascadeState.find((t) => t.id === childId).status]))
+await callRoute('/tasks/update', 'POST', { id: plainId, patch: { status: 'done' } })
+cascadeState = (await callRoute('/state', 'GET')).body.data.tasks
+check('父状态级联到全部子', cascadeState.filter((t) => t.parentId === plainId).every((t) => t.status === 'done'),
+  JSON.stringify(cascadeState.filter((t) => t.parentId === plainId).map((t) => t.status)))
+await callRoute('/tasks/update', 'POST', { id: childId, patch: { status: 'planned' } })
+cascadeState = (await callRoute('/state', 'GET')).body.data.tasks
+check('子规划回溯父规划', cascadeState.find((t) => t.id === plainId).status === 'planned',
+  cascadeState.find((t) => t.id === plainId).status)
 
 const createdViaTool = await createTool.execute({ title: '工具新建的便签', note: '由 todo_create 创建' }, {})
 check('todo_create 直接新建便签', /Created \[todo_/.test(createdViaTool.text), createdViaTool.text)

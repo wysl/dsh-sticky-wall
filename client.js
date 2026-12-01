@@ -97,6 +97,13 @@ window.__ModuleLoader__.load({
         undoDone: '已撤销上一步操作。',
         ctxArchive: '归档',
         ctxDuplicate: '复制便签',
+        childLag: '子任务进度领先于主任务状态：主任务不会自动跟随子任务完成，请按需手动推进。',
+        childChip: '子 {done}/{n}',
+        pinTip: '包含 {n} 个子任务 · 点击依次查看',
+        childrenField: '子任务',
+        tourTitle: '子任务 {i}/{n} · 父：{parent}',
+        tourPrev: '↑ 上一个',
+        tourNext: '↓ 下一个',
         labelsField: '标签 K/V',
         labelKeyPh: '键',
         labelValuePh: '值',
@@ -319,6 +326,13 @@ window.__ModuleLoader__.load({
         ctxArchive: 'Archive',
         ctxDuplicate: 'Duplicate',
         labelsField: 'Labels K/V',
+        childLag: 'Subtasks are ahead of the parent status: the parent never auto-completes from children; advance it manually when ready.',
+        childChip: 'sub {done}/{n}',
+        pinTip: '{n} subtasks · click to browse',
+        childrenField: 'Subtasks',
+        tourTitle: 'Subtask {i}/{n} · parent: {parent}',
+        tourPrev: '↑ prev',
+        tourNext: '↓ next',
         labelKeyPh: 'key',
         labelValuePh: 'value',
         labelRemove: 'del',
@@ -599,6 +613,20 @@ window.__ModuleLoader__.load({
       .todo-note-body::-webkit-scrollbar{display:none}
       .todo-note-labels{flex:none;display:flex;gap:4px;overflow:hidden;height:16px;margin-top:4px}
       .todo-label-chip{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;border:1px solid var(--todo-paper-line);color:var(--todo-ink-faint);font-size:10px;line-height:14px}
+      .todo-label-chip.lag{border-color:#a4643c;color:#a4643c;font-weight:600}
+      .todo-pin{position:absolute;top:-8px;right:12px;z-index:4;width:14px;height:21px;border:0;background:none;padding:0;cursor:pointer}
+      .todo-pin .pin-head{position:absolute;top:0;left:1px;width:12px;height:11px;border-radius:50%/42%;background:radial-gradient(circle at 35% 30%, #e8837a, #c0392b 62%, #8e2418);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+      .todo-pin .pin-body{position:absolute;top:9px;left:5px;width:4px;height:11px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#9aa0a6,#d7dbe0 45%,#7d848c)}
+      .todo-pin:hover .pin-head{filter:brightness(1.12)}
+      .todo-tour{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;align-items:center;max-height:100%;overflow:auto;padding:12px}
+      .todo-tour-head{display:flex;align-items:center;gap:8px;width:min(440px,calc(100vw - 48px));color:var(--dsw-alias-label-secondary);font-size:12px}
+      .todo-tour-head .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-children{display:flex;flex-direction:column;gap:4px}
+      .todo-child-row{display:flex;align-items:center;gap:6px;border:0;background:none;padding:3px 4px;border-radius:6px;cursor:pointer;color:var(--todo-ink-soft);font:inherit;font-size:12px;text-align:left}
+      .todo-child-row:hover{background:rgba(120,100,60,.12)}
+      .todo-child-row .dot{flex:none;width:7px;height:7px;border-radius:50%}
+      .todo-child-row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-child-row .s{flex:none;color:var(--todo-ink-faint);font-size:11px}
       .todo-labelrows{display:flex;flex-direction:column;gap:6px}
       .todo-labelrow{display:flex;gap:6px;align-items:center}
       .todo-labelrow input{box-sizing:border-box;height:28px;padding:0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;min-width:0;color-scheme:light}
@@ -1795,7 +1823,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -1973,10 +2001,19 @@ window.__ModuleLoader__.load({
           'aria-hidden': true,
           title: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)),
         }, t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))) : null,
+        children && children.length > 0 ? h('button', {
+          type: 'button',
+          className: 'todo-pin',
+          title: t('pinTip', { n: children.length }),
+          'aria-label': t('pinTip', { n: children.length }),
+          onClick: (event) => { event.stopPropagation(); if (onPin) onPin(task.id) },
+          onDoubleClick: (event) => event.stopPropagation(),
+        }, h('i', { className: 'pin-head' }), h('i', { className: 'pin-body' })) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
-        Object.keys(task.labels || {}).length > 0 ? h('div', { className: 'todo-note-labels' },
+        (Object.keys(task.labels || {}).length > 0 || (children && children.length > 0)) ? h('div', { className: 'todo-note-labels' },
+          children && children.length > 0 ? h('span', { className: 'todo-label-chip' + (lag ? ' lag' : ''), title: lag ? t('childLag') : undefined }, t('childChip', { done: children.filter((c) => c.status === 'done' || c.status === 'cancelled').length, n: children.length })) : null,
           ...Object.entries(task.labels).slice(0, 3).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k)),
           Object.keys(task.labels).length > 3 ? h('span', { className: 'todo-label-chip' }, `+${Object.keys(task.labels).length - 3}`) : null) : null,
         (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
@@ -1987,7 +2024,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 原地编辑
 
-    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched }) {
+    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched, onOpenChild }) {
       const snapshotState = useSnapshot(store)
       // null = 查看/快捷改态；'title' / 'note' = 该文本字段进入编辑。
       const [textMode, setTextMode] = React.useState(initialTextMode || null)
@@ -2001,6 +2038,9 @@ window.__ModuleLoader__.load({
       const [position, setPosition] = React.useState({ x: task.x ?? 8, y: task.y ?? 8 })
       const [maxH, setMaxH] = React.useState(null)
       const [labelRows, setLabelRows] = React.useState(() => Object.entries(task.labels || {}))
+      const kids = (snapshotState.tasks || []).filter((x) => x.parentId === task.id)
+      const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
+      const kidLag = kids.length > 0 && progRank[task.status] < Math.max(...kids.map((c) => progRank[c.status]))
       function commitLabels(rows) {
         const obj = {}
         for (const [k, v] of rows) {
@@ -2450,6 +2490,19 @@ window.__ModuleLoader__.load({
             'aria-pressed': task.status === value ? 'true' : 'false',
             onClick: () => { void patch({ status: value }) },
           }, h('i', { className: 'dot' }), t('status' + value.charAt(0).toUpperCase() + value.slice(1))))),
+        kids.length > 0 ? h('details', { className: 'todo-details', open: true },
+          h('summary', null, `${t('childrenField')} · ${kids.filter((c) => c.status === 'done' || c.status === 'cancelled').length}/${kids.length}`),
+          h('div', { className: 'todo-children' },
+            ...kids.map((c) => h('button', {
+              key: c.id,
+              type: 'button',
+              className: 'todo-child-row',
+              onClick: () => { if (onOpenChild) onOpenChild(c.id) },
+            },
+              h('i', { className: 'dot', 'data-status': c.status }),
+              h('span', { className: 't' }, c.title || t('titlePlaceholder')),
+              h('span', { className: 's' }, t('status' + c.status.charAt(0).toUpperCase() + c.status.slice(1)))))),
+          kidLag ? h('p', { className: 'todo-setting-desc', style: { color: '#a4643c', margin: '6px 0 0' } }, t('childLag')) : null) : null,
         h('details', { className: 'todo-details' },
           h('summary', null, t('labelsField')),
           h('p', { className: 'todo-setting-desc', style: { margin: '0 0 6px' } }, t('labelsHint')),
@@ -3231,6 +3284,9 @@ window.__ModuleLoader__.load({
             canvasWidth,
             draggingEnabled: false,
             suppressed: editingId === top.id,
+            children: childrenOf(top.id),
+            onPin: (id) => setTour({ parentId: id, index: 0 }),
+            lag: lagOf(top),
             removing: removingIds.includes(top.id),
             query,
             selected: selectedIds.includes(top.id),
@@ -3260,7 +3316,6 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
-      const [handoff, setHandoff] = React.useState(false)
       const [removingIds, setRemovingIds] = React.useState([])
       const [trashOpen, setTrashOpen] = React.useState(false)
       const [ctxMenu, setCtxMenu] = React.useState(null)
@@ -3277,6 +3332,17 @@ window.__ModuleLoader__.load({
       const [pileIndex, setPileIndex] = React.useState({})
       const [groupMode, setGroupMode] = React.useState('key')
       const [hoverPile, setHoverPile] = React.useState(null)
+      const [tour, setTour] = React.useState(null)
+      const childrenOf = (id) => tasks.filter((x) => x.parentId === id)
+      const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
+      const lagOf = (task) => {
+        const k = childrenOf(task.id)
+        return k.length > 0 && progRank[task.status] < Math.max(...k.map((c) => progRank[c.status]))
+      }
+      const tourKids = tour ? childrenOf(tour.parentId) : []
+      function cycleTour(dir) {
+        setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length) % tourKids.length } : prev))
+      }
       const [searchTip, setSearchTip] = React.useState(false)
       React.useEffect(() => {
         if (!searchTip) return undefined
@@ -3611,7 +3677,7 @@ window.__ModuleLoader__.load({
 
       // 键盘流：/ 搜索、n 新建、e 编辑、Delete 删除；守卫墙可见且焦点不在输入控件。
       const keyStateRef = React.useRef(null)
-      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })) }
+      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })), tour, tourLen: tourKids.length }
       const actionsRef = React.useRef(null)
       actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
@@ -3630,6 +3696,12 @@ window.__ModuleLoader__.load({
           if (event.ctrlKey || event.metaKey || event.altKey) return
           const st = keyStateRef.current
           const act = actionsRef.current
+          if (st.tour && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+            event.preventDefault()
+            const dir = event.key === 'ArrowDown' ? 1 : -1
+            setTour((prev) => (prev && st.tourLen ? { ...prev, index: (prev.index + dir + st.tourLen) % st.tourLen } : prev))
+            return
+          }
           if (event.key === '/') {
             event.preventDefault()
             if (searchRef.current) searchRef.current.focus()
@@ -3819,7 +3891,10 @@ window.__ModuleLoader__.load({
             t,
             canvasWidth,
             draggingEnabled: editingId === null && !autoLayout,
-            suppressed: editingId === task.id && !handoff,
+            suppressed: editingId === task.id,
+            children: childrenOf(task.id),
+            onPin: (id) => setTour({ parentId: id, index: 0 }),
+            lag: lagOf(task),
             removing: removingIds.includes(task.id),
             query: freeText,
             selected: selectedIds.includes(task.id),
@@ -3871,6 +3946,7 @@ window.__ModuleLoader__.load({
             onConsumeText: () => setPendingTextEdit(null),
             onContextMenu: (event) => openCtx(event, editing.id, true),
             onClose: collapseEditor,
+            onOpenChild: (id) => { setClosing(false); setEditingId(id) },
             onHandoff: () => setHandoff(true),
             onExited: finishClose,
             onRemove: removeNote,
@@ -3965,6 +4041,7 @@ window.__ModuleLoader__.load({
               onConsumeText: () => setPendingTextEdit(null),
               onContextMenu: (event) => openCtx(event, editing.id, true),
               onClose: collapseEditor,
+            onOpenChild: (id) => { setClosing(false); setEditingId(id) },
               onExited: finishClose,
               onRemove: removeNote,
               onChanged: (message) => setNotice({ kind: 'ok', text: message }),
@@ -3973,6 +4050,27 @@ window.__ModuleLoader__.load({
         statusbar,
         settingsOpen ? h(SettingsDialog, { t, store, onClose: () => setSettingsOpen(false) }) : null,
         labelsOpen ? h(LabelSettingsDialog, { t, store, onClose: () => setLabelsOpen(false) }) : null,
+        tour && tourKids.length > 0 ? h('div', { className: 'todo-overlay', role: 'presentation', onClick: () => setTour(null) },
+          h('div', { className: 'todo-mask', 'aria-hidden': true }),
+          h('div', { className: 'todo-tour', onClick: (event) => event.stopPropagation() },
+            h('div', { className: 'todo-tour-head' },
+              h('span', { className: 'grow' }, t('tourTitle', { i: tour.index + 1, n: tourKids.length, parent: (tasks.find((x) => x.id === tour.parentId) || {}).title || '' })),
+              h('button', { type: 'button', className: 'todo-mini', onClick: () => cycleTour(-1) }, t('tourPrev')),
+              h('button', { type: 'button', className: 'todo-mini', onClick: () => cycleTour(1) }, t('tourNext')),
+              h('button', { type: 'button', className: 'todo-dialog-close', 'aria-label': t('close'), onClick: () => setTour(null) }, h(CloseIcon))),
+            h(NoteEditor, {
+              key: `tour-${tourKids[tour.index].id}`,
+              task: tourKids[tour.index],
+              t,
+              canvasWidth,
+              store,
+              modal: true,
+              onClose: () => setTour(null),
+              onExited: () => setTour(null),
+              onOpenChild: (id) => { const i = tourKids.findIndex((c) => c.id === id); if (i >= 0) setTour({ ...tour, index: i }) },
+              onRemove: (id) => { setTour(null); removeNote(id) },
+              onChanged: (message) => setNotice({ kind: 'ok', text: message }),
+            }))) : null,
         trashOpen ? h(TrashDialog, { t, store, onClose: () => setTrashOpen(false) }) : null,
         ctxMenu ? h(ContextMenu, {
           menu: ctxMenu,
