@@ -849,8 +849,10 @@ window.__ModuleLoader__.load({
       .todo-pile.dragging{cursor:grabbing;z-index:9998}
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
+      .todo-pile-top .todo-note{z-index:1}
+      .todo-note:hover + .todo-pile-badge.side{margin-top:-2px}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.side{top:86px;right:auto;left:-9px;box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:2px 6px;border-radius:3px;font-size:9px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
+      .todo-pile-badge.side{top:86px;left:auto;right:calc(100% - 3px);box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:2px 3px 2px 6px;border-radius:3px 0 0 3px;font-size:10px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s,margin-top .16s}
       .todo-pile-badge.side[data-status="active"]{background:#2f5d74}
       .todo-pile-badge.side[data-status="done"]{background:#3f6b45}
       .todo-pile-badge.side[data-status="cancelled"]{background:#7a746a}
@@ -2031,7 +2033,6 @@ window.__ModuleLoader__.load({
           onDoubleClick: (event) => event.stopPropagation(),
         }, h('i', { className: 'pin-cap' }), h('i', { className: 'pin-neck' }), h('i', { className: 'pin-base' }), h('i', { className: 'pin-needle' })) : null,
         cornerBadge ? h('span', { className: 'todo-note-badge' }, cornerBadge) : null,
-        sideBadge ? h('span', { className: 'todo-pile-badge side', 'data-status': sideStatus || task.status }, sideBadge) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
@@ -3334,7 +3335,8 @@ window.__ModuleLoader__.load({
             onDragY: () => {},
             onDragStart: () => {},
             onDragEnd: () => {},
-          })))
+          }),
+          len > 1 ? h('span', { className: 'todo-pile-badge side under', 'data-status': status }, `${idx + 1}/${len}`) : null))
     }
 
     // ---------------------------------------------------------------- 主面板
