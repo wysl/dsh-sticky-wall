@@ -81,7 +81,26 @@ globalThis.KeyboardEvent = win.KeyboardEvent
 globalThis.getComputedStyle = win.getComputedStyle.bind(win)
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 0)
 globalThis.cancelAnimationFrame = clearTimeout
-win.Element.prototype.getBoundingClientRect = function () { return { width: 800, height: 600, top: 0, left: 0, right: 800, bottom: 600, x: 0, y: 0 } }
+const WIDTHS = { 'todo-note': 220, 'todo-pile': 234, 'todo-pin': 18, 'todo-editor': 440, 'todo-root': 800, 'todo-scroll': 800, 'todo-canvas': 800 }
+function rectOf(el) {
+  let w = 800
+  for (const c of el.classList || []) if (WIDTHS[c]) { w = WIDTHS[c]; break }
+  let left = 0, top = 0
+  let node = el
+  while (node && node.style) {
+    const L = parseFloat(node.style.left), T = parseFloat(node.style.top), R = parseFloat(node.style.right)
+    if (!Number.isNaN(L)) left += L
+    if (!Number.isNaN(T)) top += T
+    if (!Number.isNaN(R)) {
+      let pw = 800, par = node.parentElement
+      while (par) { let found = null; for (const c of par.classList || []) if (WIDTHS[c]) { found = WIDTHS[c]; break }; if (found) { pw = found; break }; par = par.parentElement }
+      left += pw - R - w
+    }
+    node = node.parentElement
+  }
+  return { width: w, height: 260, left, top, right: left + w, bottom: top + 260, x: left, y: top }
+}
+win.Element.prototype.getBoundingClientRect = function () { return rectOf(this) }
 const errors = []
 win.addEventListener('error', (e) => errors.push(e.error || e.message))
 const root = ReactDOMClient.createRoot(win.document.getElementById('root'))
@@ -103,13 +122,16 @@ try {
   console.log('MOUNT_OK')
   const pin = q('.todo-pin')
   if (!pin) { console.error('FAIL: no pin rendered'); process.exit(1) }
+  const pinBefore = pin.getBoundingClientRect()
   click(pin)
   await flush()
-  console.log('TOUR_AFTER_PIN=', !!q('.todo-pile'))
+  const pinAfter = q('.todo-pin') && q('.todo-pin').getBoundingClientRect()
+  console.log('PIN_BEFORE=', pinBefore.left, pinBefore.top, 'PIN_AFTER=', pinAfter && pinAfter.left, pinAfter && pinAfter.top)
+  console.log('TOUR_AFTER_PIN=', !!q('.tour-card'))
   key('ArrowDown')
-  console.log('TOUR_HEAD=', (q('.todo-pile-badge') || {}).textContent)
+  console.log('TOUR_HEAD=', (q('.todo-note-badge') || {}).textContent)
   key('Escape')
-  console.log('TOUR_CLOSED=', !q('.todo-pile'))
+  console.log('TOUR_CLOSED=', !q('.tour-card'))
   const stackBtn = buttonByText('零散') || buttonByText('组合')
   click(stackBtn)
   await flush()
@@ -123,7 +145,7 @@ try {
   act(() => { card.dispatchEvent(new win.MouseEvent('mouseover', { bubbles: true, relatedTarget: null })) })
   key('ArrowDown')
   await flush()
-  console.log('TOUR_VIA_ARROW=', !!q('.todo-pile'))
+  console.log('TOUR_VIA_ARROW=', !!q('.tour-card'))
   key('Escape')
   // 量编辑卡锚位：双击父卡 -> 点子任务行 -> 比较左缘
   const parentCard = q('.todo-note')

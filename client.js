@@ -590,6 +590,7 @@ window.__ModuleLoader__.load({
       /* ---------------- 便签 ---------------- */
       .todo-note{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;width:${NOTE_W}px;height:${NOTE_H}px;padding:14px 15px 11px;border-radius:12px;background:var(--todo-paper, var(--todo-paper-cream));border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);box-shadow:var(--dsw-elevation-panel);color:var(--todo-ink);cursor:pointer;user-select:none;touch-action:none;transition:box-shadow .16s,opacity .2s,background-color .25s,margin-top .16s;animation:todo-note-in .18s cubic-bezier(.2,.8,.2,1)}
       .todo-note.noanim{animation:none}
+      .todo-note-badge{position:absolute;bottom:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
       .todo-note.dragging{cursor:grabbing;z-index:9998;box-shadow:var(--dsw-elevation-prominent)}
       .todo-note.selected{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
       .todo-note:hover{margin-top:-2px;box-shadow:var(--dsw-elevation-prominent)}
@@ -1830,7 +1831,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -1919,6 +1920,13 @@ window.__ModuleLoader__.load({
       const bodyRef = React.useRef(null)
       const measureRef = React.useRef(null)
       const [truncText, setTruncText] = React.useState(task.note || '')
+      React.useEffect(() => {
+        const node = nodeRef.current
+        if (!node || !onWheelCycle) return undefined
+        const onWheel = (event) => { event.preventDefault(); onWheelCycle(event.deltaY > 0 ? 1 : -1) }
+        node.addEventListener('wheel', onWheel, { passive: false })
+        return () => node.removeEventListener('wheel', onWheel)
+      }, [onWheelCycle])
 
       // 正文流内截断：按实测字宽把源文本截到可见行数，干净收尾、无指示符。
       React.useLayoutEffect(() => {
@@ -1969,7 +1977,7 @@ window.__ModuleLoader__.load({
 
       return h('article', {
         ref: nodeRef,
-        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : '') + (noAnim ? ' noanim' : ''),
+        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : '') + (noAnim ? ' noanim' : '') + (tourCard ? ' tour-card' : ''),
         role: 'button',
         tabIndex: 0,
         'aria-label': [task.title || t('titlePlaceholder'), t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
@@ -2019,6 +2027,7 @@ window.__ModuleLoader__.load({
           onClick: (event) => { event.stopPropagation(); if (onPin) onPin(task.id) },
           onDoubleClick: (event) => event.stopPropagation(),
         }, h('i', { className: 'pin-cap' }), h('i', { className: 'pin-neck' }), h('i', { className: 'pin-base' }), h('i', { className: 'pin-needle' })) : null,
+        cornerBadge ? h('span', { className: 'todo-note-badge' }, cornerBadge) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
@@ -3549,10 +3558,11 @@ window.__ModuleLoader__.load({
       function cycleTour(dir) {
         setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length + 1) % (tourKids.length + 1) } : prev))
       }
+      const tourItem = (task) => [task, ...childrenOf(task.id)][tour ? tour.index : 0]
       React.useEffect(() => {
         if (!tour) return undefined
         const onDown = (event) => {
-          if (event.target && event.target.closest && event.target.closest('.tour-pile')) return
+          if (event.target && event.target.closest && event.target.closest('.tour-card')) return
           setTour(null)
         }
         window.addEventListener('pointerdown', onDown, true)
@@ -3926,33 +3936,33 @@ window.__ModuleLoader__.load({
       },
         h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
           h(Flecks, { width: canvasWidth, height: Math.max(canvasHeight, viewport.height), seed: fleckSeed }),
-          ...looseCards.map((task) => (tour && tour.parentId === task.id && childrenOf(task.id).length > 0 ? h(NotePile, {
-            key: `tourpile-${task.id}`,
-            status: task.status,
-            pileKey: `tour-${task.id}`,
-            groupLabel: t('childrenField'),
-            items: [task, ...childrenOf(task.id)].map((c) => ({ ...c, x: displayPos[task.id].x, y: displayPos[task.id].y })),
-            index: tour.index,
-            onCycle: (dir) => setTour((prev) => (prev ? { ...prev, index: (prev.index + dir + childrenOf(task.id).length + 1) % (childrenOf(task.id).length + 1) } : prev)),
-            badgeBottom: true,
-            isTour: true,
-            forcePin: true,
-            onPinCard: () => cycleTour(1),
+          ...looseCards.map((task) => (tour && tour.parentId === task.id && childrenOf(task.id).length > 0 ? h(NoteCard, {
+            key: `tourcard-${task.id}`,
+            task: { ...tourItem(task), x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: false },
             t,
             canvasWidth,
-            query: freeText,
-            selectedIds,
-            onToggleSelect: toggleSelect,
-            removingIds,
-            editingId,
-            onOpen: (id) => { setClosing(false); setEditingId(id) },
-            onContextMenu: (event, id) => openCtx(event, id, false),
-            anchor: displayPos[task.id],
-            getChildren: childrenOf,
-            getLag: lagOf,
-            onCardHover: setHoverCard,
-            onHover: setHoverPile,
             draggingEnabled: false,
+            noAnim: true,
+            tourCard: true,
+            forcePin: true,
+            cornerBadge: tour.index === 0 ? null : `${tour.index}/${childrenOf(task.id).length}`,
+            onWheelCycle: (dir) => cycleTour(dir),
+            suppressed: editingId === tourItem(task).id,
+            children: childrenOf(tourItem(task).id),
+            onPin: () => cycleTour(1),
+            lag: lagOf(tourItem(task)),
+            onHover: setHoverCard,
+            removing: removingIds.includes(tourItem(task).id),
+            query: freeText,
+            selected: selectedIds.includes(tourItem(task).id),
+            onToggleSelect: toggleSelect,
+            onDropStatus: dropStatus,
+            onOpen: () => { setClosing(false); setEditingId(tourItem(task).id) },
+            onContextMenu: (event) => openCtx(event, tourItem(task).id, false),
+            onMove: moveNote,
+            onDragY: (y) => { pointerY.current = y },
+            onDragStart: beginDragScroll,
+            onDragEnd: endDragScroll,
           }) : h(NoteCard, {
             key: task.id,
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
