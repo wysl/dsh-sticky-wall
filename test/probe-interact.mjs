@@ -226,6 +226,22 @@ try {
   console.log('EDITOR_AFTER_CLOSE=', !!q('.todo-editor'))
   click(buttonByText('组合'))
   await flush()
+  // 列表视图：dump 出来量各组表头列宽是否一致
+  click(buttonByText('列表'))
+  await flush()
+  const listEl = q('.todo-listview')
+  if (listEl) {
+    const cssSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    const a = cssSrc.indexOf('const CSS = `')
+    const b = cssSrc.indexOf('`', a + 13)
+    let css = cssSrc.slice(a + 13, b).replace(/\$\{NOTE_W\}/g, '220').replace(/\$\{NOTE_H\}/g, '260').replace(/\$\{GAP\}/g, '28')
+    const tokens = ':root{--dsw-alias-border-l1:#e3e3e3;--dsw-alias-border-l2:#d5d5d5;--dsw-alias-border-l3:#c9c9c9;--dsw-alias-bg-layer-1:#f4f4f4;--dsw-alias-bg-layer-2:#fafafa;--dsw-alias-bg-base:#fff;--dsw-alias-label-primary:#1f1f1f;--dsw-alias-label-secondary:#5a5a5a;--dsw-alias-label-tertiary:#9a9a9a;--dsw-alias-interactive-bg-hover:#ececec;--dsw-radius-sm:6px;--dsw-radius-md:8px;--dsw-radius-panel:12px;--dsw-elevation-panel:0 1px 2px rgba(0,0,0,.08);--dsw-elevation-prominent:0 4px 12px rgba(0,0,0,.12);--ds-transition-duration:.15s;--ds-ease-in-out:ease;color-scheme:light}'
+    const html = '<!doctype html><html><head><meta charset=utf-8><style>' + tokens + css + 'html,body{margin:0;height:100%}.todo-listview{height:100vh}</style></head><body>' + listEl.outerHTML + '</body></html>'
+    fs.writeFileSync(new URL('../../list-real.html', import.meta.url), html)
+    console.log('DUMPED_LIST')
+  }
+  click(buttonByText('墙'))
+  await flush()
   if (errors.length) { console.error('WINDOW ERRORS:', errors); process.exit(1) }
   console.log('INTERACT_OK')
   process.exit(0)

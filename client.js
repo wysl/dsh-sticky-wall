@@ -829,11 +829,17 @@ window.__ModuleLoader__.load({
       .todo-list-inner table,.todo-list-inner label,.todo-list-inner h3{position:relative;z-index:1}
       .todo-list-group{margin:0 0 14px}
       .todo-list-group>h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:6px}
-      .todo-list-table{width:100%;border-collapse:collapse;font-size:12.5px}
+      .todo-list-table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed}
+      .todo-list-table col.c-check{width:34px}
+      .todo-list-table col.c-title{width:auto}
+      .todo-list-table col.c-status{width:110px}
+      .todo-list-table col.c-workspace{width:150px}
+      .todo-list-table col.c-end{width:120px}
+      .todo-list-table col.c-actions{width:70px}
       .todo-list-table th{text-align:left;padding:4px 8px;color:var(--dsw-alias-label-tertiary);font-weight:500;border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap}
       .todo-list-table td{padding:5px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);vertical-align:middle}
       .todo-list-table tr.selected td{background:var(--dsw-alias-interactive-bg-hover)}
-      .todo-list-title{border:0;background:none;padding:0;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-list-title{border:0;background:none;padding:0;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
       .todo-list-title:hover{color:var(--dsw-alias-state-business-primary);text-decoration:underline}
       .todo-list-table tr.child .todo-list-title{padding-left:14px;color:var(--dsw-alias-label-secondary)}
       .todo-list-table select{height:24px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;max-width:140px}
@@ -3220,9 +3226,13 @@ window.__ModuleLoader__.load({
           })
           const ths = ['', t('listTitle'), t('listStatus'), t('listWorkspace'), t('listEnd'), t('listActions')]
             .map((label, i) => h('th', { key: i }, label))
+          // 每组一张表：用同一套 <col> 固定列宽，各组才对齐（否则列宽随内容自动撑开）
+          const cols = ['c-check', 'c-title', 'c-status', 'c-workspace', 'c-end', 'c-actions']
+            .map((c) => h('col', { key: c, className: c }))
           return h('div', { key: g.status, className: 'todo-list-group' },
             h('h3', null, t('status' + g.status.charAt(0).toUpperCase() + g.status.slice(1)), ` · ${g.items.length}`),
             h('table', { className: 'todo-list-table' },
+              h('colgroup', null, ...cols),
               h('thead', null, h('tr', null, ...ths)),
               h('tbody', null, ...rows)))
         })))
