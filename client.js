@@ -614,12 +614,12 @@ window.__ModuleLoader__.load({
       .todo-note-labels{flex:none;display:flex;gap:4px;overflow:hidden;height:16px;margin-top:4px}
       .todo-label-chip{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;border:1px solid var(--todo-paper-line);color:var(--todo-ink-faint);font-size:10px;line-height:14px}
       .todo-label-chip.lag{border-color:#a4643c;color:#a4643c;font-weight:600}
-      .todo-pin{position:absolute;top:-8px;right:1px;z-index:4;width:18px;height:26px;border:0;background:none;padding:0;cursor:pointer;filter:drop-shadow(0 3px 1px rgba(0,0,0,.30))}
+      .todo-pin{position:absolute;top:-6px;right:1px;z-index:4;width:18px;height:26px;border:0;background:none;padding:0;cursor:pointer;transform:rotate(30deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
       .todo-pin .pin-cap{position:absolute;top:0;left:2px;width:14px;height:9px;border-radius:50%/55%;background:radial-gradient(circle at 32% 28%, #ff9d94, #e3372c 55%, #a01d14 92%)}
       .todo-pin .pin-neck{position:absolute;top:7px;left:6px;width:6px;height:7px;background:linear-gradient(90deg,#8e1a12,#e3372c 45%,#a01d14)}
       .todo-pin .pin-base{position:absolute;top:12px;left:3px;width:12px;height:7px;border-radius:50%/50%;background:radial-gradient(circle at 35% 30%, #f0705f, #c62b1f 60%, #8e1a12)}
       .todo-pin .pin-needle{position:absolute;top:18px;left:8px;width:2px;height:6px;background:linear-gradient(90deg,#8f969e,#dfe4ea 50%,#7d848c);clip-path:polygon(0 0,100% 0,50% 100%)}
-      .todo-pin:hover{filter:drop-shadow(0 3px 1px rgba(0,0,0,.30)) brightness(1.12)}
+      .todo-pin:hover{filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)) brightness(1.12)}
       .todo-tour{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;align-items:center;max-height:100%;overflow:auto;padding:12px}
       .todo-tour-head{display:flex;align-items:center;gap:8px;width:min(440px,calc(100vw - 48px));color:var(--dsw-alias-label-secondary);font-size:12px}
       .todo-tour-head .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
