@@ -1,7 +1,7 @@
 {
   "name": "@wysl/dsh-sticky-wall",
   "version": "0.2.0",
-  "description": "便签墙式 TODO 清单：自由摆放的暖色便签、原地展开编辑、可选的工作区与起止时间与文档附件，以及默认关闭、按需加载给 LLM 的工具。",
+  "description": "便签墙式 TODO 清单：自由摆放的暖色便签、原地展开编辑、列表与组合模式（按标签叠成牌堆）、子任务、回收站与归档、Ctrl+Z 撤销，以及默认关闭、按需加载给 LLM 的十八个工具。",
   "license": "MIT",
   "author": "wysl",
   "repository": {
