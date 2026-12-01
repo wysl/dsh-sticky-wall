@@ -101,6 +101,7 @@ window.__ModuleLoader__.load({
         childChip: '子 {done}/{n}',
         pinTip: '包含 {n} 个子任务 · 点击依次查看',
         childrenField: '子任务',
+        parentMark: '父卡',
         tourTitle: '子任务 {i}/{n} · 父：{parent}',
         tourPrev: '↑ 上一个',
         tourNext: '↓ 下一个',
@@ -330,6 +331,7 @@ window.__ModuleLoader__.load({
         childChip: 'sub {done}/{n}',
         pinTip: '{n} subtasks · click to browse',
         childrenField: 'Subtasks',
+        parentMark: 'parent',
         tourTitle: 'Subtask {i}/{n} · parent: {parent}',
         tourPrev: '↑ prev',
         tourNext: '↓ next',
@@ -846,6 +848,7 @@ window.__ModuleLoader__.load({
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
+      .todo-pile-badge.bottom{top:auto;bottom:-8px;right:-6px}
       .todo-attach-thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid rgba(120,100,60,.25);flex:none;cursor:zoom-in;background:rgba(255,255,255,.4)}
       .todo-preview-img{max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px;display:block;margin:0 auto}
       .todo-preview-pre{margin:0;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto}
@@ -3215,7 +3218,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -3299,7 +3302,7 @@ window.__ModuleLoader__.load({
             draggingEnabled: false,
             suppressed: editingId === top.id,
             children: getChildren(top.id),
-            onPin: (id) => setTour({ parentId: id, index: 0 }),
+            onPin: (id) => setTour({ parentId: id, index: 1 }),
             lag: getLag(top),
             onHover: onCardHover,
             removing: removingIds.includes(top.id),
@@ -3314,7 +3317,7 @@ window.__ModuleLoader__.load({
             onDragStart: () => {},
             onDragEnd: () => {},
           })),
-        h('span', { className: 'todo-pile-badge', title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, `${idx + 1}/${len}`))
+        h('span', { className: 'todo-pile-badge' + (badgeBottom ? ' bottom' : ''), title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, badgeBottom ? (idx === 0 ? t('parentMark') : `${idx}/${len - 1}`) : `${idx + 1}/${len}`))
     }
 
     // ---------------------------------------------------------------- 主面板
@@ -3694,7 +3697,7 @@ window.__ModuleLoader__.load({
 
       // 键盘流：/ 搜索、n 新建、e 编辑、Delete 删除；守卫墙可见且焦点不在输入控件。
       const keyStateRef = React.useRef(null)
-      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })), tour, tourLen: tourKids.length, hoverCard, hoverKids: hoverCard ? childrenOf(hoverCard).length : 0 }
+      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })), tour, tourLen: tourKids.length + 1, hoverCard, hoverKids: hoverCard ? childrenOf(hoverCard).length : 0 }
       const actionsRef = React.useRef(null)
       actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
@@ -3726,7 +3729,7 @@ window.__ModuleLoader__.load({
           }
           if (!st.tour && st.hoverCard && st.hoverKids > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
             event.preventDefault()
-            setTour({ parentId: st.hoverCard, index: event.key === 'ArrowUp' ? st.hoverKids - 1 : 0 })
+            setTour({ parentId: st.hoverCard, index: event.key === 'ArrowUp' ? 0 : 1 })
             return
           }
           if (event.key === '/') {
@@ -3916,9 +3919,10 @@ window.__ModuleLoader__.load({
             status: task.status,
             pileKey: `tour-${task.id}`,
             groupLabel: t('childrenField'),
-            items: childrenOf(task.id).map((c) => ({ ...c, x: displayPos[task.id].x, y: displayPos[task.id].y })),
+            items: [task, ...childrenOf(task.id)].map((c) => ({ ...c, x: displayPos[task.id].x, y: displayPos[task.id].y })),
             index: tour.index,
-            onCycle: (dir) => setTour((prev) => (prev ? { ...prev, index: (prev.index + dir + childrenOf(task.id).length) % childrenOf(task.id).length } : prev)),
+            onCycle: (dir) => setTour((prev) => (prev ? { ...prev, index: (prev.index + dir + childrenOf(task.id).length + 1) % (childrenOf(task.id).length + 1) } : prev)),
+            badgeBottom: true,
             t,
             canvasWidth,
             query: freeText,
@@ -3942,7 +3946,7 @@ window.__ModuleLoader__.load({
             draggingEnabled: editingId === null && !autoLayout,
             suppressed: editingId === task.id,
             children: childrenOf(task.id),
-            onPin: (id) => setTour({ parentId: id, index: 0 }),
+            onPin: (id) => setTour({ parentId: id, index: 1 }),
             lag: lagOf(task),
             onHover: setHoverCard,
             onCardHover: setHoverCard,
