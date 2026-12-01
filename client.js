@@ -850,7 +850,7 @@ window.__ModuleLoader__.load({
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.bottom{top:auto;bottom:-8px;right:-6px}
+      .todo-pile-badge.side{top:62px;right:auto;left:-10px;width:20px;height:20px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:4px;background:#f6c9d4;border:1px solid #d98ba0;color:#8c3b52;font-size:10px;line-height:1}
       .todo-attach-thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid rgba(120,100,60,.25);flex:none;cursor:zoom-in;background:rgba(255,255,255,.4)}
       .todo-preview-img{max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px;display:block;margin:0 auto}
       .todo-preview-pre{margin:0;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto}
@@ -3329,7 +3329,7 @@ window.__ModuleLoader__.load({
             onDragStart: () => {},
             onDragEnd: () => {},
           })),
-        (badgeBottom && idx === 0) ? null : h('span', { className: 'todo-pile-badge' + (badgeBottom ? ' bottom' : ''), title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, badgeBottom ? `${idx}/${len - 1}` : `${idx + 1}/${len}`))
+        h('span', { className: 'todo-pile-badge side', title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, `${idx + 1}/${len}`))
     }
 
     // ---------------------------------------------------------------- 主面板
