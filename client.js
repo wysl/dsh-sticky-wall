@@ -601,7 +601,7 @@ window.__ModuleLoader__.load({
       .todo-note.arranging{transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1),box-shadow .16s,opacity .2s}
       .todo-note-top{display:flex;align-items:center;gap:6px;flex:none;margin-bottom:7px;min-height:20px}
       /* 左缘书签式竖排状态标签 */
-      .todo-ribbon{position:absolute;left:-9px;top:26px;box-sizing:border-box;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;padding:8px 4px;border-radius:4px;font-size:11px;line-height:1;font-weight:600;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;max-height:132px;overflow:hidden}
+      .todo-ribbon{position:absolute;left:-9px;top:26px;box-sizing:border-box;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;padding:8px 4px;border-radius:4px;font-size:11px;line-height:1;font-weight:600;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;max-height:132px;overflow:hidden;transition:background-color .25s}
       .todo-ribbon[data-status="active"]{background:#2f5d74}
       .todo-ribbon[data-status="done"]{background:#3f6b45}
       .todo-ribbon[data-status="cancelled"]{background:#7a746a}
@@ -850,7 +850,7 @@ window.__ModuleLoader__.load({
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
       .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.side{top:86px;right:auto;left:-9px;box-sizing:border-box;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;padding:8px 4px;border-radius:4px;font-size:11px;line-height:1;font-weight:600;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none}
+      .todo-pile-badge.side{top:86px;right:auto;left:-9px;box-sizing:border-box;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;padding:8px 4px;border-radius:4px;font-size:11px;line-height:1;font-weight:600;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
       .todo-pile-badge.side[data-status="active"]{background:#2f5d74}
       .todo-pile-badge.side[data-status="done"]{background:#3f6b45}
       .todo-pile-badge.side[data-status="cancelled"]{background:#7a746a}
@@ -1834,7 +1834,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard, sideBadge, sideStatus }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -2031,6 +2031,7 @@ window.__ModuleLoader__.load({
           onDoubleClick: (event) => event.stopPropagation(),
         }, h('i', { className: 'pin-cap' }), h('i', { className: 'pin-neck' }), h('i', { className: 'pin-base' }), h('i', { className: 'pin-needle' })) : null,
         cornerBadge ? h('span', { className: 'todo-note-badge' }, cornerBadge) : null,
+        sideBadge ? h('span', { className: 'todo-pile-badge side', 'data-status': sideStatus || task.status }, sideBadge) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
@@ -3310,6 +3311,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'todo-pile-top' },
           h(NoteCard, {
             task: { ...top, x: 0, y: 0, hidden: false },
+            sideBadge: `${idx + 1}/${len}`,
+            sideStatus: status,
             t,
             canvasWidth,
             draggingEnabled: false,
@@ -3331,8 +3334,7 @@ window.__ModuleLoader__.load({
             onDragY: () => {},
             onDragStart: () => {},
             onDragEnd: () => {},
-          })),
-        h('span', { className: 'todo-pile-badge side', 'data-status': status, title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, `${idx + 1}/${len}`))
+          })))
     }
 
     // ---------------------------------------------------------------- 主面板
