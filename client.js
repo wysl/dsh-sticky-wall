@@ -3530,10 +3530,12 @@ window.__ModuleLoader__.load({
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
       const wallSorted = sortedVisible.filter((x) => !x.parentId)
+      // 组合模式下「进行中」的卡是单独铺开的零散卡；分堆必须排除它们，否则同一张卡既在堆里又单独出现（拖一堆会带走别的卡）
+      const pileSource = stackMode ? wallSorted.filter((x) => x.status !== 'active') : wallSorted
       const pileGroups = stackMode
         ? (() => {
           const buckets = new Map()
-          for (const item of wallSorted) {
+          for (const item of pileSource) {
             const entries = Object.entries(item.labels || {})
             let bucket = ''
             if (entries.length > 0) {

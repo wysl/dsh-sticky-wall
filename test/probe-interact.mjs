@@ -22,6 +22,9 @@ const stateData = {
     { id: 't2', title: '子任务A', note: '', status: 'active', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 300, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
     { id: 't3', title: '子任务B', note: '', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 600, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
     { id: 't4', title: '同状态第二张', note: '用于组合堆展示计数', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: null, color: 'cream', x: 300, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+    { id: 't5', title: '进行中独立卡', note: '', status: 'active', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-02T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
+    { id: 't6', title: 'B组卡一', note: '', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: { 项目: 'B' }, parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-03T00:00:00Z', updatedAt: '2026-01-03T00:00:00Z' },
+    { id: 't7', title: 'B组卡二', note: '', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: { 项目: 'C' }, parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-04T00:00:00Z', updatedAt: '2026-01-04T00:00:00Z' },
   ],
   config: { llmTools: true, remind: { enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 }, labelDefs: {} },
   statuses: ['planned', 'active', 'done', 'cancelled'],
@@ -173,6 +176,8 @@ try {
   }
   console.log('PILE_COUNT=', pileEls.length)
   if (pileEls.length > 0) {
+    console.log('LOOSE_IN_STACK=', qa('.todo-canvas > .todo-note').length, 'NOTE_TOTAL=', qa('.todo-note').length)
+    console.log('PILES_BEFORE=', JSON.stringify(pileEls.map((p) => (p.getAttribute('aria-label') || '?') + '@' + p.style.left + '/' + p.style.top)))
     const pile = pileEls[0]
     const propsKey = Object.keys(pile).find((k) => k.startsWith('__reactProps'))
     const onDown = propsKey && pile[propsKey] && pile[propsKey].onPointerDown
@@ -196,6 +201,8 @@ try {
       const bx = parseFloat(before.split('/')[0]) || 0
       const ax = parseFloat(after.split('/')[0]) || 0
       console.log('PILE_DX=', (ax - bx).toFixed(1), 'expected ~60')
+      console.log('ALL_PILES=', JSON.stringify(afterEls.map((p) => (p.getAttribute('aria-label') || '') + '@' + p.style.left + '/' + p.style.top)))
+      console.log('STORED=', JSON.stringify(stateData.tasks.map((x) => x.id + ':' + x.x + ',' + x.y)))
     }
   }
   // 悬停父卡 + 方向键开巡览
