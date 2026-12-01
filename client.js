@@ -1826,7 +1826,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -1852,6 +1852,7 @@ window.__ModuleLoader__.load({
 
       function handlePointerDown(event) {
         if (!draggingEnabled || event.button !== 0) return
+        if (event.target.closest('.todo-pin,.todo-tag,button,input,select,textarea')) return
         const node = nodeRef.current
         if (!node) return
         dragRef.current = {
@@ -1979,6 +1980,8 @@ window.__ModuleLoader__.load({
         onPointerMove: handlePointerMove,
         onPointerUp: handlePointerUp,
         onPointerCancel: handlePointerUp,
+        onMouseEnter: () => { if (onHover) onHover(task.id) },
+        onMouseLeave: () => { if (onHover) onHover(null) },
         onContextMenu: (event) => { if (onContextMenu) onContextMenu(event) },
         onClick: (event) => {
           if (Date.now() - suppressClickRef.current < 300) return
@@ -3299,6 +3302,7 @@ window.__ModuleLoader__.load({
             children: childrenOf(top.id),
             onPin: (id) => setTour({ parentId: id, index: 0 }),
             lag: lagOf(top),
+            onHover: setHoverCard,
             removing: removingIds.includes(top.id),
             query,
             selected: selectedIds.includes(top.id),
@@ -3345,6 +3349,7 @@ window.__ModuleLoader__.load({
       const [groupMode, setGroupMode] = React.useState('key')
       const [hoverPile, setHoverPile] = React.useState(null)
       const [tour, setTour] = React.useState(null)
+      const [hoverCard, setHoverCard] = React.useState(null)
       const childrenOf = (id) => tasks.filter((x) => x.parentId === id)
       const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
       const lagOf = (task) => {
@@ -3690,7 +3695,7 @@ window.__ModuleLoader__.load({
 
       // 键盘流：/ 搜索、n 新建、e 编辑、Delete 删除；守卫墙可见且焦点不在输入控件。
       const keyStateRef = React.useRef(null)
-      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })), tour, tourLen: tourKids.length }
+      keyStateRef.current = { byFilter, renderTasks: sortedVisible, visibleIds, editingId, selectedIds, stackMode, hoverPile, piles: pileGroups.map((g) => ({ key: g.key, len: g.items.length })), tour, tourLen: tourKids.length, hoverCard, hoverKids: hoverCard ? childrenOf(hoverCard).length : 0 }
       const actionsRef = React.useRef(null)
       actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
@@ -3713,6 +3718,11 @@ window.__ModuleLoader__.load({
             event.preventDefault()
             const dir = event.key === 'ArrowDown' ? 1 : -1
             setTour((prev) => (prev && st.tourLen ? { ...prev, index: (prev.index + dir + st.tourLen) % st.tourLen } : prev))
+            return
+          }
+          if (!st.tour && st.hoverCard && st.hoverKids > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+            event.preventDefault()
+            setTour({ parentId: st.hoverCard, index: event.key === 'ArrowUp' ? st.hoverKids - 1 : 0 })
             return
           }
           if (event.key === '/') {
@@ -3907,6 +3917,7 @@ window.__ModuleLoader__.load({
             children: childrenOf(task.id),
             onPin: (id) => setTour({ parentId: id, index: 0 }),
             lag: lagOf(task),
+            onHover: setHoverCard,
             removing: removingIds.includes(task.id),
             query: freeText,
             selected: selectedIds.includes(task.id),
