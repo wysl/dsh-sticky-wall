@@ -614,10 +614,12 @@ window.__ModuleLoader__.load({
       .todo-note-labels{flex:none;display:flex;gap:4px;overflow:hidden;height:16px;margin-top:4px}
       .todo-label-chip{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;border:1px solid var(--todo-paper-line);color:var(--todo-ink-faint);font-size:10px;line-height:14px}
       .todo-label-chip.lag{border-color:#a4643c;color:#a4643c;font-weight:600}
-      .todo-pin{position:absolute;top:-8px;right:12px;z-index:4;width:14px;height:21px;border:0;background:none;padding:0;cursor:pointer}
-      .todo-pin .pin-head{position:absolute;top:0;left:1px;width:12px;height:11px;border-radius:50%/42%;background:radial-gradient(circle at 35% 30%, #e8837a, #c0392b 62%, #8e2418);box-shadow:0 1px 2px rgba(0,0,0,.35)}
-      .todo-pin .pin-body{position:absolute;top:9px;left:5px;width:4px;height:11px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#9aa0a6,#d7dbe0 45%,#7d848c)}
-      .todo-pin:hover .pin-head{filter:brightness(1.12)}
+      .todo-pin{position:absolute;top:-16px;right:14px;z-index:4;width:18px;height:26px;border:0;background:none;padding:0;cursor:pointer;transform:rotate(-6deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+      .todo-pin .pin-cap{position:absolute;top:0;left:2px;width:14px;height:9px;border-radius:50%/55%;background:radial-gradient(circle at 32% 28%, #ff9d94, #e3372c 55%, #a01d14 92%)}
+      .todo-pin .pin-neck{position:absolute;top:7px;left:6px;width:6px;height:7px;background:linear-gradient(90deg,#8e1a12,#e3372c 45%,#a01d14)}
+      .todo-pin .pin-base{position:absolute;top:12px;left:3px;width:12px;height:7px;border-radius:50%/50%;background:radial-gradient(circle at 35% 30%, #f0705f, #c62b1f 60%, #8e1a12)}
+      .todo-pin .pin-needle{position:absolute;top:18px;left:8px;width:2px;height:6px;background:linear-gradient(90deg,#8f969e,#dfe4ea 50%,#7d848c);clip-path:polygon(0 0,100% 0,50% 100%)}
+      .todo-pin:hover{filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)) brightness(1.12)}
       .todo-tour{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;align-items:center;max-height:100%;overflow:auto;padding:12px}
       .todo-tour-head{display:flex;align-items:center;gap:8px;width:min(440px,calc(100vw - 48px));color:var(--dsw-alias-label-secondary);font-size:12px}
       .todo-tour-head .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2008,7 +2010,7 @@ window.__ModuleLoader__.load({
           'aria-label': t('pinTip', { n: children.length }),
           onClick: (event) => { event.stopPropagation(); if (onPin) onPin(task.id) },
           onDoubleClick: (event) => event.stopPropagation(),
-        }, h('i', { className: 'pin-head' }), h('i', { className: 'pin-body' })) : null,
+        }, h('i', { className: 'pin-cap' }), h('i', { className: 'pin-neck' }), h('i', { className: 'pin-base' }), h('i', { className: 'pin-needle' })) : null,
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
