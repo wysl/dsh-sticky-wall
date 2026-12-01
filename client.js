@@ -4008,11 +4008,13 @@ window.__ModuleLoader__.load({
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
             task: (() => {
-              const p = (tour && (editing.id === tour.parentId || childrenOf(tour.parentId).some((c) => c.id === editing.id)))
-                ? displayPos[tour.parentId]
-                : stackMode
-                  ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
-                  : (autoLayout ? displayPos[editing.id] : null)
+              const p = (editing.parentId && displayPos[editing.parentId])
+                ? displayPos[editing.parentId]
+                : (tour && (editing.id === tour.parentId || childrenOf(tour.parentId).some((c) => c.id === editing.id)))
+                  ? displayPos[tour.parentId]
+                  : stackMode
+                    ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
+                    : (autoLayout ? displayPos[editing.id] : null)
               return p ? { ...editing, x: p.x, y: p.y } : editing
             })(),
             t,
@@ -4103,11 +4105,13 @@ window.__ModuleLoader__.load({
             h(NoteEditor, {
               key: `modal-editor-${editing.id}`,
               task: (() => {
-              const p = (tour && (editing.id === tour.parentId || childrenOf(tour.parentId).some((c) => c.id === editing.id)))
-                ? displayPos[tour.parentId]
-                : stackMode
-                  ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
-                  : (autoLayout ? displayPos[editing.id] : null)
+              const p = (editing.parentId && displayPos[editing.parentId])
+                ? displayPos[editing.parentId]
+                : (tour && (editing.id === tour.parentId || childrenOf(tour.parentId).some((c) => c.id === editing.id)))
+                  ? displayPos[tour.parentId]
+                  : stackMode
+                    ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
+                    : (autoLayout ? displayPos[editing.id] : null)
               return p ? { ...editing, x: p.x, y: p.y } : editing
             })(),
               t,
