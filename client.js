@@ -848,7 +848,7 @@ window.__ModuleLoader__.load({
       .todo-pile{position:absolute;cursor:grab}
       .todo-pile.dragging{cursor:grabbing;z-index:9998}
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
-      .todo-pile-top{position:absolute;left:0;top:0;z-index:1}
+      .todo-pile-top{position:absolute;left:0;top:0;z-index:1;width:${NOTE_W}px;height:${NOTE_H}px}
       .todo-pile-top .todo-note{z-index:1;box-shadow:-3px 2px 5px rgba(60,40,15,.28)}
       .todo-note:hover + .todo-pile-badge.side{margin-top:-2px}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
