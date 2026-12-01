@@ -3737,7 +3737,6 @@ window.__ModuleLoader__.load({
         maybeCancelDraft()
         draftRef.current = null
         setClosing(false)
-        setHandoff(false)
         setEditingId(null)
       }
       /** 草稿未做任何编辑/选项操作 → 取消创建。需要在清空 draftRef 之前调用。 */
@@ -3947,7 +3946,6 @@ window.__ModuleLoader__.load({
             onContextMenu: (event) => openCtx(event, editing.id, true),
             onClose: collapseEditor,
             onOpenChild: (id) => { setClosing(false); setEditingId(id) },
-            onHandoff: () => setHandoff(true),
             onExited: finishClose,
             onRemove: removeNote,
             onChanged: (message) => setNotice({ kind: 'ok', text: message }),

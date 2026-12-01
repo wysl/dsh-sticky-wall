@@ -33,7 +33,7 @@ const documentStub = {
 }
 const stateData = {
   version: '0.2.0',
-  tasks: [{ id: 't1', title: '冒烟', note: '', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
+  tasks: [{ id: 't1', title: '冒烟', note: '', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }, { id: 't2', title: '子任务', note: '', status: 'active', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 300, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
   config: { llmTools: true, remind: { enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 } },
   statuses: ['planned', 'active', 'done', 'cancelled'],
   pending: 1,
