@@ -31,7 +31,7 @@ plugin_manager({ action: 'install_bundle', target: '@wysl/dsh-sticky-wall' })
 ### 从本地目录安装（开发）
 
 ```js
-plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
+plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-sticky-wall' })
 ```
 
 本地目录安装是链接整个目录；改完 `client.js`/`index.js` 后让插件管理器重载即可，不需要构建。
@@ -147,7 +147,7 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-todo' })
 | 文件 | 内容 |
 | --- | --- |
 | `%DSH_HOME%\dsh-todo\tasks.json` | `{ "version": 1, "tasks": [...] }`，原子写入（临时文件 + 改名） |
-| `%DSH_HOME%\dsh-todo\config.json` | `{ "llmTools": false }` |
+| `%DSH_HOME%\dsh-todo\config.json` | `{ "llmTools": false, "remind": {...}, "labelDefs": {...} }` |
 
 `tasks.json` 手改坏时不会静默覆盖：原文件改名为 `tasks.json.corrupt-<时间戳>.json` 留档，再从空清单开始。旧数据缺少 `x`/`y`/`color` 时会在载入时补网格位置、默认米黄纸并回写。
 

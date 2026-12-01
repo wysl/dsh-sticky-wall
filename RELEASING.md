@@ -25,7 +25,7 @@
    | 字段 | 值 |
    | --- | --- |
    | Organization or user | `wysl` |
-   | Repository | `dsh-todo` |
+   | Repository | `dsh-sticky-wall` |
    | Workflow filename | `publish.yml` |
    | Environment | 留空（工作流没有使用 environment） |
 
