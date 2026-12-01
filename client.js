@@ -3216,7 +3216,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -3299,10 +3299,10 @@ window.__ModuleLoader__.load({
             canvasWidth,
             draggingEnabled: false,
             suppressed: editingId === top.id,
-            children: childrenOf(top.id),
+            children: getChildren(top.id),
             onPin: (id) => setTour({ parentId: id, index: 0 }),
-            lag: lagOf(top),
-            onHover: setHoverCard,
+            lag: getLag(top),
+            onHover: onCardHover,
             removing: removingIds.includes(top.id),
             query,
             selected: selectedIds.includes(top.id),
@@ -3350,16 +3350,6 @@ window.__ModuleLoader__.load({
       const [hoverPile, setHoverPile] = React.useState(null)
       const [tour, setTour] = React.useState(null)
       const [hoverCard, setHoverCard] = React.useState(null)
-      const childrenOf = (id) => tasks.filter((x) => x.parentId === id)
-      const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
-      const lagOf = (task) => {
-        const k = childrenOf(task.id)
-        return k.length > 0 && progRank[task.status] < Math.max(...k.map((c) => progRank[c.status]))
-      }
-      const tourKids = tour ? childrenOf(tour.parentId) : []
-      function cycleTour(dir) {
-        setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length) % tourKids.length } : prev))
-      }
       const [searchTip, setSearchTip] = React.useState(false)
       React.useEffect(() => {
         if (!searchTip) return undefined
@@ -3544,6 +3534,16 @@ window.__ModuleLoader__.load({
         })
       }
       const looseCards = stackMode ? wallSorted.filter((x) => x.status === 'active') : wallSorted
+      const childrenOf = (id) => tasks.filter((x) => x.parentId === id)
+      const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
+      const lagOf = (task) => {
+        const k = childrenOf(task.id)
+        return k.length > 0 && progRank[task.status] < Math.max(...k.map((c) => progRank[c.status]))
+      }
+      const tourKids = tour ? childrenOf(tour.parentId) : []
+      function cycleTour(dir) {
+        setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length) % tourKids.length } : prev))
+      }
 
       const canvasHeight = Math.max(
         snapshot.phase === 'loading' ? 320 : 0,
@@ -3918,6 +3918,9 @@ window.__ModuleLoader__.load({
             onPin: (id) => setTour({ parentId: id, index: 0 }),
             lag: lagOf(task),
             onHover: setHoverCard,
+            onCardHover: setHoverCard,
+            getChildren: childrenOf,
+            getLag: lagOf,
             removing: removingIds.includes(task.id),
             query: freeText,
             selected: selectedIds.includes(task.id),
@@ -3948,6 +3951,9 @@ window.__ModuleLoader__.load({
             onOpen: (id) => { setClosing(false); setEditingId(id) },
             onContextMenu: (event, id) => openCtx(event, id, false),
             anchor: g.anchor,
+            getChildren: childrenOf,
+            getLag: lagOf,
+            onCardHover: setHoverCard,
             onMovePile: pileMove,
             onHover: setHoverPile,
             draggingEnabled: editingId === null && !autoLayout,
