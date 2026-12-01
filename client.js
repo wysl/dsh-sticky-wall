@@ -1829,7 +1829,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -2010,7 +2010,7 @@ window.__ModuleLoader__.load({
           'aria-hidden': true,
           title: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)),
         }, t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))) : null,
-        children && children.length > 0 ? h('button', {
+        (children && children.length > 0) || forcePin ? h('button', {
           type: 'button',
           className: 'todo-pin',
           title: t('pinTip', { n: children.length }),
@@ -3218,7 +3218,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom, onPinCard, forcePin, isTour }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -3270,7 +3270,7 @@ window.__ModuleLoader__.load({
       const backs = [items[(idx + 1) % len], items[(idx + 2) % len]].filter((task, i, arr) => task && task.id !== top.id && arr.findIndex((x) => x && x.id === task.id) === i)
       return h('div', {
         ref,
-        className: 'todo-pile' + (drag ? ' dragging' : ''),
+        className: 'todo-pile' + (drag ? ' dragging' : '') + (isTour ? ' tour-pile' : ''),
         tabIndex: 0,
         role: 'group',
         'aria-label': groupLabel || t('pileTip'),
@@ -3302,7 +3302,8 @@ window.__ModuleLoader__.load({
             draggingEnabled: false,
             suppressed: editingId === top.id,
             children: getChildren(top.id),
-            onPin: (id) => setTour({ parentId: id, index: 1 }),
+            onPin: onPinCard,
+            forcePin,
             lag: getLag(top),
             onHover: onCardHover,
             removing: removingIds.includes(top.id),
@@ -3317,7 +3318,7 @@ window.__ModuleLoader__.load({
             onDragStart: () => {},
             onDragEnd: () => {},
           })),
-        h('span', { className: 'todo-pile-badge' + (badgeBottom ? ' bottom' : ''), title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, badgeBottom ? (idx === 0 ? t('parentMark') : `${idx}/${len - 1}`) : `${idx + 1}/${len}`))
+        (badgeBottom && idx === 0) ? null : h('span', { className: 'todo-pile-badge' + (badgeBottom ? ' bottom' : ''), title: groupLabel ? `${groupLabel} · ${t('pileTip')}` : t('pileTip') }, badgeBottom ? `${idx}/${len - 1}` : `${idx + 1}/${len}`))
     }
 
     // ---------------------------------------------------------------- 主面板
@@ -3544,8 +3545,17 @@ window.__ModuleLoader__.load({
       }
       const tourKids = tour ? childrenOf(tour.parentId) : []
       function cycleTour(dir) {
-        setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length) % tourKids.length } : prev))
+        setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length + 1) % (tourKids.length + 1) } : prev))
       }
+      React.useEffect(() => {
+        if (!tour) return undefined
+        const onDown = (event) => {
+          if (event.target && event.target.closest && event.target.closest('.tour-pile')) return
+          setTour(null)
+        }
+        window.addEventListener('pointerdown', onDown, true)
+        return () => window.removeEventListener('pointerdown', onDown, true)
+      }, [tour])
 
       const canvasHeight = Math.max(
         snapshot.phase === 'loading' ? 320 : 0,
@@ -3923,6 +3933,9 @@ window.__ModuleLoader__.load({
             index: tour.index,
             onCycle: (dir) => setTour((prev) => (prev ? { ...prev, index: (prev.index + dir + childrenOf(task.id).length + 1) % (childrenOf(task.id).length + 1) } : prev)),
             badgeBottom: true,
+            isTour: true,
+            forcePin: true,
+            onPinCard: () => cycleTour(1),
             t,
             canvasWidth,
             query: freeText,
@@ -3985,6 +3998,7 @@ window.__ModuleLoader__.load({
             getChildren: childrenOf,
             getLag: lagOf,
             onCardHover: setHoverCard,
+            onPinCard: (id) => setTour({ parentId: id, index: 1 }),
             onMovePile: pileMove,
             onHover: setHoverPile,
             draggingEnabled: editingId === null && !autoLayout,
@@ -3992,9 +4006,11 @@ window.__ModuleLoader__.load({
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
             task: (() => {
-              const p = stackMode
-                ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
-                : (autoLayout ? displayPos[editing.id] : null)
+              const p = (tour && (editing.id === tour.parentId || childrenOf(tour.parentId).some((c) => c.id === editing.id)))
+                ? displayPos[tour.parentId]
+                : stackMode
+                  ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
+                  : (autoLayout ? displayPos[editing.id] : null)
               return p ? { ...editing, x: p.x, y: p.y } : editing
             })(),
             t,
@@ -4085,9 +4101,11 @@ window.__ModuleLoader__.load({
             h(NoteEditor, {
               key: `modal-editor-${editing.id}`,
               task: (() => {
-              const p = stackMode
-                ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
-                : (autoLayout ? displayPos[editing.id] : null)
+              const p = (tour && (editing.id === tour.parentId || childrenOf(tour.parentId).some((c) => c.id === editing.id)))
+                ? displayPos[tour.parentId]
+                : stackMode
+                  ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
+                  : (autoLayout ? displayPos[editing.id] : null)
               return p ? { ...editing, x: p.x, y: p.y } : editing
             })(),
               t,
