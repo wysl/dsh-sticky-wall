@@ -3499,7 +3499,10 @@ window.__ModuleLoader__.load({
 
       // 非「全部」筛选：紧凑自动布局（从顶部排，不留空白）；「全部」：恢复自定义坐标。
       const autoLayout = filter !== 'all'
-      const filteredSorted = byFilter.slice().sort((left, right) => String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
+      // 组合模式按创建时间稳定排序：拖动会刷新 updatedAt，若按 updatedAt 排，拖完顺序就变、整堆跳位（"乱飞"的主因）
+      const filteredSorted = byFilter.slice().sort((left, right) => stackMode
+        ? String(left.createdAt || '').localeCompare(String(right.createdAt || '')) || String(left.id).localeCompare(String(right.id))
+        : String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
       const displayPos = {}
       if (autoLayout) {
         const cols = Math.max(1, Math.floor((canvasWidth - 48 + GAP) / (NOTE_W + GAP)))
@@ -3542,12 +3545,30 @@ window.__ModuleLoader__.load({
       function pileMove(key, dx, dy) {
         const g = pileGroups.find((x) => x.key === key)
         if (!g) return
-        void store.arrange(g.items.map((t) => ({ id: t.id, x: (t.x ?? 24) + dx, y: (t.y ?? 24) + dy })))
+        const from = g.anchor || { x: 24, y: 24 }
+        const nx = Math.max(0, Math.round(from.x + dx))
+        const ny = Math.max(0, Math.round(from.y + dy))
+        const shiftX = nx - from.x
+        const shiftY = ny - from.y
+        // 每张卡按「自己原坐标 + 同一个位移」平移：组内相对位不变，锚点正好落在 nx/ny，散开模式也不会被压成一摞
+        void store.arrange(g.items.map((t) => ({
+          id: t.id,
+          x: Math.max(0, Math.round((t.x ?? 24) + shiftX)),
+          y: Math.max(0, Math.round((t.y ?? 24) + shiftY)),
+        })))
       }
       if (pileGroups.length > 0) {
         const cols = Math.max(1, Math.floor((canvasWidth - 48 + 28) / (NOTE_W + 28)))
         pileGroups.forEach((g, i) => {
-          g.anchor = { x: 24 + (i % cols) * (NOTE_W + 28), y: 24 + Math.floor(i / cols) * (NOTE_H + 28) }
+          const stored = {
+            x: Math.min(...g.items.map((t) => t.x ?? 24)),
+            y: Math.min(...g.items.map((t) => t.y ?? 24)),
+          }
+          // 组内卡都还在默认坐标 = 这组从没被拖动过，给它一个网格槽位；否则用存下来的锚点，拖动才留得住
+          const untouched = g.items.every((t) => (t.x ?? 24) === 24 && (t.y ?? 24) === 24)
+          g.anchor = untouched
+            ? { x: 24 + (i % cols) * (NOTE_W + 28), y: 24 + Math.floor(i / cols) * (NOTE_H + 28) }
+            : stored
         })
       }
       const looseCards = stackMode ? wallSorted.filter((x) => x.status === 'active') : wallSorted

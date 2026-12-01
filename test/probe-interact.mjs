@@ -30,7 +30,17 @@ const stateData = {
   workspaces: [],
   storage: { dataDir: 'x', tasksFile: 'x', configFile: 'x' },
 }
-const fetchStub = async () => ({ status: 200, json: async () => ({ ok: true, data: stateData }) })
+const fetchStub = async (url, init) => {
+  const body = init && init.body ? JSON.parse(init.body) : null
+  if (String(url).includes('/tasks/arrange')) console.log('ARRANGE_CALL', JSON.stringify(body))
+  if (String(url).includes('/tasks/arrange') && body && Array.isArray(body.positions)) {
+    for (const p of body.positions) {
+      const t = stateData.tasks.find((x) => x.id === p.id)
+      if (t) { t.x = p.x; t.y = p.y }
+    }
+  }
+  return { status: 200, json: async () => ({ ok: true, data: stateData }) }
+}
 
 let mod = null
 const sandbox = {
@@ -108,6 +118,7 @@ const root = ReactDOMClient.createRoot(win.document.getElementById('root'))
 
 async function flush() { await act(async () => { await new Promise((r) => setTimeout(r, 10)) }) }
 function click(el) {
+  if (!el) return
   act(() => { el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })) })
 }
 function key(k) {
@@ -152,6 +163,41 @@ try {
   click(backBtn)
   await flush()
   console.log('SCATTER_BACK cards=', qa('.todo-note').length)
+  // 组合模式拖拽回归（放在打开编辑器之前，否则 draggingEnabled=false）
+  // 组合模式拖拽：直接调用 React props 的 onPointerDown（jsdom 合成 pointer 事件到不了 React）
+  let pileEls = qa('.todo-pile')
+  if (pileEls.length === 0) {
+    click(buttonByText('零散'))
+    await flush()
+    pileEls = qa('.todo-pile')
+  }
+  console.log('PILE_COUNT=', pileEls.length)
+  if (pileEls.length > 0) {
+    const pile = pileEls[0]
+    const propsKey = Object.keys(pile).find((k) => k.startsWith('__reactProps'))
+    const onDown = propsKey && pile[propsKey] && pile[propsKey].onPointerDown
+    console.log('PILE_HAS_HANDLER=', typeof onDown, 'dragEnabled=', pile[propsKey] && pile[propsKey].draggingEnabled, 'filter=', q('.todo-chip.active') && q('.todo-chip.active').textContent)
+    if (typeof onDown === 'function') {
+      const before = pile.style.left + '/' + pile.style.top
+      act(() => {
+        onDown({ button: 0, clientX: 100, clientY: 100, pointerId: 1, target: { closest: () => null } })
+      })
+      act(() => {
+        win.dispatchEvent(Object.assign(new win.MouseEvent('pointermove', { clientX: 160, clientY: 140 }), { pointerId: 1 }))
+      })
+      await flush()
+      act(() => {
+        win.dispatchEvent(Object.assign(new win.MouseEvent('pointerup', { clientX: 160, clientY: 140 }), { pointerId: 1 }))
+      })
+      await flush()
+      const afterEls = qa('.todo-pile')
+      const after = afterEls[0] ? afterEls[0].style.left + '/' + afterEls[0].style.top : 'none'
+      console.log('PILE_DRAG before=', before, 'after=', after, 'count=', afterEls.length)
+      const bx = parseFloat(before.split('/')[0]) || 0
+      const ax = parseFloat(after.split('/')[0]) || 0
+      console.log('PILE_DX=', (ax - bx).toFixed(1), 'expected ~60')
+    }
+  }
   // 悬停父卡 + 方向键开巡览
   const card = q('.todo-note')
   act(() => { card.dispatchEvent(new win.MouseEvent('mouseover', { bubbles: true, relatedTarget: null })) })
@@ -171,6 +217,15 @@ try {
     const rootRect = q('.todo-root').getBoundingClientRect()
     console.log('EDITOR_LEFT=', ed && ed.style.left, 'ROOT_W=', rootRect.width, 'EDITOR_W=', ed && ed.getBoundingClientRect().width)
   } else console.log('NO_CHILD_ROW')
+  // 先关掉前一步打开的编辑卡（编辑中 draggingEnabled=false）：点编辑器里的收起按钮
+  if (q('.todo-editor')) {
+    const btns = qa('.todo-editor button')
+    const collapse = btns.find((b) => (b.getAttribute('aria-label') || '').includes('收起')) || btns[btns.length - 1]
+    if (collapse) { click(collapse); await flush() }
+  }
+  console.log('EDITOR_AFTER_CLOSE=', !!q('.todo-editor'))
+  click(buttonByText('组合'))
+  await flush()
   if (errors.length) { console.error('WINDOW ERRORS:', errors); process.exit(1) }
   console.log('INTERACT_OK')
   process.exit(0)
