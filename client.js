@@ -848,12 +848,12 @@ window.__ModuleLoader__.load({
       .todo-pile{position:absolute;cursor:grab}
       .todo-pile.dragging{cursor:grabbing;z-index:9998}
       .todo-pile-back{position:absolute;box-sizing:border-box;width:${NOTE_W}px;height:${NOTE_H}px;border-radius:12px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 72%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-panel);opacity:.9}
-      .todo-pile-top{position:absolute;left:0;top:0;z-index:1;width:${NOTE_W}px;height:${NOTE_H}px;transition:margin-top .16s}
+      .todo-pile-top{position:absolute;left:0;top:0;z-index:1;width:${NOTE_W}px;height:${NOTE_H}px;transition:margin-top .16s;animation:todo-note-in .18s cubic-bezier(.2,.8,.2,1)}
       .todo-pile:hover .todo-pile-top{margin-top:-2px}
-      .todo-pile-top .todo-note{z-index:1;box-shadow:-5px 1px 7px rgba(60,40,15,.35)}
+      .todo-pile-top .todo-note{animation:none;box-shadow:-5px 1px 7px rgba(60,40,15,.35)}
       .todo-pile-top .todo-note:hover{margin-top:0}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.side{top:86px;left:-18px;right:auto;z-index:-1;box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:2px 6px 2px 6px;border-radius:3px 0 0 3px;font-size:10px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
+      .todo-pile-badge.side{top:86px;left:auto;right:calc(100% - 16px);box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:2px 16px 2px 6px;border-radius:3px 0 0 3px;font-size:10px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
       .todo-pile-badge.side[data-status="active"]{background:#2f5d74}
       .todo-pile-badge.side[data-status="done"]{background:#3f6b45}
       .todo-pile-badge.side[data-status="cancelled"]{background:#7a746a}
@@ -2025,7 +2025,6 @@ window.__ModuleLoader__.load({
           'aria-hidden': true,
           title: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)),
         }, t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))) : null,
-        sideBadge ? h('span', { className: 'todo-pile-badge side', 'data-status': sideStatus || task.status, 'aria-hidden': true }, sideBadge) : null,
         (children && children.length > 0) || forcePin ? h('button', {
           type: 'button',
           className: 'todo-pin',
@@ -3312,9 +3311,10 @@ window.__ModuleLoader__.load({
           style: { left: `${(i + 1) * 6}px`, top: `${(i + 1) * 6}px`, '--todo-paper': paperOf(task), transform: `rotate(${(i + 1) * 1.1}deg)` },
         })),
         h('div', { className: 'todo-pile-top' },
+          len > 1 ? h('span', { className: 'todo-pile-badge side', 'data-status': status, 'aria-hidden': true }, `${idx + 1}/${len}`) : null,
           h(NoteCard, {
             task: { ...top, x: 0, y: 0, hidden: false },
-            sideBadge: len > 1 ? `${idx + 1}/${len}` : null,
+            sideBadge: null,
             sideStatus: status,
             t,
             canvasWidth,
