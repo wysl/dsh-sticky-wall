@@ -3245,10 +3245,23 @@ window.__ModuleLoader__.load({
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
+      // 松手后到新锚点回来之间，继续维持位移，避免「先弹回原处再跳过去」的闪烁
+      const [flushing, setFlushing] = React.useState(null)
+      const anchorRef = React.useRef(null)
       const len = items.length
       const idx = ((index % len) + len) % len
       const top = items[idx]
       const anchor = anchorProp || { x: items[0].x ?? 24, y: items[0].y ?? 24 }
+      anchorRef.current = anchor
+      React.useEffect(() => {
+        if (!flushing) return undefined
+        if (Math.round(anchor.x) === flushing.targetX && Math.round(anchor.y) === flushing.targetY) {
+          setFlushing(null)
+          return undefined
+        }
+        const timer = setTimeout(() => setFlushing(null), 1500)
+        return () => clearTimeout(timer)
+      }, [flushing, anchor.x, anchor.y])
       function pilePointerDown(event) {
         if (!draggingEnabled || event.button !== 0) return
         if (event.target.closest('input,select,textarea,button')) return
@@ -3271,7 +3284,11 @@ window.__ModuleLoader__.load({
           setDrag(null)
           if (d.active) {
             suppressClickRef.current = Date.now()
-            if (onMovePile) onMovePile(pileKey || status, Math.round(d.dx), Math.round(d.dy))
+            const rdx = Math.round(d.dx)
+            const rdy = Math.round(d.dy)
+            const from = anchorRef.current || { x: 24, y: 24 }
+            setFlushing({ dx: rdx, dy: rdy, targetX: Math.round(from.x + rdx), targetY: Math.round(from.y + rdy) })
+            if (onMovePile) onMovePile(pileKey || status, rdx, rdy)
           }
         }
         window.addEventListener('pointermove', move)
@@ -3307,7 +3324,11 @@ window.__ModuleLoader__.load({
           top: `${anchor.y}px`,
           width: `${NOTE_W + 14}px`,
           height: `${NOTE_H + 14}px`,
-          transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
+          transform: drag
+            ? `translate(${drag.dx}px, ${drag.dy}px)`
+            : flushing
+              ? `translate(${flushing.dx}px, ${flushing.dy}px)`
+              : undefined,
         },
         onPointerDown: pilePointerDown,
       },

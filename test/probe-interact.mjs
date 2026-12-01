@@ -35,8 +35,9 @@ const stateData = {
 }
 const fetchStub = async (url, init) => {
   const body = init && init.body ? JSON.parse(init.body) : null
-  if (String(url).includes('/tasks/arrange')) console.log('ARRANGE_CALL', JSON.stringify(body))
   if (String(url).includes('/tasks/arrange') && body && Array.isArray(body.positions)) {
+    // 模拟真实 HTTP 往返：延迟后再落库，检验松手到新位置之间是否保持位移（不闪回）
+    await new Promise((r) => setTimeout(r, 60))
     for (const p of body.positions) {
       const t = stateData.tasks.find((x) => x.id === p.id)
       if (t) { t.x = p.x; t.y = p.y }
@@ -196,6 +197,12 @@ try {
       })
       await flush()
       const afterEls = qa('.todo-pile')
+      // 松手瞬间：transform 应仍保持位移（否则会闪回原位）
+      console.log('FLUSH_NOW=', afterEls[0] && afterEls[0].style.transform, 'left=', afterEls[0] && afterEls[0].style.left)
+      await new Promise((r) => setTimeout(r, 120))
+      await flush()
+      const settled = qa('.todo-pile')[0]
+      console.log('FLUSH_SETTLED=', settled && settled.style.transform, 'left=', settled && settled.style.left, 'top=', settled && settled.style.top)
       const after = afterEls[0] ? afterEls[0].style.left + '/' + afterEls[0].style.top : 'none'
       console.log('PILE_DRAG before=', before, 'after=', after, 'count=', afterEls.length)
       const bx = parseFloat(before.split('/')[0]) || 0
