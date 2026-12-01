@@ -831,6 +831,7 @@ window.__ModuleLoader__.load({
       .todo-list-table tr.selected td{background:var(--dsw-alias-interactive-bg-hover)}
       .todo-list-title{border:0;background:none;padding:0;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-list-title:hover{color:var(--dsw-alias-state-business-primary);text-decoration:underline}
+      .todo-list-table tr.child .todo-list-title{padding-left:14px;color:var(--dsw-alias-label-secondary)}
       .todo-list-table select{height:24px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;max-width:140px}
       .todo-list-when{color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}
       .todo-viewtoggle{display:inline-flex;box-sizing:border-box;height:32px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);overflow:hidden}
@@ -3150,7 +3151,16 @@ window.__ModuleLoader__.load({
 
     function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, boardWidth, boardHeight, boardSeed }) {
       const groups = STATUSES
-        .map((s) => ({ status: s, items: tasks.filter((x) => x.status === s) }))
+        .map((s) => {
+          const inStatus = tasks.filter((x) => x.status === s)
+          const ordered = []
+          for (const p of inStatus.filter((x) => !x.parentId)) {
+            ordered.push(p)
+            for (const c of inStatus.filter((x) => x.parentId === p.id)) ordered.push(c)
+          }
+          for (const c of inStatus.filter((x) => x.parentId && !inStatus.some((p) => p.id === x.parentId))) ordered.push(c)
+          return { status: s, items: ordered }
+        })
         .filter((g) => g.items.length > 0)
       const allSelected = tasks.length > 0 && tasks.every((x) => selectedIds.includes(x.id))
       return h('div', { className: 'todo-listview todo-board-bg' },
@@ -3170,7 +3180,7 @@ window.__ModuleLoader__.load({
                 'aria-label': task.title,
               })),
               h('td', null,
-                h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) }, task.title || t('titlePlaceholder')),
+                h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) }, (task.parentId ? '↳ ' : '') + (task.title || t('titlePlaceholder'))),
                 Object.keys(task.labels || {}).length > 0 ? h('span', { className: 'todo-note-labels', style: { display: 'inline-flex', marginLeft: 6, height: 14, verticalAlign: 'middle' } },
                   ...Object.entries(task.labels).slice(0, 2).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k))) : null),
               h('td', null, h('select', {
@@ -3189,7 +3199,7 @@ window.__ModuleLoader__.load({
               h('td', { className: 'todo-list-when' + (isOverdue(task) && !task.archived ? ' overdue' : '') }, task.planEndAt ? formatWhen(task.planEndAt) : '—'),
               h('td', null, h('button', { type: 'button', className: 'todo-mini danger', onClick: () => onRemove(task.id) }, t('delete'))),
             ]
-            return h('tr', { key: task.id, className: selectedIds.includes(task.id) ? 'selected' : '' }, ...cells)
+            return h('tr', { key: task.id, className: (selectedIds.includes(task.id) ? 'selected' : '') + (task.parentId ? ' child' : '') }, ...cells)
           })
           const ths = ['', t('listTitle'), t('listStatus'), t('listWorkspace'), t('listEnd'), t('listActions')]
             .map((label, i) => h('th', { key: i }, label))
@@ -3457,7 +3467,7 @@ window.__ModuleLoader__.load({
         return y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       })
 
-      const scopeTasks = tasks.filter(inArchiveScope)
+      const scopeTasks = tasks.filter((task) => inArchiveScope(task) && !task.parentId)
       const counts = { all: scopeTasks.length }
       for (const status of STATUSES) counts[status] = 0
       for (const task of scopeTasks) counts[task.status] += 1
@@ -3494,10 +3504,11 @@ window.__ModuleLoader__.load({
       }
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
+      const wallSorted = sortedVisible.filter((x) => !x.parentId)
       const pileGroups = stackMode
         ? (() => {
           const buckets = new Map()
-          for (const item of sortedVisible) {
+          for (const item of wallSorted) {
             const entries = Object.entries(item.labels || {})
             let bucket = ''
             if (entries.length > 0) {
@@ -3527,7 +3538,7 @@ window.__ModuleLoader__.load({
           g.anchor = { x: 24 + (i % cols) * (NOTE_W + 28), y: 24 + Math.floor(i / cols) * (NOTE_H + 28) }
         })
       }
-      const looseCards = stackMode ? sortedVisible.filter((x) => x.status === 'active') : sortedVisible
+      const looseCards = stackMode ? wallSorted.filter((x) => x.status === 'active') : wallSorted
 
       const canvasHeight = Math.max(
         snapshot.phase === 'loading' ? 320 : 0,
@@ -4186,6 +4197,7 @@ window.__ModuleLoader__.load({
           for (const task of snap.tasks) {
             if (!task.planEndAt) continue
             if (task.archived) continue
+            if (task.parentId) continue
             if (task.status !== 'planned' && task.status !== 'active') continue
             const end = new Date(task.planEndAt).getTime()
             if (Number.isNaN(end)) continue

@@ -298,8 +298,8 @@ const archRes = await callRoute('/tasks/archive', 'POST', { ids: ['todo_imp1'] }
 check('归档置位 archived', archRes.body?.data?.count === 1, JSON.stringify(archRes.body))
 const archState = await callRoute('/state', 'GET')
 check('归档后 task.archived=true', archState.body.data.tasks.find((t) => t.id === 'todo_imp1')?.archived === true, 'archived flag')
-const expectPending = archState.body.data.tasks.filter((t) => (t.status === 'planned' || t.status === 'active') && t.archived !== true).length
-check('pending 排除归档', archState.body.data.pending === expectPending, `pending=${archState.body.data.pending} expect=${expectPending}`)
+const expectPending = archState.body.data.tasks.filter((t) => (t.status === 'planned' || t.status === 'active') && t.archived !== true && !t.parentId).length
+check('pending 排除归档与子任务', archState.body.data.pending === expectPending, `pending=${archState.body.data.pending} expect=${expectPending}`)
 const unarchRes = await callRoute('/tasks/unarchive', 'POST', { ids: ['todo_imp1'] })
 check('取消归档还原', unarchRes.body?.data?.count === 1, JSON.stringify(unarchRes.body))
 const archTool = agentRegistered.find((tool) => tool.name === 'todo_archive')

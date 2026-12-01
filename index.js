@@ -579,7 +579,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         tasks,
         config: snapshotConfig(),
         statuses: STATUSES.slice(),
-        pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true).length,
+        pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true && !task.parentId).length,
         trashCount: store.trash.length,
         workspaces: workspaceOptions(ctx),
         storage: { dataDir: DATA_DIR, tasksFile: TASKS_FILE, configFile: CONFIG_FILE },
@@ -902,6 +902,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       let dueSoon = 0
       for (const task of tasks) {
         if (task.archived) { archived += 1; continue }
+        if (task.parentId) continue
         byStatus[task.status] += 1
         if (PENDING.indexOf(task.status) >= 0 && task.planEndAt) {
           const end = new Date(task.planEndAt).getTime()
