@@ -853,7 +853,7 @@ window.__ModuleLoader__.load({
       .todo-pile-top .todo-note{animation:none;box-shadow:-5px 1px 7px rgba(60,40,15,.35)}
       .todo-pile-top .todo-note:hover{margin-top:0}
       .todo-pile-badge{position:absolute;top:-8px;right:-6px;z-index:2;padding:2px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-      .todo-pile-badge.side{top:86px;left:auto;right:calc(100% - 16px);box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:2px 16px 2px 6px;border-radius:3px 0 0 3px;font-size:10px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
+      .todo-pile-badge.side{top:86px;left:-21px;right:auto;z-index:-1;box-sizing:border-box;writing-mode:horizontal-tb;text-orientation:mixed;letter-spacing:.5px;padding:2px 20px 2px 6px;border-radius:3px 0 0 3px;font-size:10px;line-height:1.2;font-weight:400;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;transition:background-color .25s}
       .todo-pile-badge.side[data-status="active"]{background:#2f5d74}
       .todo-pile-badge.side[data-status="done"]{background:#3f6b45}
       .todo-pile-badge.side[data-status="cancelled"]{background:#7a746a}
