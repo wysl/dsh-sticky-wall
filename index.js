@@ -9,9 +9,9 @@
 // 文档附件全部是可选的；只有便签正文（title）必填，因为它就是便签本身。
 // 全部可选字段留空时，任务就是一张普通便签 —— 创建路径不做任何前置校验。
 
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
-import { basename, isAbsolute, join } from 'node:path'
+import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { registerRoutes } from './routes.js'
@@ -19,7 +19,17 @@ import { registerRoutes } from './routes.js'
 export const name = '@wysl/dsh-sticky-wall'
 export const inject = ['tools']
 
-const PLUGIN_VERSION = '0.2.0'
+let PLUGIN_VERSION = '0.2.1'
+try {
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+  if (pkg && typeof pkg.version === 'string' && pkg.version) PLUGIN_VERSION = pkg.version
+} catch { /* 读取失败回落默认版本 */ }
+
+const BLOCKED_OPEN_EXTS = new Set([
+  '.exe', '.bat', '.cmd', '.com', '.msi', '.msp', '.ps1', '.psm1',
+  '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.scr', '.pif',
+  '.hta', '.cpl', '.msc', '.reg', '.lnk', '.sh', '.command', '.app',
+])
 const HOME = process.env.DSH_HOME || join(homedir(), '.dsh')
 const DATA_DIR = join(HOME, 'dsh-todo')
 const TASKS_FILE = join(DATA_DIR, 'tasks.json')
@@ -283,9 +293,14 @@ function readJson(file) {
 
 function writeJsonAtomic(file, value) {
   mkdirSync(DATA_DIR, { recursive: true })
-  const temporary = `${file}.tmp`
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
-  renameSync(temporary, file)
+  const temporary = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
+  try {
+    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    renameSync(temporary, file)
+  } catch (error) {
+    try { unlinkSync(temporary) } catch { /* 清理临时文件失败不掩盖原错 */ }
+    throw error
+  }
 }
 
 function shortWhen(iso) {
@@ -314,12 +329,13 @@ function workspaceOptions(ctx) {
 }
 
 function createStore(ctx) {
-  // 每次载入 / 回写后记下文件的 mtime+size；发现外部改动（手改 tasks.json、
+  // 每次载入 / 回写后记下文件的 mtime+size；发现外部改动（手改 tasks.json / trash.json、
   // 别的进程写入）就重新载入，避免内存旧数据盖掉或挡住外部改动。
-  let stamp = null
-  function fileStamp() {
+  let tasksStamp = null
+  let trashStamp = null
+  function fileStamp(file) {
     try {
-      const stat = statSync(TASKS_FILE)
+      const stat = statSync(file)
       return `${stat.mtimeMs}:${stat.size}`
     } catch {
       return null
@@ -392,9 +408,25 @@ function createStore(ctx) {
       if (migrated) writeJsonAtomic(TASKS_FILE, { version: STORE_VERSION, tasks: store.items })
   }
   function loadTrashFromDisk() {
-    const payload = readJson(TRASH_FILE)
-    const raw = Array.isArray(payload?.items) ? payload.items : []
-    store.trash = raw
+    let payload
+    try {
+      payload = readJson(TRASH_FILE)
+    } catch {
+      payload = null
+    }
+    if (payload === undefined) {
+      store.trash = []
+      return
+    }
+    if (!isPlainObject(payload) || !Array.isArray(payload.items)) {
+      const backup = `${TRASH_FILE}.corrupt-${Date.now()}.json`
+      try { renameSync(TRASH_FILE, backup) } catch { /* 留档失败不阻塞 */ }
+      log(ctx, `trash.json was unreadable; moved it to ${backup}`)
+      store.trash = []
+      writeJsonAtomic(TRASH_FILE, { version: STORE_VERSION, items: [] })
+      return
+    }
+    store.trash = payload.items
       .filter((entry) => isPlainObject(entry) && isPlainObject(entry.task) && typeof entry.task.id === 'string')
       .map((entry) => ({ task: entry.task, deletedAt: typeof entry.deletedAt === 'string' ? entry.deletedAt : nowIso() }))
   }
@@ -404,21 +436,23 @@ function createStore(ctx) {
     load() {
       loadFromDisk()
       loadTrashFromDisk()
-      stamp = fileStamp()
+      tasksStamp = fileStamp(TASKS_FILE)
+      trashStamp = fileStamp(TRASH_FILE)
     },
     /** 文件被外部改过才重载；没改就用内存数据，不反复读盘。 */
     refresh() {
-      if (fileStamp() !== stamp) store.load()
+      if (fileStamp(TASKS_FILE) !== tasksStamp || fileStamp(TRASH_FILE) !== trashStamp) store.load()
     },
     read() {
       return clone(store.items)
     },
     persist() {
       writeJsonAtomic(TASKS_FILE, { version: STORE_VERSION, tasks: store.items })
-      stamp = fileStamp()
+      tasksStamp = fileStamp(TASKS_FILE)
     },
     persistTrash() {
       writeJsonAtomic(TRASH_FILE, { version: STORE_VERSION, items: store.trash })
+      trashStamp = fileStamp(TRASH_FILE)
     },
   }
   store.load()
@@ -452,20 +486,25 @@ function buildTask(input = {}, overrides = {}) {
 }
 
 function createOperations(ctx, store, configRef, syncTools, wdRef) {
-  /** 父→子级联：父状态改变时所有后代跟随同一状态。 */
-  function cascadeStatus(task, now) {
+  /** 父→子级联：父状态改变时所有后代跟随同一状态（带环检测防死递归）。 */
+  function cascadeStatus(task, now, visited = new Set()) {
+    visited.add(task.id)
     for (const child of store.items) {
-      if (child.parentId === task.id && child.status !== task.status) {
-        child.status = task.status
-        child.updatedAt = now
-        cascadeStatus(child, now)
+      if (child.parentId === task.id && !visited.has(child.id)) {
+        if (child.status !== task.status) {
+          child.status = task.status
+          child.updatedAt = now
+        }
+        cascadeStatus(child, now, visited)
       }
     }
   }
-  /** 子规划⇒父规划：向上回溯把祖先强制为规划中（子完成不推父完成）。 */
+  /** 子规划⇒父规划：向上回溯把祖先强制为规划中（子完成不推父完成；带环检测防死循环）。 */
   function floorParentPlanned(task, now) {
+    const visited = new Set([task.id])
     let pid = task.parentId
-    while (pid) {
+    while (pid && !visited.has(pid)) {
+      visited.add(pid)
       const parent = store.items.find((t) => t.id === pid)
       if (!parent) break
       if (parent.status !== 'planned') {
@@ -474,6 +513,31 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       }
       pid = parent.parentId
     }
+  }
+
+  function canonicalFilePath(filePath) {
+    const resolved = resolve(filePath)
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+  }
+
+  /** 校验路径/链接是否已登记在任意现有便签的附件中，阻断任意本地文件读取或启动。 */
+  function isRegisteredAttachment(target, requiredKind) {
+    const wantFile = requiredKind === 'file'
+    const normalizedTarget = wantFile && isAbsolute(target) ? canonicalFilePath(target) : target
+    for (const task of store.items) {
+      if (!Array.isArray(task.attachments)) continue
+      for (const att of task.attachments) {
+        if (!att || typeof att.path !== 'string') continue
+        const kind = att.kind === 'link' || /^https?:\/\//i.test(att.path) ? 'link' : 'file'
+        if (requiredKind && kind !== requiredKind) continue
+        if (kind === 'link') {
+          if (att.path.trim() === target) return true
+        } else if (isAbsolute(att.path) && isAbsolute(target)) {
+          if (canonicalFilePath(att.path) === normalizedTarget) return true
+        }
+      }
+    }
+    return false
   }
 
   function resolveWorkspace(workspaceId) {
@@ -613,9 +677,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { ...snapshotConfig(), configFile: CONFIG_FILE }
     },
 
-    /** 附件预览取文件（base64 + content-type），限 5MB、白名单类型。 */
+    /** 附件预览取文件（base64 + content-type），仅限已登记的本地附件，限 5MB、白名单类型。 */
     serveFile(path) {
       const target = textField(path, 'path', 1000, true)
+      if (!isAbsolute(target) || !isRegisteredAttachment(target, 'file')) {
+        throw userError('attachment not found', 404, 'NOT_FOUND')
+      }
       if (!existsSync(target)) throw userError(`file not found: ${target}`, 404, 'NOT_FOUND')
       const stat = statSync(target)
       if (!stat.isFile()) throw userError('not a file', 400, 'INVALID')
@@ -847,20 +914,34 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       let added = 0
       let skipped = 0
       if (mode === 'replace') {
-        if (imported.length > MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
-        store.items = imported
-        for (const task of store.items) placeNewTask(task)
-        added = imported.length
+        const deduped = []
+        const seen = new Set()
+        for (const task of imported) {
+          if (seen.has(task.id)) { skipped += 1; continue }
+          seen.add(task.id)
+          deduped.push(task)
+        }
+        if (deduped.length > MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
+        store.items = []
+        for (const task of deduped) {
+          placeNewTask(task)
+          store.items.push(task)
+        }
+        added = deduped.length
       } else {
         const present = new Set(store.items.map((task) => task.id))
+        const toAdd = []
         for (const task of imported) {
           if (present.has(task.id)) { skipped += 1; continue }
-          if (store.items.length >= MAX_TASKS) throw userError(`the wall already holds ${MAX_TASKS} notes`, 409, 'WALL_FULL')
-          store.items.push(task)
-          placeNewTask(task)
           present.add(task.id)
-          added += 1
+          toAdd.push(task)
         }
+        if (store.items.length + toAdd.length > MAX_TASKS) throw userError(`the wall already holds ${MAX_TASKS} notes`, 409, 'WALL_FULL')
+        for (const task of toAdd) {
+          placeNewTask(task)
+          store.items.push(task)
+        }
+        added = toAdd.length
       }
       if (isPlainObject(body.labelDefs)) {
         const incoming = normalizeLabelDefs(body.labelDefs)
@@ -929,13 +1010,17 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const source = store.items.find((item) => item.id === body.id)
       if (!source) throw userError('note not found', 404, 'NOT_FOUND')
       if (store.items.length >= MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
-      const copy = buildTask({ ...source, title: `${source.title} (副本)` }, { id: undefined, createdAt: nowIso() })
+      const suffix = ' (副本)'
+      const baseTitle = source.title.length + suffix.length > MAX_TITLE
+        ? source.title.slice(0, MAX_TITLE - suffix.length).trimEnd()
+        : source.title
+      const copy = buildTask({ ...source, title: `${baseTitle}${suffix}` }, { id: undefined, createdAt: nowIso() })
       copy.archived = false
       copy.x = (source.x ?? 24) + 24
       copy.y = (source.y ?? 24) + 24
       store.items.push(copy)
       store.persist()
-      return { task: copy }
+      return { task: clone(copy) }
     },
 
     /** 延期：把预计结束时间往后推 N 天（无结束时间则从当前起算）。 */
@@ -949,13 +1034,13 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       task.planEndAt = new Date(from + days * 86400000).toISOString()
       task.updatedAt = nowIso()
       store.persist()
-      return { task, days }
+      return { task: clone(task), days }
     },
 
     /** 导出文本：json / md / csv，供 LLM 工具直接取回。 */
     exportText(format) {
       const fmt = format === 'md' || format === 'csv' ? format : 'json'
-      const data = { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read() }
+      const data = { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read(), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
       if (fmt === 'json') return { format: fmt, text: JSON.stringify(data, null, 2) }
       if (fmt === 'md') {
         const lines = ['# Sticky Wall', '']
@@ -979,30 +1064,48 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { format: fmt, text: rows.join('\n') }
     },
 
-    /** 批量改状态/工作区/时间/纸色；一次落盘。 */
+    /** 批量改状态/工作区/时间/纸色；先全量校验再落盘，避免中途抛错污染内存。 */
     bulkUpdate(body = {}) {
       if (!isPlainObject(body)) throw userError('bulk payload must be an object')
       const ids = Array.isArray(body.ids) ? body.ids : null
       if (ids === null || ids.length === 0) throw userError('ids must contain at least one id', 400, 'IDS_INVALID')
       if (ids.length > 50) throw userError('bulk update at most 50 notes at a time', 400, 'IDS_INVALID')
       const patch = isPlainObject(body.patch) ? body.patch : {}
+
+      const hasStatus = has(patch, 'status')
+      const hasArchived = has(patch, 'archived')
+      const hasLabels = has(patch, 'labels')
+      const hasColor = has(patch, 'color')
+      const hasWorkspace = has(patch, 'workspaceId')
+      const hasStart = has(patch, 'planStartAt')
+      const hasEnd = has(patch, 'planEndAt')
+
+      const nextStatus = hasStatus ? statusField(patch.status) : undefined
+      const nextArchived = hasArchived ? patch.archived === true : undefined
+      if (hasLabels) assertLabelKeys(patch.labels)
+      const nextLabels = hasLabels ? normalizeLabels(patch.labels) : undefined
+      const nextColor = hasColor ? colorField(patch.color) : undefined
+      const nextWorkspace = hasWorkspace ? (textField(patch.workspaceId, 'workspaceId', 200) ?? null) : undefined
+      const nextStart = hasStart ? isoField(patch.planStartAt, 'planStartAt') : undefined
+      const nextEnd = hasEnd ? isoField(patch.planEndAt, 'planEndAt') : undefined
+
       const updated = []
       const failed = []
       const now = nowIso()
       for (const id of ids) {
         const task = store.items.find((item) => item.id === id)
         if (!task) { failed.push(id); continue }
-        if (has(patch, 'status')) {
-          task.status = statusField(patch.status)
+        if (hasStatus) {
+          task.status = nextStatus
           cascadeStatus(task, now)
           if (task.status === 'planned' && task.parentId) floorParentPlanned(task, now)
         }
-        if (has(patch, 'archived')) task.archived = patch.archived === true
-        if (has(patch, 'labels')) { assertLabelKeys(patch.labels); task.labels = normalizeLabels(patch.labels) }
-        if (has(patch, 'color')) task.color = colorField(patch.color)
-        if (has(patch, 'workspaceId')) task.workspaceId = textField(patch.workspaceId, 'workspaceId', 200) ?? null
-        if (has(patch, 'planStartAt')) task.planStartAt = isoField(patch.planStartAt, 'planStartAt')
-        if (has(patch, 'planEndAt')) task.planEndAt = isoField(patch.planEndAt, 'planEndAt')
+        if (hasArchived) task.archived = nextArchived
+        if (hasLabels) task.labels = { ...nextLabels }
+        if (hasColor) task.color = nextColor
+        if (hasWorkspace) task.workspaceId = nextWorkspace
+        if (hasStart) task.planStartAt = nextStart
+        if (hasEnd) task.planEndAt = nextEnd
         task.updatedAt = now
         updated.push(id)
       }
@@ -1010,15 +1113,17 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { updated: updated.length, failed }
     },
 
-    /** 按列数把整墙码齐（Agent 侧整理）。 */
+    /** 按列数把活跃墙主便签码齐（排除归档与子任务，避免空洞）。 */
     arrangeGrid(body = {}) {
       const columns = Number.isFinite(body.columns) ? Math.max(1, Math.min(12, Math.floor(body.columns))) : GRID_COLUMNS
-      const ordered = store.items.slice().sort((left, right) => {
-        const leftRank = STATUSES.indexOf(left.status)
-        const rightRank = STATUSES.indexOf(right.status)
-        if (leftRank !== rightRank) return leftRank - rightRank
-        return String(right.updatedAt).localeCompare(String(left.updatedAt))
-      })
+      const ordered = store.items
+        .filter((task) => !task.archived && !task.parentId)
+        .sort((left, right) => {
+          const leftRank = STATUSES.indexOf(left.status)
+          const rightRank = STATUSES.indexOf(right.status)
+          if (leftRank !== rightRank) return leftRank - rightRank
+          return String(right.updatedAt).localeCompare(String(left.updatedAt))
+        })
       const positions = ordered.map((task, index) => ({
         id: task.id,
         x: 24 + (index % columns) * GRID_STEP_X,
@@ -1029,8 +1134,8 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     },
 
     /**
-     * 把一张便签拆成多张子便签。子便签只继承父便签的工作区；
-     * 状态默认为“规划中”，父便签状态默认不动。
+     * 把一张便签拆成多张子便签。子便签默认继承父便签的工作区与状态；
+     * 先全量校验构建，再一次性写入，避免中途失败污染内存。
      */
     split(body = {}) {
       if (!isPlainObject(body)) throw userError('split payload must be an object')
@@ -1044,7 +1149,11 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (store.items.length + entries.length > MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
 
       const inheritWorkspace = body.inheritWorkspace !== false
-      const status = body.status === undefined || body.status === null ? parent.status : statusField(body.status)
+      const promoteParent = body.markParentActive === true && parent.status !== 'done' && parent.status !== 'cancelled'
+      const defaultStatus = body.status === undefined || body.status === null
+        ? (promoteParent ? 'active' : parent.status)
+        : statusField(body.status)
+
       const created = []
       for (const entry of entries) {
         const source = typeof entry === 'string' ? { title: entry } : entry
@@ -1052,52 +1161,77 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         const task = buildTask({
           title: source.title,
           note: source.note ?? body.note,
-          status: source.status ?? status,
+          status: source.status ?? defaultStatus,
           workspaceId: source.workspaceId ?? (inheritWorkspace ? parent.workspaceId : undefined),
           planStartAt: source.planStartAt,
           planEndAt: source.planEndAt,
           parentId: parent.id,
         })
-        store.items.push(task)
-        placeNewTask(task)
         created.push(task)
       }
 
-      let parentView = parent
-      if (body.markParentActive === true && parent.status !== 'done' && parent.status !== 'cancelled') {
-        parent.status = 'active'
-        parent.updatedAt = nowIso()
-        parentView = parent
+      const now = nowIso()
+      for (const task of created) {
+        placeNewTask(task)
+        store.items.push(task)
       }
-      if (created.some((c) => c.status === 'planned')) floorParentPlanned(parent, nowIso())
+      if (promoteParent && parent.status !== 'active') {
+        parent.status = 'active'
+        parent.updatedAt = now
+      }
+      const plannedChild = created.find((c) => c.status === 'planned')
+      if (plannedChild) floorParentPlanned(plannedChild, now)
       store.persist()
-      return { parent: clone(parentView), created: created.map(clone), warning: timeWarning(parentView) }
+      return { parent: clone(parent), created: created.map(clone), warning: timeWarning(parent) }
     },
 
-    /** 用系统默认程序打开附件（文件）或默认浏览器打开链接。 */
+    /** 用系统默认程序打开已登记的附件（文件）或默认浏览器打开链接。 */
     open(body = {}) {
       if (!isPlainObject(body)) throw userError('open payload must be an object')
-      const path = textField(body.path, 'path', 1000, true)
-      const isLink = /^https?:\/\//i.test(path)
-      if (!isLink && !existsSync(path)) throw userError(`attachment not found: ${path}`, 404, 'NOT_FOUND')
+      const target = textField(body.path, 'path', 1000, true)
+      if (/[\r\n\0]/.test(target)) throw userError('attachment path is invalid', 400, 'ATTACHMENT_INVALID')
+      const isLink = /^https?:\/\//i.test(target)
+      if (!isRegisteredAttachment(target, isLink ? 'link' : 'file')) {
+        throw userError(`attachment not found: ${target}`, 404, 'NOT_FOUND')
+      }
+      if (isLink) {
+        let parsed
+        try { parsed = new URL(target) } catch { throw userError('attachment link is invalid', 400, 'ATTACHMENT_INVALID') }
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw userError('only http and https links can be opened', 400, 'ATTACHMENT_INVALID')
+        }
+      } else {
+        if (!isAbsolute(target)) throw userError('attachment path must be absolute', 400, 'ATTACHMENT_INVALID')
+        const ext = extname(target).toLowerCase()
+        if (BLOCKED_OPEN_EXTS.has(ext)) {
+          throw userError(`executable attachments (${ext}) cannot be opened directly`, 400, 'ATTACHMENT_INVALID')
+        }
+        if (!existsSync(target)) throw userError(`attachment not found: ${target}`, 404, 'NOT_FOUND')
+        const stat = statSync(target)
+        if (!stat.isFile()) throw userError('attachment is not a file', 400, 'ATTACHMENT_INVALID')
+      }
       try {
         const platform = process.platform
         const child = platform === 'win32'
-          ? spawn('cmd.exe', ['/c', 'start', '', path], { detached: true, stdio: 'ignore', windowsHide: true })
+          ? spawn(
+            'powershell.exe',
+            ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', 'Start-Process -FilePath $env:DSH_OPEN_TARGET'],
+            { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, DSH_OPEN_TARGET: target } },
+          )
           : platform === 'darwin'
-            ? spawn('open', [path], { detached: true, stdio: 'ignore' })
-            : spawn('xdg-open', [path], { detached: true, stdio: 'ignore' })
+            ? spawn('open', [target], { detached: true, stdio: 'ignore' })
+            : spawn('xdg-open', [target], { detached: true, stdio: 'ignore' })
         child.unref()
       } catch (error) {
         throw userError(`cannot open attachment: ${String((error && error.message) || error)}`, 500, 'OPEN_FAILED')
       }
-      return { opened: true, path }
+      return { opened: true, path: target }
     },
   }
 
-  // 每次读写前先看 tasks.json 是否被外部改过（手改、别的进程写入），
+  // 每次读写前先看 tasks.json / trash.json 是否被外部改过（手改、别的进程写入），
   // 改过就先重载：面板与工具看到同一面最新的墙，回写也不盖掉外部改动。
-  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText', 'labels']) {
+  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText', 'labels', 'open', 'serveFile']) {
     const operation = operations[key]
     operations[key] = (...args) => {
       store.refresh()
@@ -1124,7 +1258,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     try {
       const cwd = await wd.ensure(exec.agent, exec.signal)
       if (!cwd) return null
-      const norm = (value) => String(value).replace(/[\\/]+$/, '').toLowerCase()
+      const norm = (value) => String(value).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
       const target = norm(cwd)
       let best = null
       for (const option of workspaceOptions(ctx)) {
@@ -1362,8 +1496,9 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
     {
       name: 'todo_split',
       description: 'Break one note on the user\'s sticky-note wall into several subtask notes that keep the parent link. '
-        + 'Subtasks are created as planned notes by default and inherit the parent\'s linked workspace; the parent note is '
-        + 'left unchanged unless markParentActive is true. Use todo_update afterwards to add times or attachments to a subtask.',
+        + 'Subtasks inherit the parent\'s status and linked workspace by default; the parent note is '
+        + 'left unchanged unless markParentActive is true (or a subtask is created as planned, which floors ancestors to planned). '
+        + 'Use todo_update afterwards to add times or attachments to a subtask.',
       parameters: {
         id: {
           type: 'string',
@@ -1378,8 +1513,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         note: { type: 'string', description: 'Optional body text copied into every new subtask.' },
         status: {
           type: 'string',
-          enum: ['planned', 'active'],
-          description: 'Status for the new subtasks. Defaults to planned.',
+          enum: ['planned', 'active', 'done', 'cancelled'],
+          description: 'Status for the new subtasks. Defaults to inheriting the parent\'s status.',
         },
         markParentActive: {
           type: 'boolean',
@@ -1521,7 +1656,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       output: toolOutput(),
       async execute() {
         const result = operations.trash()
-        const items = (result.trash || []).map((t) => `- [${t.id}] ${t.title} (deleted ${t.deletedAt || '?'})`)
+        const items = (result.items || []).map((entry) => `- [${entry.task.id}] ${entry.task.title} (deleted ${entry.deletedAt || '?'})`)
         return { text: items.length ? items.join('\n') : 'Trash is empty' }
       },
     },
@@ -1557,20 +1692,23 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       parameters: {
         mode: { type: 'string', enum: ['merge', 'replace'], description: 'Defaults to merge.' },
         tasks: { type: 'array', items: { type: 'object' }, description: 'Note objects with at least a title.' },
-        content: { type: 'string', description: 'Alternative: JSON string of {tasks:[...]} or [...].' },
+        content: { type: 'string', description: 'Alternative: JSON string of {tasks:[...], labelDefs?:{...}} or [...].' },
+        labelDefs: { type: 'object', description: 'Optional label registry definitions to import.' },
         confirm: { type: 'boolean', description: 'Must be true when mode is replace.' },
       },
       output: toolOutput(),
       async execute(args) {
         let tasks = Array.isArray(args.tasks) ? args.tasks : null
+        let labelDefs = isPlainObject(args.labelDefs) ? args.labelDefs : undefined
         if (tasks === null && typeof args.content === 'string') {
           let parsed
           try { parsed = JSON.parse(args.content) } catch { throw userError('content is not valid JSON', 400, 'IMPORT_INVALID') }
-          tasks = Array.isArray(parsed) ? parsed : parsed.tasks
+          tasks = Array.isArray(parsed) ? parsed : parsed?.tasks
+          if (!labelDefs && isPlainObject(parsed?.labelDefs)) labelDefs = parsed.labelDefs
         }
         if (!Array.isArray(tasks)) throw userError('tasks array (or JSON content) required', 400, 'IMPORT_INVALID')
         if (args.mode === 'replace' && args.confirm !== true) throw userError('replace import requires confirm:true', 400, 'CONFIRM_REQUIRED')
-        const result = operations.importWall({ mode: args.mode, tasks })
+        const result = operations.importWall({ mode: args.mode, tasks, labelDefs })
         return { text: `Imported: added ${result.added}, skipped ${result.skipped}, total ${result.total}` }
       },
     },

@@ -11,10 +11,19 @@
 const PREFIX = '/dsh-todo/api'
 const MAX_BODY_BYTES = 256 * 1024
 
-function httpError(status, message) {
+function httpError(status, message, code) {
   const error = new Error(message)
   error.status = status
+  if (code) error.code = code
   return error
+}
+
+function assertJsonContentType(request) {
+  const ct = String(request.headers?.['content-type'] || '').toLowerCase()
+  const mime = ct.split(';')[0].trim()
+  if (mime !== 'application/json') {
+    throw httpError(415, 'Content-Type must be application/json.', 'UNSUPPORTED_MEDIA_TYPE')
+  }
 }
 
 function sendJson(response, status, payload) {
@@ -69,7 +78,11 @@ export function registerRoutes(webServer, service) {
         return
       }
       try {
-        const body = method === 'GET' || method === 'HEAD' ? {} : await readJsonBody(request)
+        let body = {}
+        if (method !== 'GET' && method !== 'HEAD') {
+          assertJsonContentType(request)
+          body = await readJsonBody(request)
+        }
         const url = new URL('http://local' + (request.url || '/'))
         const data = await handle({ method, body, url })
         sendJson(response, 200, { ok: true, data })

@@ -32,6 +32,8 @@ const webCtx = {
   },
 }
 
+let fakeCwd = 'E:\\dsh'
+
 function makeContext() {
   return {
     logger: { info: (message) => logs.push(message), warn: (message) => logs.push(`warn: ${message}`) },
@@ -59,7 +61,7 @@ function makeContext() {
           return () => { if (typeof disposer === 'function') disposer() }
         },
       }
-      if (names.indexOf('workingDirectory') >= 0) scope.workingDirectory = { ensure: async () => 'E:\\dsh' }
+      if (names.indexOf('workingDirectory') >= 0) scope.workingDirectory = { ensure: async () => fakeCwd }
       callback(scope)
     },
     get(name) {
@@ -71,13 +73,16 @@ function makeContext() {
   }
 }
 
-async function callRoute(path, method, body) {
-  const route = routes.find((entry) => entry.path === `/dsh-todo/api${path}`)
+async function callRoute(path, method, body, options = {}) {
+  const pathname = path.split('?')[0]
+  const route = routes.find((entry) => entry.path === `/dsh-todo/api${pathname}`)
   if (!route) throw new Error(`no route ${path}`)
-  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body), 'utf8')]
+  const chunks = body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8')]
+  const defaultHeaders = method !== 'GET' && method !== 'HEAD' ? { 'content-type': 'application/json' } : {}
   const request = {
     method,
-    url: `${route.path}`,
+    url: `/dsh-todo/api${path}`,
+    headers: { ...defaultHeaders, ...(options.headers || {}) },
     async *[Symbol.asyncIterator]() {
       for (const chunk of chunks) yield chunk
     },
@@ -121,11 +126,18 @@ check('全部可选字段留空 = 普通便签',
   JSON.stringify(plain))
 
 const state = await callRoute('/state', 'GET')
+const pkgVersion = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')).version
 check('state 返回任务与设置',
   state.body?.data?.tasks?.length === 1 && state.body?.data?.config?.llmTools === false,
   JSON.stringify(state.body?.data?.config))
+check('state 版本号与 package.json 同步', state.body?.data?.version === pkgVersion, `${state.body?.data?.version} vs ${pkgVersion}`)
 check('state 带工作区清单供关联',
   Array.isArray(state.body?.data?.workspaces) && state.body.data.workspaces[0].id === 'ws-research')
+
+const badCt = await callRoute('/tasks', 'POST', { title: '跨站表单' }, { headers: { 'content-type': 'text/plain' } })
+check('POST 非 application/json 返回 415 阻断 CSRF',
+  badCt.status === 415 && badCt.body?.code === 'UNSUPPORTED_MEDIA_TYPE',
+  JSON.stringify(badCt.body))
 
 // ---------------------------------------------------------------- 可选字段
 
@@ -156,6 +168,34 @@ const openMissing = await callRoute('/open', 'POST', { path: join(HOME, 'definit
 check('打开不存在的附件返回 404 而不启动进程',
   openMissing.status === 404 && openMissing.body?.code === 'NOT_FOUND',
   JSON.stringify(openMissing.body))
+
+const secretFile = join(HOME, 'secret-unregistered.txt')
+writeFileSync(secretFile, 'top-secret-data', 'utf8')
+const readUnreg = await callRoute(`/file?path=${encodeURIComponent(secretFile)}`, 'GET')
+check('/file 拒绝读取未登记在便签中的任意本地文件',
+  readUnreg.status === 404 && readUnreg.body?.code === 'NOT_FOUND',
+  JSON.stringify(readUnreg.body))
+const openUnreg = await callRoute('/open', 'POST', { path: secretFile })
+check('/open 拒绝打开未登记在便签中的任意本地文件',
+  openUnreg.status === 404 && openUnreg.body?.code === 'NOT_FOUND',
+  JSON.stringify(openUnreg.body))
+
+const registeredTxt = join(HOME, 'attached-doc.txt')
+const registeredBat = join(HOME, 'attached-script.bat')
+writeFileSync(registeredTxt, 'hello sticky wall', 'utf8')
+writeFileSync(registeredBat, '@echo off\n', 'utf8')
+await callRoute('/tasks/update', 'POST', {
+  id: rich.id,
+  patch: { addAttachments: [{ name: '文本', path: registeredTxt }, { name: '脚本', path: registeredBat }] },
+})
+const readReg = await callRoute(`/file?path=${encodeURIComponent(registeredTxt)}`, 'GET')
+check('/file 允许读取已登记的附件并正确返回内容',
+  readReg.status === 200 && Buffer.from(readReg.body?.data?.base64 || '', 'base64').toString('utf8') === 'hello sticky wall',
+  JSON.stringify(readReg.body).slice(0, 120))
+const openExec = await callRoute('/open', 'POST', { path: registeredBat })
+check('/open 拦截已登记的可执行/脚本附件',
+  openExec.status === 400 && openExec.body?.code === 'ATTACHMENT_INVALID',
+  JSON.stringify(openExec.body))
 
 const inverted = await callRoute('/tasks/update', 'POST', {
   id: rich.id,
@@ -254,6 +294,22 @@ cascadeState = (await callRoute('/state', 'GET')).body.data.tasks
 check('子规划回溯父规划', cascadeState.find((t) => t.id === plainId).status === 'planned',
   cascadeState.find((t) => t.id === plainId).status)
 
+// split：对已完成父任务拆出 planned 子任务时，父任务本身也必须回溯为 planned
+await callRoute('/tasks/update', 'POST', { id: plainId, patch: { status: 'done' } })
+await splitTool.execute({ id: plainId, subtasks: ['返工子任务'], status: 'planned' }, {})
+const afterPlannedSplit = (await callRoute('/state', 'GET')).body.data.tasks
+check('split 拆出 planned 子任务时父任务自身回溯为 planned',
+  afterPlannedSplit.find((t) => t.id === plainId)?.status === 'planned',
+  afterPlannedSplit.find((t) => t.id === plainId)?.status)
+
+// split 原子性：第 2 条子任务校验失败时，第 1 条不能残留在内存中
+const countBeforeBadSplit = (await callRoute('/state', 'GET')).body.data.tasks.length
+const badSplitErr = await splitTool.execute({ id: plainId, subtasks: ['不应残留', ''] }, {}).then(() => null, (e) => e)
+const countAfterBadSplit = (await callRoute('/state', 'GET')).body.data.tasks.length
+check('split 校验中途失败不污染内存',
+  Boolean(badSplitErr) && countBeforeBadSplit === countAfterBadSplit,
+  `before=${countBeforeBadSplit} after=${countAfterBadSplit} err=${badSplitErr}`)
+
 const createdViaTool = await createTool.execute({ title: '工具新建的便签', note: '由 todo_create 创建' }, {})
 check('todo_create 直接新建便签', /Created \[todo_/.test(createdViaTool.text), createdViaTool.text)
 const afterCreate = await callRoute('/state', 'GET')
@@ -266,11 +322,19 @@ check('todo_create 只给标题 = 普通便签且已落盘',
 const createNoTitle = await createTool.execute({ note: '没有标题' }, {}).then(() => null, (error) => error)
 check('todo_create 缺标题被拒绝', createNoTitle && /title is required/.test(createNoTitle.message), String(createNoTitle))
 
+fakeCwd = 'E:\\dsh\\packages\\subapp'
 const autoWs = await createTool.execute({ title: '自动关联工作区' }, { agent: { id: 'agent-selftest' } })
-check('todo_create 省略 workspaceId 自动关联当前会话工作区', /workspace 研发/.test(autoWs.text), autoWs.text)
+check('todo_create 省略 workspaceId 自动关联 Windows 子目录工作区', /workspace 研发/.test(autoWs.text), autoWs.text)
 const autoWsState = await callRoute('/state', 'GET')
 const autoWsTask = autoWsState.body.data.tasks.find((task) => task.title === '自动关联工作区')
 check('自动关联落盘为 ws-research', autoWsTask && autoWsTask.workspaceId === 'ws-research', JSON.stringify(autoWsTask && autoWsTask.workspaceId))
+
+fakeCwd = 'E:\\dsh-other\\app'
+await createTool.execute({ title: '不误关联前缀相似路径' }, { agent: { id: 'agent-selftest' } })
+const nonMatchTask = (await callRoute('/state', 'GET')).body.data.tasks.find((task) => task.title === '不误关联前缀相似路径')
+check('前缀相似但非子目录不误关联工作区', nonMatchTask && nonMatchTask.workspaceId === null, JSON.stringify(nonMatchTask?.workspaceId))
+await deleteTool.execute({ id: nonMatchTask.id }, {})
+fakeCwd = 'E:\\dsh'
 
 const verboseText = (await listTool.execute({ status: 'all', includeBody: true }, {})).text
 check('todo_list includeBody 输出正文与附件明细', /body:/.test(verboseText) && verboseText.includes('带附件和时间'), verboseText.slice(0, 200))
@@ -278,6 +342,11 @@ const pagedText = (await listTool.execute({ status: 'all', limit: 1, offset: 1 }
 check('todo_list offset 翻页回显 matched/offset', /1 shown of \d+ matched/.test(pagedText) && /offset 1/.test(pagedText), pagedText.slice(0, 120))
 const deletedText = (await deleteTool.execute({ id: autoWsTask.id }, {})).text
 check('todo_delete 删除便签', /Deleted \[/.test(deletedText), deletedText)
+const trashTool = agentRegistered.find((tool) => tool.name === 'todo_trash')
+const trashNonEmptyText = (await trashTool.execute({}, {})).text
+check('todo_trash 真实列出回收站中的已删便签',
+  trashNonEmptyText.includes(autoWsTask.id) && trashNonEmptyText.includes('自动关联工作区'),
+  trashNonEmptyText)
 const afterDeleteWs = await callRoute('/state', 'GET')
 check('删除后墙上不再有该便签', !afterDeleteWs.body.data.tasks.some((task) => task.id === autoWsTask.id), deletedText)
 
@@ -292,8 +361,17 @@ const importMerge = await callRoute('/import', 'POST', { mode: 'merge', tasks: [
 check('导入 merge 补新跳重', importMerge.body?.data?.added === 1 && importMerge.body?.data?.skipped === 1, JSON.stringify(importMerge.body?.data))
 const bulkText = (await bulkTool.execute({ ids: ['todo_imp1', autoWsTask.id], status: 'done' }, {})).text
 check('todo_bulk_update 批量改状态', /Bulk updated 2/.test(bulkText), bulkText)
+const badBulk = await callRoute('/tasks/bulk', 'POST', { ids: ['todo_imp1'], patch: { status: 'planned', color: 'rainbow' } })
+const afterBadBulk = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.id === 'todo_imp1')
+check('bulkUpdate 校验失败不产生部分内存修改',
+  badBulk.status === 400 && afterBadBulk?.status === 'done',
+  `status=${badBulk.status} taskStatus=${afterBadBulk?.status}`)
+const preArrangeTasks = (await callRoute('/state', 'GET')).body.data.tasks
+const expectedArrangeCount = preArrangeTasks.filter((t) => !t.archived && !t.parentId).length
 const arrangeText = (await arrangeTool.execute({ columns: 2 }, {})).text
-check('todo_arrange 整理成网格', /Arranged \d+ note/.test(arrangeText), arrangeText)
+check('todo_arrange 仅整理未归档主便签（排除归档与子任务）',
+  arrangeText === `Arranged ${expectedArrangeCount} note(s) into a grid`,
+  `${arrangeText} (expected ${expectedArrangeCount})`)
 const archRes = await callRoute('/tasks/archive', 'POST', { ids: ['todo_imp1'] })
 check('归档置位 archived', archRes.body?.data?.count === 1, JSON.stringify(archRes.body))
 const archState = await callRoute('/state', 'GET')
@@ -308,6 +386,13 @@ check('todo_archive 工具可用', /Archived 1/.test(archToolText), archToolText
 const dupTool = agentRegistered.find((tool) => tool.name === 'todo_duplicate')
 const dupText = (await dupTool.execute({ id: 'todo_imp1' }, {})).text
 check('todo_duplicate 复制', /Duplicated as \[todo_/.test(dupText), dupText)
+const longTask = (await callRoute('/tasks', 'POST', { title: '长'.repeat(200) })).body.data.task
+const dupLong = await callRoute('/tasks/duplicate', 'POST', { id: longTask.id })
+check('200 字标题复制自动截断且不报错',
+  dupLong.status === 200 && dupLong.body?.data?.task?.title?.length <= 200 && dupLong.body.data.task.title.endsWith('(副本)'),
+  JSON.stringify(dupLong.body).slice(0, 120))
+await callRoute('/tasks/delete', 'POST', { id: longTask.id })
+await callRoute('/tasks/delete', 'POST', { id: dupLong.body.data.task.id })
 const postTool = agentRegistered.find((tool) => tool.name === 'todo_postpone')
 const postText = (await postTool.execute({ id: 'todo_imp1', days: 2 }, {})).text
 check('todo_postpone 延期', /Postponed \[todo_imp1\] by 2/.test(postText), postText)
@@ -323,14 +408,12 @@ try { await impTool.execute({ mode: 'replace', tasks: [{ title: 'x' }] }, {}) } 
 check('todo_import replace 需 confirm', /confirm/.test(impGate), impGate)
 const impText = (await impTool.execute({ mode: 'merge', tasks: [{ title: '导入测试' }] }, {})).text
 check('todo_import merge', /added 1/.test(impText), impText)
-const trashTool = agentRegistered.find((tool) => tool.name === 'todo_trash')
 const trashText = (await trashTool.execute({}, {})).text
 check('todo_trash 列表', typeof trashText === 'string', trashText.slice(0, 60))
 const newColor = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { color: 'kraft' } })
 check('新纸色 kraft 可用', newColor.body?.data?.task?.color === 'kraft', JSON.stringify(newColor.body).slice(0, 120))
 const labSet = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch: { labels: { env: 'gray', team: 'infra' } } })
 check('标签 K/V 设定', labSet.body?.data?.task?.labels?.env === 'gray', JSON.stringify(labSet.body?.data?.task?.labels))
-const labList = await callRoute('/tasks', 'GET')
 const labTool = agentRegistered.find((tool) => tool.name === 'todo_list')
 const labText = (await labTool.execute({ status: 'all', archived: 'include', label: 'env=gray' }, {})).text
 check('todo_list label=k=v 查询', labText.includes('todo_imp1'), labText.slice(0, 120))
@@ -354,6 +437,11 @@ const keyRes = await callRoute('/tasks/update', 'POST', { id: 'todo_imp1', patch
 check('非法标签键报 LABEL_KEY_INVALID', /LABEL_KEY_INVALID/.test(JSON.stringify(keyRes.body)), JSON.stringify(keyRes.body).slice(0, 160))
 const expJson = await callRoute('/export', 'GET')
 check('导出携带 labelDefs', expJson.body?.data?.labelDefs && Array.isArray(expJson.body.data.labelDefs.env), JSON.stringify(expJson.body?.data?.labelDefs))
+const expToolJson = JSON.parse((await expTool.execute({ format: 'json' }, {})).text)
+check('todo_export json 携带 labelDefs', expToolJson.labelDefs && Array.isArray(expToolJson.labelDefs.env), JSON.stringify(expToolJson.labelDefs))
+await impTool.execute({ mode: 'merge', content: JSON.stringify({ tasks: [], labelDefs: { region: ['ap'] } }) }, {})
+const defsViaTool = (await callRoute('/labels', 'GET')).body?.data?.defs
+check('todo_import content 保留 labelDefs', Array.isArray(defsViaTool?.region) && defsViaTool.region.includes('ap'), JSON.stringify(defsViaTool))
 const impDefs = await callRoute('/import', 'POST', { mode: 'merge', tasks: [], labelDefs: { env: ['staging'], zone: ['cn'] } })
 const defsAfter = (await callRoute('/labels', 'GET')).body?.data?.defs
 check('merge 导入并集恢复注册表', impDefs.body?.data?.added === 0 && defsAfter.env.includes('staging') && defsAfter.env.includes('gray') && Array.isArray(defsAfter.zone), JSON.stringify(defsAfter))
@@ -486,6 +574,32 @@ writeFileSync(join(HOME, 'dsh-todo', 'config.json'), '{ broken config')
 apply(makeContext(), {})
 check('坏掉的设置文件回落默认值',
   JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
+
+writeFileSync(join(HOME, 'dsh-todo', 'trash.json'), '{ broken trash')
+apply(makeContext(), {})
+const trashBackups = readdirSync(join(HOME, 'dsh-todo')).filter((name) => name.startsWith('trash.json.corrupt-'))
+check('坏掉的 trash.json 改名留档并重置为空而不崩溃',
+  trashBackups.length === 1
+  && readFileSync(join(HOME, 'dsh-todo', trashBackups[0]), 'utf8').includes('{ broken trash')
+  && JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'trash.json'), 'utf8')).items.length === 0,
+  trashBackups.join(','))
+
+// 环形 parentId 防死循环/栈溢出
+writeFileSync(join(HOME, 'dsh-todo', 'tasks.json'), JSON.stringify({
+  version: 1,
+  tasks: [
+    { id: 'todo_cyc1', title: '环 A', status: 'active', parentId: 'todo_cyc2', x: 24, y: 24, createdAt: '2026-11-20T00:00:00.000Z', updatedAt: '2026-11-20T00:00:00.000Z' },
+    { id: 'todo_cyc2', title: '环 B', status: 'active', parentId: 'todo_cyc1', x: 268, y: 24, createdAt: '2026-11-20T00:00:00.000Z', updatedAt: '2026-11-20T00:00:00.000Z' },
+  ],
+}))
+routes.length = 0
+apply(makeContext(), {})
+const cycDone = await callRoute('/tasks/update', 'POST', { id: 'todo_cyc1', patch: { status: 'done' } })
+const cycPlanned = await callRoute('/tasks/update', 'POST', { id: 'todo_cyc2', patch: { status: 'planned' } })
+check('环形 parentId 状态级联与回溯不栈溢出/死循环',
+  cycDone.status === 200 && cycPlanned.status === 200
+  && (await callRoute('/state', 'GET')).body.data.tasks.every((t) => t.status === 'planned'),
+  JSON.stringify([cycDone.status, cycPlanned.status]))
 
 rmSync(HOME, { recursive: true, force: true })
 
