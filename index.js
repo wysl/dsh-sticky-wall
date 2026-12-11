@@ -976,6 +976,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     stats() {
       const tasks = store.read()
       const now = Date.now()
+      const leadMs = normalizeRemind(configRef.current.remind).leadMinutes * 60000
       const byStatus = {}
       for (const s of STATUSES) byStatus[s] = 0
       let archived = 0
@@ -989,7 +990,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
           const end = new Date(task.planEndAt).getTime()
           if (!Number.isNaN(end)) {
             if (end < now) overdue += 1
-            else if (end - now <= 3600000) dueSoon += 1
+            else if (end - now <= leadMs) dueSoon += 1
           }
         }
       }

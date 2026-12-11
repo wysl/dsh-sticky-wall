@@ -36,9 +36,9 @@
 
 1. 更新 `package.json` 的 `version`（SemVer），同步 `CHANGELOG.md`。
 2. 提交并推送 `main`。
-3. 二选一触发发布：
-   - **GitHub Release**：创建 tag `v<version>`（例如 `v0.2.1`）并发布 Release；
-     工作流会先校验 tag 与 `package.json` 版本一致，再暂存发布。
+3. 三选一触发发布：
+   - **推送 Tag（推荐，纯 SSH 环境可用）**：`git tag v<version> && git push origin v<version>`（例如 `v0.2.1`），工作流会自动校验 tag 与 `package.json` 版本一致并暂存发布。
+   - **GitHub Release**：基于 `v<version>` 发布 Release；若该版本已先由 tag 发布上线，工作流会自动检测并跳过重复发布。
    - **手动**：Actions → **Publish** → **Run workflow**（发布 `main` 上的当前版本）。
 4. 工作流执行 `npm stage publish`（Trusted Publisher 权限为 **npm stage publish**）：
    版本先进入**暂存区**，到 npmjs.com 包页面用 **2FA 批准**后才真正上线；拒绝则删除。

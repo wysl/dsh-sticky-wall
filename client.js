@@ -81,9 +81,9 @@ window.__ModuleLoader__.load({
         ctxCollapse: '收起',
         bubblePending: '{n} 个待完成',
         bubbleView: '查看',
-        dueSoon: '{n} 个便签 1 小时内到期',
+        dueSoon: '{n} 个便签 {lead} 内到期',
         dueOverdue: '{n} 个便签已到期',
-        dueBoth: '{o} 个已到期 · {s} 个 1 小时内到期',
+        dueBoth: '{o} 个已到期 · {s} 个 {lead} 内到期',
         draftCancelled: '未做任何修改，已取消该空白便签。',
         blankNew: '新建便签',
         blankPaste: '粘贴为便签',
@@ -244,7 +244,7 @@ window.__ModuleLoader__.load({
         llmOn: '已开启',
         llmOff: '已关闭（默认）',
         llmHelp: '开启后，模型先只看到 todo_load_tools；它调用一次，当前会话才会加载十八个墙工具（查看/新建/修改/拆解/删除/恢复/批量/整理/归档/复制/延期/导出导入/统计/标签等）。关闭时连加载入口也不注册，模型无法调用。',
-        llmToolsLabel: '按需加载：先入口，再四个工具',
+        llmToolsLabel: '按需加载：先入口，再十八个工具',
         toolLoader: 'todo_load_tools（按需加载入口）',
         dataFile: '任务数据',
         configFile: '设置文件',
@@ -310,9 +310,9 @@ window.__ModuleLoader__.load({
         ctxCollapse: 'Collapse',
         bubblePending: '{n} pending',
         bubbleView: 'View',
-        dueSoon: '{n} note(s) due within 1h',
+        dueSoon: '{n} note(s) due within {lead}',
         dueOverdue: '{n} note(s) overdue',
-        dueBoth: '{o} overdue · {s} due within 1h',
+        dueBoth: '{o} overdue · {s} due within {lead}',
         draftCancelled: 'No changes made; the blank note was cancelled.',
         blankNew: 'New note',
         blankPaste: 'Paste as note',
@@ -473,7 +473,7 @@ window.__ModuleLoader__.load({
         llmOn: 'On',
         llmOff: 'Off (default)',
         llmHelp: 'When on, the model first sees only todo_load_tools. One call loads the eighteen wall tools for the current session (list/create/update/split/delete/restore/bulk/arrange/archive/duplicate/postpone/export/import/stats/labels and more). When off, even the loader is not registered and nothing can be called.',
-        llmToolsLabel: 'Loaded on demand: one loader, then four tools',
+        llmToolsLabel: 'Loaded on demand: one loader, then eighteen tools',
         toolLoader: 'todo_load_tools (on-demand loader)',
         dataFile: 'Task data',
         configFile: 'Settings file',
@@ -630,7 +630,10 @@ window.__ModuleLoader__.load({
       .todo-children{display:flex;flex-direction:column;gap:4px}
       .todo-child-row{display:flex;align-items:center;gap:6px;border:0;background:none;padding:3px 4px;border-radius:6px;cursor:pointer;color:var(--todo-ink-soft);font:inherit;font-size:12px;text-align:left}
       .todo-child-row:hover{background:rgba(120,100,60,.12)}
-      .todo-child-row .dot{flex:none;width:7px;height:7px;border-radius:50%}
+      .todo-child-row .dot{flex:none;width:7px;height:7px;border-radius:50%;background:#8b8476}
+      .todo-child-row .dot[data-status="active"]{background:#3d7e9c}
+      .todo-child-row .dot[data-status="done"]{background:#578a5d}
+      .todo-child-row .dot[data-status="cancelled"]{background:#a7a196}
       .todo-child-row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-child-row .s{flex:none;color:var(--todo-ink-faint);font-size:11px}
       .todo-labelrows{display:flex;flex-direction:column;gap:6px}
@@ -646,10 +649,6 @@ window.__ModuleLoader__.load({
       .todo-combo-list{position:absolute;z-index:60;left:0;right:0;top:calc(100% + 3px);max-height:176px;overflow:auto;padding:3px;border:1px solid rgba(120,100,60,.3);border-radius:8px;background:var(--todo-paper, var(--todo-paper-cream));box-shadow:var(--dsw-elevation-prominent)}
       .todo-combo-opt{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 8px;border-radius:5px;color:var(--todo-ink-soft);font:inherit;font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-combo-opt.hi{background:rgba(120,100,60,.14);color:var(--todo-ink)}
-      .todo-note-body::-webkit-scrollbar{width:5px}
-      .todo-note-body::-webkit-scrollbar-thumb{background:rgba(120,100,60,.22);border-radius:3px}
-      .todo-note-body::-webkit-scrollbar-thumb:hover{background:rgba(120,100,60,.4)}
-      .todo-note-body::-webkit-scrollbar-track{background:transparent}
       .todo-note-when{flex:none;margin-top:5px;padding-top:4px;border-top:1px dashed rgba(120,100,60,.18);color:var(--todo-ink-faint);font-size:11.5px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .todo-note-when.warn{color:var(--todo-danger)}
       .todo-note-when.overdue{color:#8c2b26;font-weight:600}
@@ -724,6 +723,7 @@ window.__ModuleLoader__.load({
       .todo-ctx-item .swatch{width:12px;height:12px;border-radius:50%;flex:none;background:var(--swatch);border:1px solid rgba(90,75,40,.3)}
       .todo-ctx-sep{height:1px;margin:4px 6px;background:var(--dsw-alias-border-l1)}
       .todo-ctx-sub{position:absolute;left:100%;top:-4px;z-index:10002;min-width:150px;max-width:220px;max-height:240px;overflow:auto;padding:4px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);display:flex;flex-direction:column}
+      .todo-ctx.flip-left .todo-ctx-sub{left:auto;right:100%}
       .todo-attach-name{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
       .todo-attach-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--todo-ink-faint)}
       .todo-attach-warn{flex:none;color:var(--todo-danger)}
@@ -865,7 +865,7 @@ window.__ModuleLoader__.load({
       .todo-remind-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
       .todo-remind-grid input,.todo-remind-grid select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 6px}
-      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{margin-top:0}}
+      @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-note.pulse .todo-ribbon,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{margin-top:0}}
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
         .todo-topbar{padding:10px 10px;gap:6px 8px}
@@ -1081,48 +1081,77 @@ window.__ModuleLoader__.load({
       return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
     }
     function exportCsv(tasks) {
-      const head = ['id', 'title', 'note', 'status', 'color', 'workspaceId', 'planStartAt', 'planEndAt', 'parentId']
+      const head = ['id', 'title', 'note', 'status', 'archived', 'color', 'workspaceId', 'planStartAt', 'planEndAt', 'parentId', 'labels']
       const lines = [head.join(',')]
-      for (const task of tasks) lines.push(head.map((key) => csvField(task[key])).join(','))
+      for (const task of tasks) {
+        const vals = head.map((key) => {
+          if (key === 'labels') {
+            const entries = task.labels && Object.keys(task.labels).length > 0 ? JSON.stringify(task.labels) : ''
+            return csvField(entries)
+          }
+          return csvField(task[key])
+        })
+        lines.push(vals.join(','))
+      }
       return lines.join('\r\n')
     }
-    function parseCsvLine(line) {
-      const out = []
+    function parseCsvRows(text) {
+      const src = String(text || '')
+      const rows = []
+      let row = []
       let cur = ''
       let quoted = false
-      for (let i = 0; i < line.length; i += 1) {
-        const ch = line[i]
+      for (let i = 0; i < src.length; i += 1) {
+        const ch = src[i]
         if (quoted) {
           if (ch === '"') {
-            if (line[i + 1] === '"') { cur += '"'; i += 1 } else quoted = false
+            if (src[i + 1] === '"') { cur += '"'; i += 1 } else quoted = false
           } else cur += ch
-        } else if (ch === '"') quoted = true
-        else if (ch === ',') { out.push(cur); cur = '' }
-        else cur += ch
+        } else if (ch === '"') {
+          quoted = true
+        } else if (ch === ',') {
+          row.push(cur); cur = ''
+        } else if (ch === '\r' || ch === '\n') {
+          if (ch === '\r' && src[i + 1] === '\n') i += 1
+          row.push(cur); cur = ''
+          if (row.some((cell) => cell.trim() !== '')) rows.push(row)
+          row = []
+        } else {
+          cur += ch
+        }
       }
-      out.push(cur)
-      return out
+      row.push(cur)
+      if (row.some((cell) => cell.trim() !== '')) rows.push(row)
+      return rows
     }
     function parseCsv(text) {
-      const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim() !== '')
-      if (lines.length < 2) return []
-      const head = parseCsvLine(lines[0]).map((h) => h.trim())
+      const rows = parseCsvRows(text)
+      if (rows.length < 2) return []
+      const head = rows[0].map((h) => h.trim())
       const tasks = []
-      for (const line of lines.slice(1)) {
-        const cells = parseCsvLine(line)
+      for (const cells of rows.slice(1)) {
         const row = {}
         head.forEach((key, i) => { row[key] = cells[i] ?? '' })
         if (!row.title || !row.title.trim()) continue
+        let labels
+        if (row.labels && row.labels.trim()) {
+          try {
+            const parsed = JSON.parse(row.labels)
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) labels = parsed
+          } catch { /* 非 JSON 标签忽略 */ }
+        }
         tasks.push({
           id: row.id || undefined,
           title: row.title,
           note: row.note || '',
           status: row.status || 'planned',
+          archived: row.archived === 'true',
           color: row.color || 'cream',
           workspaceId: row.workspaceId || null,
           planStartAt: row.planStartAt || null,
           planEndAt: row.planEndAt || null,
           parentId: row.parentId || null,
+          ...(labels ? { labels } : {}),
         })
       }
       return tasks
@@ -1159,7 +1188,7 @@ window.__ModuleLoader__.load({
         }
         if (current && /^\s{2,}\S/.test(line)) {
           const body = line.replace(/^\s{2}/, '')
-          if (/^meta:/.test(body.trim())) {
+          if (/^(?:-\s*)?meta:/i.test(body.trim())) {
             const due = /due (\S+)/.exec(body)
             const start = /start (\S+)/.exec(body)
             const ws = /workspace (\S+)/.exec(body)
@@ -1505,10 +1534,11 @@ window.__ModuleLoader__.load({
       const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall, archive: s.archive, unarchive: s.unarchive, duplicate: s.duplicate, postpone: s.postpone }
       const snap = () => s.getSnapshot().tasks
       const inverse = (t) => ({
-        title: t.title, note: t.note, status: t.status, color: t.color,
+        title: t.title, note: t.note, status: t.status, archived: t.archived === true, color: t.color,
         workspaceId: t.workspaceId, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
         x: t.x, y: t.y, attachments: t.attachments, labels: t.labels,
       })
+      s.discardDraft = async (id) => orig.remove(id)
       s.update = async (id, patch) => {
         const prev = snap().find((t) => t.id === id)
         const r = await orig.update(id, patch)
@@ -1816,7 +1846,7 @@ window.__ModuleLoader__.load({
             if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, list.length - 1)) }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)) }
             else if (e.key === 'Enter' && open && list[hi]) { e.preventDefault(); pick(list[hi]) }
-            else if (e.key === 'Escape') { setOpen(false) }
+            else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false) }
           },
         }),
         h('button', {
@@ -1912,13 +1942,20 @@ window.__ModuleLoader__.load({
           } else {
             onMove(task.id, clamp(drag.origX + dx), Math.max(8, drag.origY + dy))
           }
-        } else {
-          if ((event.ctrlKey || event.metaKey) && onToggleSelect) {
-            suppressClickRef.current = Date.now()
-            onToggleSelect(task.id)
-            return
-          }
-          onOpen()
+        } else if ((event.ctrlKey || event.metaKey) && onToggleSelect) {
+          suppressClickRef.current = Date.now()
+          onToggleSelect(task.id)
+        }
+      }
+
+      function handlePointerCancel(event) {
+        const drag = dragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        dragRef.current = null
+        if (drag.moved) {
+          setDragging(false)
+          onDragEnd()
+          setPosition({ x: clamp(task.x ?? 0), y: task.y ?? 0 })
         }
       }
 
@@ -1946,6 +1983,7 @@ window.__ModuleLoader__.load({
           const cs = getComputedStyle(body)
           if (!measureRef.current) measureRef.current = document.createElement('canvas').getContext('2d')
           const m = measureRef.current
+          if (!m) { setTruncText(source); return }
           m.font = `${cs.fontSize} ${cs.fontFamily}`
           const measure = (s) => m.measureText(s).width
           const availW = Math.max(40, body.clientWidth - 4)
@@ -1998,7 +2036,7 @@ window.__ModuleLoader__.load({
         onPointerDown: handlePointerDown,
         onPointerMove: handlePointerMove,
         onPointerUp: handlePointerUp,
-        onPointerCancel: handlePointerUp,
+        onPointerCancel: handlePointerCancel,
         onMouseEnter: () => { if (onHover) onHover(task.id) },
         onMouseLeave: () => { if (onHover) onHover(null) },
         onContextMenu: (event) => { if (onContextMenu) onContextMenu(event) },
@@ -2039,9 +2077,14 @@ window.__ModuleLoader__.load({
         h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
           renderMarkdown(truncText, query, `nb-${task.id}`)),
-        Object.keys(task.labels || {}).length > 0 ? h('div', { className: 'todo-note-labels' },
-          ...Object.entries(task.labels).slice(0, 3).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k)),
-          Object.keys(task.labels).length > 3 ? h('span', { className: 'todo-label-chip' }, `+${Object.keys(task.labels).length - 3}`) : null) : null,
+        (Object.keys(task.labels || {}).length > 0 || (lag && children && children.length > 0)) ? h('div', { className: 'todo-note-labels' },
+          lag && children && children.length > 0 ? h('span', {
+            key: '__lag',
+            className: 'todo-label-chip lag',
+            title: t('childLag'),
+          }, t('childChip', { done: children.filter((c) => c.status === 'done' || c.status === 'cancelled').length, n: children.length })) : null,
+          ...Object.entries(task.labels || {}).slice(0, 3).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k)),
+          Object.keys(task.labels || {}).length > 3 ? h('span', { className: 'todo-label-chip' }, `+${Object.keys(task.labels || {}).length - 3}`) : null) : null,
         (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
           task.archived
             ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (when ? ' · ' + when : '')
@@ -2067,13 +2110,16 @@ window.__ModuleLoader__.load({
       const kids = (snapshotState.tasks || []).filter((x) => x.parentId === task.id)
       const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
       const kidLag = kids.length > 0 && progRank[task.status] < Math.max(...kids.map((c) => progRank[c.status]))
+      React.useEffect(() => {
+        if (task.planEndAt) setShowEnd(true)
+      }, [task.planEndAt])
       function commitLabels(rows) {
         const obj = {}
         for (const [k, v] of rows) {
           const key = String(k).trim().replace(/\s+/g, '_').replace(/[=:,，]/g, '').slice(0, 40)
           if (key) obj[key] = v
         }
-        void store.update(task.id, { labels: obj })
+        void patch({ labels: obj })
       }
       const labelFocusRef = React.useRef(false)
       const labelsJson = JSON.stringify(task.labels || {})
@@ -2090,7 +2136,7 @@ window.__ModuleLoader__.load({
       const viewBodyRef = React.useRef(null)
       const endRef = React.useRef(null)
       const draftRef = React.useRef(null)
-      draftRef.current = { mode: textMode, title, body }
+      draftRef.current = { mode: textMode, title, body, taskId: task.id, taskTitle: task.title, taskNote: task.note || '', onTouched }
       useFocusTrap(cardRef)
 
       // 收起 / 切换便签时把未提交的文本草稿落盘，避免丢字。
@@ -2099,13 +2145,13 @@ window.__ModuleLoader__.load({
         if (!d || !d.mode) return
         if (d.mode === 'title') {
           const next = d.title.trim() || t('titlePlaceholder')
-          if (next !== task.title) {
-            if (typeof onTouched === 'function') onTouched()
-            void store.update(task.id, { title: next })
+          if (next !== d.taskTitle) {
+            if (typeof d.onTouched === 'function') d.onTouched()
+            void store.update(d.taskId, { title: next })
           }
-        } else if (d.body !== (task.note || '')) {
-          if (typeof onTouched === 'function') onTouched()
-          void store.update(task.id, { note: d.body })
+        } else if (d.body !== d.taskNote) {
+          if (typeof d.onTouched === 'function') d.onTouched()
+          void store.update(d.taskId, { note: d.body })
         }
       }, [])
 
@@ -2117,13 +2163,13 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         const onKey = (event) => {
-          if (event.key !== 'Escape') return
+          if (event.key !== 'Escape' || previewEntry) return
           commitText()
           onClose()
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-      }, [textMode, title, body])
+      }, [textMode, title, body, previewEntry])
 
       React.useEffect(() => {
         if (textMode === 'title' && titleRef.current) {
@@ -2218,6 +2264,14 @@ window.__ModuleLoader__.load({
         const x = clampX(drag.origX + (event.clientX - drag.startX))
         const y = Math.max(8, drag.origY + (event.clientY - drag.startY))
         void store.update(task.id, { x, y })
+      }
+      function handlePointerCancel(event) {
+        const drag = dragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        dragRef.current = null
+        if (!drag.moved) return
+        setDragging(false)
+        setPosition({ x: clampX(task.x ?? 8), y: task.y ?? 8 })
       }
 
       function reducedMotion() {
@@ -2352,11 +2406,11 @@ window.__ModuleLoader__.load({
           }
         },
       },
-        isImagePath(entry.path) ? h(AttachmentThumb, { store, entry, onPreview: setPreviewEntry }) : null,
+        entry.kind !== 'link' && !/^https?:\/\//i.test(entry.path) && isImagePath(entry.path) ? h(AttachmentThumb, { store, entry, onPreview: setPreviewEntry }) : null,
         h('span', { className: 'todo-attach-name' }, entry.name || entry.path),
         h('span', { className: 'todo-attach-path' }, entry.path),
         entry.missing ? h('span', { className: 'todo-attach-warn' }, t('missingFile')) : null,
-        (isImagePath(entry.path) || isMdPath(entry.path) || isTxtPath(entry.path))
+        (entry.kind !== 'link' && !/^https?:\/\//i.test(entry.path) && (isImagePath(entry.path) || isMdPath(entry.path) || isTxtPath(entry.path)))
           ? h('button', {
             type: 'button',
             className: 'todo-attach-remove',
@@ -2383,7 +2437,7 @@ window.__ModuleLoader__.load({
         onPointerDown: (event) => { event.stopPropagation(); handlePointerDown(event) },
         onPointerMove: handlePointerMove,
         onPointerUp: handlePointerUp,
-        onPointerCancel: handlePointerUp,
+        onPointerCancel: handlePointerCancel,
         onContextMenu: (event) => { if (onContextMenu) onContextMenu(event) },
         onClick: (event) => {
           if (Date.now() - suppressClickRef.current < 300) return
@@ -2612,6 +2666,7 @@ window.__ModuleLoader__.load({
         const y = Math.min(menu.y, Math.max(8, window.innerHeight - rect.height - 8))
         node.style.left = `${x}px`
         node.style.top = `${y}px`
+        node.classList.toggle('flip-left', x + rect.width + 220 > window.innerWidth)
         const first = node.querySelector('button')
         if (first) first.focus()
       }, [])
@@ -3101,23 +3156,40 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [bulkK, setBulkK] = React.useState('')
       const [bulkV, setBulkV] = React.useState('')
+      function chunkIds(list, size = 50) {
+        const out = []
+        for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
+        return out
+      }
       async function applyLabels(clear) {
         if (busy) return
         const key = bulkK.trim().replace(/\s+/g, '_').replace(/[=:,，]/g, '').slice(0, 40)
         if (!clear && !key) return
         setBusy(true)
-        const result = await store.bulk(ids, { labels: clear ? {} : { [key]: bulkV } })
+        let updated = 0
+        let err = null
+        for (const batch of chunkIds(ids)) {
+          const result = await store.bulk(batch, { labels: clear ? {} : { [key]: bulkV } })
+          if (result.ok) updated += result.data.updated
+          else { err = requestErrorText(t, result); break }
+        }
         setBusy(false)
-        if (result.ok) onDone(t('bulkDone', { n: result.data.updated }))
-        else onDone(null, requestErrorText(t, result))
+        if (!err) onDone(t('bulkDone', { n: updated }))
+        else onDone(null, err)
       }
       async function applyPatch(patch) {
         if (busy) return
         setBusy(true)
-        const result = await store.bulk(ids, patch)
+        let updated = 0
+        let err = null
+        for (const batch of chunkIds(ids)) {
+          const result = await store.bulk(batch, patch)
+          if (result.ok) updated += result.data.updated
+          else { err = requestErrorText(t, result); break }
+        }
         setBusy(false)
-        if (result.ok) onDone(t('bulkDone', { n: result.data.updated }))
-        else onDone(null, requestErrorText(t, result))
+        if (!err) onDone(t('bulkDone', { n: updated }))
+        else onDone(null, err)
       }
       async function del() {
         if (busy) return
@@ -3134,10 +3206,16 @@ window.__ModuleLoader__.load({
       async function arch() {
         if (busy) return
         setBusy(true)
-        const result = archivedView ? await store.unarchive(ids) : await store.archive(ids)
+        let count = 0
+        let err = null
+        for (const batch of chunkIds(ids)) {
+          const result = archivedView ? await store.unarchive(batch) : await store.archive(batch)
+          if (result.ok) count += result.data.count
+          else { err = requestErrorText(t, result); break }
+        }
         setBusy(false)
-        if (result.ok) { onDone(t('bulkArchived', { n: result.data.count })); onClear() }
-        else onDone(null, requestErrorText(t, result))
+        if (!err) { onDone(t('bulkArchived', { n: count })); onClear() }
+        else onDone(null, err)
       }
       return h('div', { className: 'todo-bulkbar', role: 'toolbar', 'aria-label': t('selectedN', { n: ids.length }) },
         h('span', { className: 'n' }, t('selectedN', { n: ids.length })),
@@ -3240,10 +3318,11 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom, onPinCard, forcePin, isTour }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom, onPinCard, forcePin, isTour, tour, onCycleTour }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
+      const cleanupDragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
       // 松手后到新锚点回来之间，继续维持位移，避免「先弹回原处再跳过去」的闪烁
       const [flushing, setFlushing] = React.useState(null)
@@ -3251,8 +3330,14 @@ window.__ModuleLoader__.load({
       const len = items.length
       const idx = ((index % len) + len) % len
       const top = items[idx]
+      const topKids = getChildren ? getChildren(top.id) : []
+      const tourActive = Boolean(tour && tour.parentId === top.id && topKids.length > 0)
+      const shownTop = tourActive ? ([top, ...topKids][tour.index] || top) : top
       const anchor = anchorProp || { x: items[0].x ?? 24, y: items[0].y ?? 24 }
       anchorRef.current = anchor
+      React.useEffect(() => () => {
+        if (cleanupDragRef.current) cleanupDragRef.current()
+      }, [])
       React.useEffect(() => {
         if (!flushing) return undefined
         if (Math.round(anchor.x) === flushing.targetX && Math.round(anchor.y) === flushing.targetY) {
@@ -3265,9 +3350,18 @@ window.__ModuleLoader__.load({
       function pilePointerDown(event) {
         if (!draggingEnabled || event.button !== 0) return
         if (event.target.closest('input,select,textarea,button')) return
+        if (cleanupDragRef.current) cleanupDragRef.current()
+        const startId = event.pointerId
         const d = { sx: event.clientX, sy: event.clientY, dx: 0, dy: 0, active: false }
         dragRef.current = d
+        const detach = () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', cancel)
+          cleanupDragRef.current = null
+        }
         const move = (e) => {
+          if (e.pointerId !== undefined && startId !== undefined && e.pointerId !== startId) return
           d.dx = e.clientX - d.sx
           d.dy = e.clientY - d.sy
           if (!d.active && Math.hypot(d.dx, d.dy) > 4) {
@@ -3276,10 +3370,15 @@ window.__ModuleLoader__.load({
           }
           if (d.active) setDrag({ dx: d.dx, dy: d.dy })
         }
-        const up = () => {
-          window.removeEventListener('pointermove', move)
-          window.removeEventListener('pointerup', up)
-          window.removeEventListener('pointercancel', up)
+        const cancel = (e) => {
+          if (e && e.pointerId !== undefined && startId !== undefined && e.pointerId !== startId) return
+          detach()
+          dragRef.current = null
+          setDrag(null)
+        }
+        const up = (e) => {
+          if (e && e.pointerId !== undefined && startId !== undefined && e.pointerId !== startId) return
+          detach()
           dragRef.current = null
           setDrag(null)
           if (d.active) {
@@ -3287,13 +3386,16 @@ window.__ModuleLoader__.load({
             const rdx = Math.round(d.dx)
             const rdy = Math.round(d.dy)
             const from = anchorRef.current || { x: 24, y: 24 }
-            setFlushing({ dx: rdx, dy: rdy, targetX: Math.round(from.x + rdx), targetY: Math.round(from.y + rdy) })
+            const targetX = Math.max(0, Math.round(from.x + rdx))
+            const targetY = Math.max(0, Math.round(from.y + rdy))
+            setFlushing({ dx: targetX - Math.round(from.x), dy: targetY - Math.round(from.y), targetX, targetY })
             if (onMovePile) onMovePile(pileKey || status, rdx, rdy)
           }
         }
+        cleanupDragRef.current = detach
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
-        window.addEventListener('pointercancel', up)
+        window.addEventListener('pointercancel', cancel)
       }
       React.useEffect(() => {
         const node = ref.current
@@ -3301,11 +3403,13 @@ window.__ModuleLoader__.load({
         const onWheel = (event) => {
           if (event.target.closest('input,select,textarea')) return
           event.preventDefault()
-          onCycle(event.deltaY > 0 ? 1 : -1)
+          const dir = event.deltaY > 0 ? 1 : -1
+          if (tourActive && onCycleTour) onCycleTour(dir)
+          else onCycle(dir)
         }
         node.addEventListener('wheel', onWheel, { passive: false })
         return () => node.removeEventListener('wheel', onWheel)
-      }, [onCycle])
+      }, [onCycle, tourActive, onCycleTour])
       const backs = [items[(idx + 1) % len], items[(idx + 2) % len]].filter((task, i, arr) => task && task.id !== top.id && arr.findIndex((x) => x && x.id === task.id) === i)
       return h('div', {
         ref,
@@ -3339,26 +3443,28 @@ window.__ModuleLoader__.load({
         })),
         h('div', { className: 'todo-pile-top' },
           h(NoteCard, {
-            task: { ...top, x: 0, y: 0, hidden: false },
+            task: { ...shownTop, x: 0, y: 0, hidden: false },
             sideBadge: len > 1 ? `${idx + 1}/${len}` : null,
             sideStatus: status,
             t,
             canvasWidth,
             draggingEnabled: false,
             noAnim: true,
-            suppressed: editingId === top.id,
-            children: getChildren(top.id),
-            onPin: onPinCard,
-            forcePin,
-            lag: getLag(top),
+            tourCard: tourActive,
+            cornerBadge: tourActive && tour.index > 0 ? `${tour.index}/${topKids.length}` : null,
+            suppressed: editingId === shownTop.id,
+            children: getChildren(shownTop.id),
+            onPin: tourActive && onCycleTour ? () => onCycleTour(1) : onPinCard,
+            forcePin: forcePin || tourActive,
+            lag: getLag(shownTop),
             onHover: onCardHover,
-            removing: removingIds.includes(top.id),
+            removing: removingIds.includes(shownTop.id),
             query,
-            selected: selectedIds.includes(top.id),
-            onToggleSelect: () => onToggleSelect(top.id),
+            selected: selectedIds.includes(shownTop.id),
+            onToggleSelect: () => onToggleSelect(shownTop.id),
             onDropStatus: () => {},
-            onOpen: () => { if (Date.now() - suppressClickRef.current < 300) return; onOpen(top.id) },
-            onContextMenu: (event) => onContextMenu(event, top.id),
+            onOpen: () => { if (Date.now() - suppressClickRef.current < 300) return; onOpen(shownTop.id) },
+            onContextMenu: (event) => onContextMenu(event, shownTop.id),
             onMove: () => {},
             onDragY: () => {},
             onDragStart: () => {},
@@ -3409,6 +3515,7 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('mousemove', hide)
       }, [searchTip])
       React.useEffect(() => { if (query) setSearchTip(false) }, [query])
+      const rootRef = React.useRef(null)
       const searchRef = React.useRef(null)
       const scrollRef = React.useRef(null)
       const pointerY = React.useRef(null)
@@ -3417,37 +3524,41 @@ window.__ModuleLoader__.load({
       const draftTouchedRef = React.useRef(false)
       const prevEditingRef = React.useRef(null)
 
-      // 草稿便签（双击/新建产生）若关闭时没有任何编辑/选项操作，自动取消创建。
+      // 草稿便签（双击/新建产生）若关闭时没有任何编辑/选项操作，自动取消创建（不污染撤销栈）。
       React.useEffect(() => {
         const prev = prevEditingRef.current
         prevEditingRef.current = editingId
         if (prev && draftRef.current === prev && !draftTouchedRef.current) {
           draftRef.current = null
-          void store.remove(prev).then((result) => {
+          void store.discardDraft(prev).then((result) => {
             if (result.ok) setNotice({ kind: 'ok', text: t('draftCancelled') })
           })
         }
       }, [editingId])
 
-      // 大墙性能：只渲染视口附近（上下各留一屏余量）的便签。
+      // 大墙性能：只渲染视口附近（上下各留一屏余量）的便签；切回墙视图时重新绑定滚动监听。
       React.useEffect(() => {
+        if (view !== 'wall') return undefined
         const node = scrollRef.current
         if (!node) return undefined
         let raf = null
         const measure = () => {
           raf = null
-          setViewport({ top: node.scrollTop, height: node.clientHeight })
+          setViewport({ top: node.scrollTop, height: node.clientHeight || 800 })
         }
         const onScroll = () => { if (raf === null) raf = requestAnimationFrame(measure) }
         measure()
         node.addEventListener('scroll', onScroll, { passive: true })
         window.addEventListener('resize', onScroll)
+        const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onScroll) : null
+        if (ro) ro.observe(node)
         return () => {
           node.removeEventListener('scroll', onScroll)
           window.removeEventListener('resize', onScroll)
+          if (ro) ro.disconnect()
           if (raf !== null) cancelAnimationFrame(raf)
         }
-      }, [])
+      }, [view])
 
       React.useEffect(() => {
         if (!notice) return undefined
@@ -3470,7 +3581,6 @@ window.__ModuleLoader__.load({
       const tasks = snapshot.tasks
       const parsed = parseQuery(query)
       const freeText = parsed.text
-      const isArchived = (task) => task.status === 'done' || task.status === 'cancelled'
       const inArchiveScope = (task) => (showArchived ? task.archived === true : task.archived !== true)
       const matchWorkspace = (task) => {
         if (!parsed.workspace) return true
@@ -3504,11 +3614,6 @@ window.__ModuleLoader__.load({
       })
       const visibleIds = new Set(byFilter.map((task) => task.id))
       const archivedCount = tasks.filter((task) => task.archived === true).length
-      const renderTasks = tasks.filter((task) => {
-        if (!inArchiveScope(task)) return false
-        const y = task.y ?? 0
-        return y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
-      })
 
       const scopeTasks = tasks.filter((task) => inArchiveScope(task) && !task.parentId)
       const counts = { all: scopeTasks.length }
@@ -3519,14 +3624,22 @@ window.__ModuleLoader__.load({
       const [canvasWidth, setCanvasWidth] = React.useState(900)
 
       React.useEffect(() => {
+        const node = scrollRef.current || rootRef.current
         const measure = () => {
-          const width = scrollRef.current ? scrollRef.current.clientWidth : 900
-          setCanvasWidth(Math.max(320, width))
+          const width = scrollRef.current
+            ? scrollRef.current.clientWidth
+            : (rootRef.current ? rootRef.current.clientWidth : 900)
+          setCanvasWidth(Math.max(320, width || 900))
         }
         measure()
         window.addEventListener('resize', measure)
-        return () => window.removeEventListener('resize', measure)
-      }, [])
+        const ro = node && typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+        if (ro) ro.observe(node)
+        return () => {
+          window.removeEventListener('resize', measure)
+          if (ro) ro.disconnect()
+        }
+      }, [view])
 
       // 非「全部」筛选：紧凑自动布局（从顶部排，不留空白）；「全部」：恢复自定义坐标。
       const autoLayout = filter !== 'all'
@@ -3543,16 +3656,12 @@ window.__ModuleLoader__.load({
       } else {
         for (const task of filteredSorted) displayPos[task.id] = { x: task.x ?? 24, y: task.y ?? 24 }
       }
-      const pileAnchor = {}
-      for (const s of ['planned', 'done', 'cancelled']) {
-        const first = filteredSorted.find((x) => x.status === s)
-        if (first) pileAnchor[s] = displayPos[first.id]
-      }
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
+      const wallAll = filteredSorted.filter((x) => !x.parentId)
       const wallSorted = sortedVisible.filter((x) => !x.parentId)
-      // 组合模式下「进行中」的卡是单独铺开的零散卡；分堆必须排除它们，否则同一张卡既在堆里又单独出现（拖一堆会带走别的卡）
-      const pileSource = stackMode ? wallSorted.filter((x) => x.status !== 'active') : wallSorted
+      // 组合模式先对全部非子任务、非「进行中」卡分堆，再按堆锚点做视口裁剪；避免视口外的同组卡丢失或拖堆漏移
+      const pileSource = stackMode ? wallAll.filter((x) => x.status !== 'active') : []
       const pileGroups = stackMode
         ? (() => {
           const buckets = new Map()
@@ -3575,21 +3684,6 @@ window.__ModuleLoader__.load({
           }))
         })()
         : []
-      function pileMove(key, dx, dy) {
-        const g = pileGroups.find((x) => x.key === key)
-        if (!g) return
-        const from = g.anchor || { x: 24, y: 24 }
-        const nx = Math.max(0, Math.round(from.x + dx))
-        const ny = Math.max(0, Math.round(from.y + dy))
-        const shiftX = nx - from.x
-        const shiftY = ny - from.y
-        // 每张卡按「自己原坐标 + 同一个位移」平移：组内相对位不变，锚点正好落在 nx/ny，散开模式也不会被压成一摞
-        void store.arrange(g.items.map((t) => ({
-          id: t.id,
-          x: Math.max(0, Math.round((t.x ?? 24) + shiftX)),
-          y: Math.max(0, Math.round((t.y ?? 24) + shiftY)),
-        })))
-      }
       if (pileGroups.length > 0) {
         const cols = Math.max(1, Math.floor((canvasWidth - 48 + 28) / (NOTE_W + 28)))
         pileGroups.forEach((g, i) => {
@@ -3603,6 +3697,22 @@ window.__ModuleLoader__.load({
             ? { x: 24 + (i % cols) * (NOTE_W + 28), y: 24 + Math.floor(i / cols) * (NOTE_H + 28) }
             : stored
         })
+      }
+      const visiblePileGroups = pileGroups.filter((g) => inViewport(g.anchor.y))
+      function pileMove(key, dx, dy) {
+        const g = pileGroups.find((x) => x.key === key)
+        if (!g) return
+        const from = g.anchor || { x: 24, y: 24 }
+        const nx = Math.max(0, Math.round(from.x + dx))
+        const ny = Math.max(0, Math.round(from.y + dy))
+        const minX = Math.min(...g.items.map((t) => t.x ?? 24))
+        const minY = Math.min(...g.items.map((t) => t.y ?? 24))
+        // 按组内相对偏移整体挪到新锚点：兼容首次从网格槽位拖动的 untouched 堆，也保留散开时的组内相对布局
+        void store.arrange(g.items.map((t) => ({
+          id: t.id,
+          x: Math.max(0, Math.round(nx + ((t.x ?? 24) - minX))),
+          y: Math.max(0, Math.round(ny + ((t.y ?? 24) - minY))),
+        })))
       }
       const looseCards = stackMode ? wallSorted.filter((x) => x.status === 'active') : wallSorted
       const childrenOf = (id) => tasks.filter((x) => x.parentId === id)
@@ -3631,6 +3741,7 @@ window.__ModuleLoader__.load({
         ...(autoLayout
           ? filteredSorted.map((task) => displayPos[task.id].y + NOTE_H + 56)
           : tasks.map((task) => (task.y ?? 0) + NOTE_H + 56)),
+        ...pileGroups.map((g) => g.anchor.y + NOTE_H + 56),
         360,
       )
 
@@ -3781,7 +3892,7 @@ window.__ModuleLoader__.load({
       actionsRef.current = { createNote, removeNote, arrange }
       React.useEffect(() => {
         const onKey = (event) => {
-          const root = scrollRef.current && scrollRef.current.closest('.todo-root')
+          const root = rootRef.current
           if (!root || root.getBoundingClientRect().width === 0) return
           const el = event.target
           const tag = el && el.tagName
@@ -3848,26 +3959,30 @@ window.__ModuleLoader__.load({
         setClosing(false)
         setEditingId(null)
       }
-      /** 草稿未做任何编辑/选项操作 → 取消创建。需要在清空 draftRef 之前调用。 */
+      /** 草稿未做任何编辑/选项操作 → 取消创建（不污染撤销栈）。需要在清空 draftRef 之前调用。 */
       function maybeCancelDraft() {
         const id = draftRef.current
         if (id && !draftTouchedRef.current) {
           draftRef.current = null
-          void store.remove(id).then((result) => {
+          void store.discardDraft(id).then((result) => {
             if (result.ok) setNotice({ kind: 'ok', text: t('draftCancelled') })
           })
         }
       }
       /** 删除：先播小卡缩淡出，再真正移除（进回收站，可撤销）。 */
       function removeNote(id) {
-        if (removingIds.includes(id)) return
-        setRemovingIds(removingIds.concat(id))
+        if (draftRef.current === id) draftRef.current = null
+        setRemovingIds((list) => (list.includes(id) ? list : list.concat(id)))
         setTimeout(() => {
           void store.remove(id).then((result) => {
             if (result.ok) setNotice({ kind: 'ok', text: t('removed'), undo: id })
           })
           setRemovingIds((list) => list.filter((item) => item !== id))
-          if (editingId === id) finishClose()
+          setEditingId((cur) => {
+            if (cur !== id) return cur
+            setClosing(false)
+            return null
+          })
         }, 170)
       }
 
@@ -3894,7 +4009,8 @@ window.__ModuleLoader__.load({
         if (editingId !== null) return
         const width = canvasWidth - 48
         const columns = Math.max(1, Math.floor((width + GAP) / (NOTE_W + GAP)))
-        const ordered = tasks.slice().sort(compareStatusThenRecent)
+        const ordered = tasks.filter((task) => !task.archived && !task.parentId).sort(compareStatusThenRecent)
+        if (ordered.length === 0) return
         const positions = ordered.map((task, index) => ({
           id: task.id,
           x: 24 + (index % columns) * (NOTE_W + GAP),
@@ -4046,7 +4162,7 @@ window.__ModuleLoader__.load({
             onDragStart: beginDragScroll,
             onDragEnd: endDragScroll,
           }))),
-          ...pileGroups.map((g) => h(NotePile, {
+          ...visiblePileGroups.map((g) => h(NotePile, {
             key: `pile-${g.key}`,
             status: g.status,
             pileKey: g.key,
@@ -4068,6 +4184,8 @@ window.__ModuleLoader__.load({
             getLag: lagOf,
             onCardHover: setHoverCard,
             onPinCard: (id) => setTour({ parentId: id, index: 1 }),
+            tour,
+            onCycleTour: cycleTour,
             onMovePile: pileMove,
             onHover: setHoverPile,
             draggingEnabled: editingId === null && !autoLayout,
@@ -4128,8 +4246,7 @@ window.__ModuleLoader__.load({
           onClick: () => setSettingsOpen(true),
         }, h('span', { className: 'dot' }), snapshot.config.llmTools === true ? t('llmBadgeOn') : t('llmBadgeOff')))
 
-      return h('div', { className: 'todo-root' },
-        h('style', null, CSS),
+      return h('div', { ref: rootRef, className: 'todo-root' },
         topbar,
         notice
           ? h('p', {
@@ -4337,7 +4454,8 @@ window.__ModuleLoader__.load({
           const ms = overdue > 0
             ? Math.max(1, Number(cfg.overdueMin) || 10) * 60000
             : Math.max(1, Number(cfg.soonMin) || 30) * 60000
-          showBubble({ kind: 'due', soon, overdue, ...pos }, ms)
+          const leadMin = Math.max(1, Number(cfg.leadMinutes) || 60)
+          showBubble({ kind: 'due', soon, overdue, leadMin, ...pos }, ms)
         }
         const cfg0 = { checkMin: 5, ...((WALL_STORE.getSnapshot().config || {}).remind || {}) }
         first = setTimeout(check, 9000)
@@ -4377,13 +4495,18 @@ window.__ModuleLoader__.load({
         if (typeof props.open === 'function') props.open(props.sid)
       }
 
+      const leadLabel = (min) => {
+        const isZh = t('nav') === '便签墙'
+        if (min % 60 === 0) return isZh ? `${min / 60} 小时` : `${min / 60}h`
+        return isZh ? `${min} 分钟` : `${min}m`
+      }
       const bubbleText = !bubble ? ''
         : bubble.kind === 'due'
           ? (bubble.overdue > 0 && bubble.soon > 0
-            ? t('dueBoth', { o: bubble.overdue, s: bubble.soon })
+            ? t('dueBoth', { o: bubble.overdue, s: bubble.soon, lead: leadLabel(bubble.leadMin || 60) })
             : bubble.overdue > 0
               ? t('dueOverdue', { n: bubble.overdue })
-              : t('dueSoon', { n: bubble.soon }))
+              : t('dueSoon', { n: bubble.soon, lead: leadLabel(bubble.leadMin || 60) }))
           : t('bubblePending', { n: bubble.n })
 
       const bubbleNode = bubble ? h('div', {
@@ -4449,7 +4572,6 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'todo-general-row' },
-        h('style', null, CSS),
         h('div', { className: 'todo-general-copy' },
           h('div', { className: 'todo-general-title' }, t('llmTitle')),
           h('div', { className: 'todo-general-desc' }, t('llmHelp')),

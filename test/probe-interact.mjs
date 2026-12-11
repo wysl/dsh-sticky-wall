@@ -153,7 +153,7 @@ try {
   await flush()
   console.log('STACK_TOGGLED piles=', qa('.todo-pile').length)
   const rootEl = q('.todo-root')
-  if (rootEl) {
+  if (rootEl && process.env.DUMP_HTML === '1') {
     const cssSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     const a = cssSrc.indexOf('const CSS = `')
     const b = cssSrc.indexOf('`', a + 13)
@@ -244,7 +244,7 @@ try {
   click(buttonByText('列表'))
   await flush()
   const listEl = q('.todo-listview')
-  if (listEl) {
+  if (listEl && process.env.DUMP_HTML === '1') {
     const cssSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     const a = cssSrc.indexOf('const CSS = `')
     const b = cssSrc.indexOf('`', a + 13)

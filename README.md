@@ -4,7 +4,7 @@
 
 > **出处 / Attribution**：本仓库为独立维护版，fork 自 [xia-sc/dsh-todo](https://github.com/xia-sc/dsh-todo)（MIT）。依 MIT 要求保留原版权声明与许可文本（见 [LICENSE](LICENSE)，含 `Copyright (c) 2026 xia-sc`）；本仓库的修改与新增同样以 MIT 发布（`Copyright (c) 2026 wysl`）。与原仓库已无 fork 网络关系，上游更新不会自动同步。
 
-把 TODO 当成便签贴在墙上：点会话标题栏右上的便签按钮，或右栏「开始」引导列表里的「便签墙」卡片，在**右侧栏**新开一个便签墙标签（不占用主对话区）；便签可以拖到墙上任意位置，点一下原地展开编辑。状态只是便签里的一个字段，不是分区。工作区、起止时间、文档附件都是可选字段，留空就是一张普通便签。开启设置后，LLM 可以按需加载工具，读取和改写同一堵墙。
+把 TODO 当成便签贴在墙上：点会话标题栏右上的便签按钮，或右栏「开始」引导列表里的「便签墙」卡片，在**右侧栏**新开一个便签墙标签（不占用主对话区）；便签可以拖到墙上任意位置，双击原地展开编辑。状态只是便签里的一个字段，不是分区。工作区、起止时间、文档附件都是可选字段，留空就是一张普通便签。开启设置后，LLM 可以按需加载工具，读取和改写同一堵墙。
 
 ## 预览
 
@@ -111,52 +111,54 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-sticky-wal
 
 工具**默认不注册**。开关在「设置 → 通用」或便签墙底部的 LLM 状态按钮里，值保存在 `%DSH_HOME%\dsh-todo\config.json` 的 `llmTools`（默认 `false`）。
 
-开启后并不是一口气塞进十七个工具，而是**按需加载**：
+开启后并不是一口气塞进十八个工具，而是**按需加载**：
 
 1. 模型先只看到 `todo_load_tools` 一个入口（描述里说明它能加载什么）。
-2. 模型调用一次，十七个墙工具才注册进**当前 agent 的作用域**，从下一步起可见可调用。子 agent 要各自加载。
+2. 模型调用一次，十八个墙工具才注册进**当前 agent 的作用域**，从下一步起可见可调用。子 agent 要各自加载。
 3. 关掉开关：入口和已经加载的工具一起撤销；重新开启后需要模型再次调用入口。
 
 | 工具 | 作用 | 主要参数 |
 | --- | --- | --- |
-| `todo_load_tools` | 按需加载入口：把下面十七个工具加载到当前 agent | 无 |
-| `todo_list` | 查看工具区（便签墙）内待完成的任务：默认只返回「规划中 + 进行中」且**排除归档**，只读；`includeBody` 读全文与附件 id，`offset` 翻页，`archived` 控制归档范围 | `status`（`pending`/`planned`/`active`/`done`/`cancelled`/`all`）、`workspace`（工作区 id 或标题片段）、`query`、`limit`（1–50，默认 20）、`offset`、`includeBody`、`archived`（`exclude` 默认/`only` 归档区/`include` 混合且标记 `<状态> -> archived`） |
-| `todo_create` | 新建一张便签：只有标题必填，其余可选；**省略工作区时自动关联当前会话工作区**；默认「规划中」，自动落网格位。不要直接改存储文件 | `title`（必填）、`note`、`status`、`workspaceId`（省略=自动关联）、`planStartAt`、`planEndAt`、`attachments` |
-| `todo_update` | 修改一张便签：标题、正文、四状态、工作区、起止时间、附件增删；`clear` 可清空可选字段 | `id`（必填）、`title`、`note`、`status`、`workspaceId`、`planStartAt`、`planEndAt`、`clear`、`addAttachments`、`removeAttachments` |
-| `todo_split` | 拆解：把一张便签拆成多张子便签，保留父子关系，子便签默认「规划中」并继承父便签的工作区 | `id`（必填）、`subtasks`（1–12 个标题）、`note`、`status`（`planned`/`active`）、`markParentActive`、`inheritWorkspace` |
+| `todo_load_tools` | 按需加载入口：把下面十八个工具加载到当前 agent | 无 |
+| `todo_list` | 查看工具区（便签墙）内待完成的任务：默认只返回「规划中 + 进行中」且**排除归档**，只读；`includeBody` 读全文与附件 id，`offset` 翻页，`archived` 控制归档范围，`label` 按标签过滤 | `status`（`pending`/`planned`/`active`/`done`/`cancelled`/`all`）、`workspace`（工作区 id 或标题片段）、`query`、`label`（`k=v` / `k=前缀/` / `k`）、`limit`（1–50，默认 20）、`offset`、`includeBody`、`archived`（`exclude` 默认/`only` 归档区/`include` 混合且标记 `<状态> -> archived`） |
+| `todo_create` | 新建一张便签：只有标题必填，其余可选；**省略工作区时自动关联当前会话工作区**；默认「规划中」，自动落网格位。不要直接改存储文件 | `title`（必填）、`note`、`status`、`workspaceId`（省略=自动关联）、`planStartAt`、`planEndAt`、`attachments`、`labels` |
+| `todo_update` | 修改一张便签：标题、正文、四状态、工作区、起止时间、附件增删、标签；`clear` 可清空可选字段 | `id`（必填）、`title`、`note`、`status`、`workspaceId`、`planStartAt`、`planEndAt`、`clear`、`addAttachments`、`removeAttachments`、`labels` |
+| `todo_split` | 拆解：把一张便签拆成多张子便签，保留父子关系，子便签默认继承父状态与父工作区 | `id`（必填）、`subtasks`（1–12 个标题）、`note`、`status`（`planned`/`active`/`done`/`cancelled`）、`markParentActive`、`inheritWorkspace` |
 | `todo_delete` | 删除一张便签进**回收站**（可 `todo_restore` 或面板回收站恢复；保留最近 50 条）；子便签不连带删除、只解除父子关系 | `id`（必填） |
 | `todo_restore` | 从回收站恢复一张便签回墙 | `id`（必填） |
-| `todo_bulk_update` | 批量改状态/纸色/工作区/起止时间（≤50 张），一次落盘 | `ids`（必填）、`status`、`color`、`workspaceId`、`planStartAt`、`planEndAt` |
-| `todo_arrange` | 把整墙按「状态→最近修改」码成网格 | `columns`（1–12，默认 4） |
+| `todo_bulk_update` | 批量改状态/纸色/工作区/起止时间/标签（≤50 张），一次落盘 | `ids`（必填）、`status`、`color`、`workspaceId`、`planStartAt`、`planEndAt`、`labels` |
+| `todo_arrange` | 把活跃墙主便签按「状态→最近修改」码成网格 | `columns`（1–12，默认 4） |
 | `todo_archive` | 归档（独立于状态）：移出活跃墙进入归档区 | `ids`（必填，1–50） |
 | `todo_unarchive` | 取消归档：回到活跃墙，状态不变 | `ids`（必填，1–50） |
 | `todo_trash` | 查看回收站（可恢复） | 无 |
 | `todo_empty_trash` | 清空回收站（不可逆，需 `confirm:true`） | `confirm` |
-| `todo_export` | 整墙导出 json/md/csv 文本 | `format` |
-| `todo_import` | 导入 notes（merge/replace；replace 需 `confirm:true`） | `mode`、`tasks` 或 `content`、`confirm` |
+| `todo_export` | 整墙导出 json/md/csv 文本（json 含 `labelDefs`） | `format` |
+| `todo_import` | 导入 notes（merge/replace；replace 需 `confirm:true`，支持保留 `labelDefs`） | `mode`、`tasks` 或 `content`、`labelDefs`、`confirm` |
 | `todo_stats` | 概览计数（状态/归档/逾期/临期/回收站） | 无 |
 | `todo_duplicate` | 复制便签（附件/时间/工作区同带，落位偏移） | `id` |
 | `todo_postpone` | 预计结束时间后推 N 天 | `id`、`days`（1–365，默认 1） |
+| `todo_labels` | 查看标签注册表（`defs`）与当前在用键值计数（`inUse`） | 无 |
 
-- **开启后**：只注册 `todo_load_tools`；调用后十七个工具进入当前 agent 作用域，面板与工具调用同一套 operations。
+- **开启后**：只注册 `todo_load_tools`；调用后十八个工具进入当前 agent 作用域，面板与工具调用同一套 operations。
 - **关闭时**：注册被撤销（包括已加载到各 agent 的工具），工具不出现在工具表里，模型既看不到也无法调用；已创建的便签不受影响。切换立即生效，不需要重启。
-- 便签的摆放位置与纸色由面板维护；LLM 工具不修改这两个字段。
+- 单个便签的自由拖拽定位由面板维护；LLM 可通过 `todo_arrange` 整墙码齐网格、通过 `todo_bulk_update` 批量修改纸色。
 
 ## 数据位置
 
 | 文件 | 内容 |
 | --- | --- |
-| `%DSH_HOME%\dsh-todo\tasks.json` | `{ "version": 1, "tasks": [...] }`，原子写入（临时文件 + 改名） |
+| `%DSH_HOME%\dsh-todo\tasks.json` | `{ "version": 1, "tasks": [...] }`，原子写入（独立临时文件 + 改名） |
+| `%DSH_HOME%\dsh-todo\trash.json` | `{ "version": 1, "items": [...] }`，回收站（最多保留最近 50 条） |
 | `%DSH_HOME%\dsh-todo\config.json` | `{ "llmTools": false, "remind": {...}, "labelDefs": {...} }` |
 
-`tasks.json` 手改坏时不会静默覆盖：原文件改名为 `tasks.json.corrupt-<时间戳>.json` 留档，再从空清单开始。旧数据缺少 `x`/`y`/`color` 时会在载入时补网格位置、默认米黄纸并回写。
+`tasks.json` / `trash.json` 手改坏时不会静默覆盖：原文件改名为 `*.corrupt-<时间戳>.json` 留档，再从空清单开始。旧数据缺少 `x`/`y`/`color` 时会在载入时补网格位置、默认米黄纸并回写。
 
 文件被外部改动（手改、别的进程写入）时，面板和工具在下一次读写前会按 mtime+size 察觉并自动重载，不需要重启 DSH；回写也不会盖掉外部改动。即便如此，新建便签仍请走面板或 `todo_create`，不要直接写存储文件。
 
 ## 限制
 
-- 便签墙面板通过 Web GUI 自身的 HTTP 载体（`webServer`）读写数据，路由前缀 `/dsh-todo/api`。0.2.3+ 的每条路由都要求登录（`auth: 'required'`）；DSH 0.2.2-rc.5 的 `webServer` 不识别该字段，面板 API 没有登录门禁，仅适合本机回环使用。没有 `webServer` 的宿主（例如纯 CLI）里，agent 工具照常工作，只是没有面板。
-- 便签纸是刻意的暖色纸板（六种固定纸色 + 纸面墨色），浅色和深色主题下都保持便签观感；界面壳层仍只用宿主主题 token。
+- 便签墙面板通过 Web GUI 自身的 HTTP 载体（`webServer`）读写数据，路由前缀 `/dsh-todo/api`。0.2.3+ 的每条路由都要求登录（`auth: 'required'`）；DSH 0.2.2-rc.5 的 `webServer` 不识别该字段，面板 API 没有登录门禁，仅适合本机回环使用（所有写接口要求 `Content-Type: application/json`，`/open` 与 `/file` 仅限已登记附件且禁止直接启动可执行脚本）。没有 `webServer` 的宿主（例如纯 CLI）里，agent 工具照常工作，只是没有面板。
+- 便签纸是刻意的暖色纸板（十一种固定纸色 + 纸面墨色），浅色和深色主题下都保持便签观感；界面壳层仍只用宿主主题 token。
 - 附件是引用，不复制文件；删除原文件后附件行会标记「文件不存在」。
 - 拖动用 pointer 事件实现，桌面鼠标与触屏都能拖；触屏上便签正文内部的触摸滚动会被拖动手势占用。
 - 插件卸载不会删除 `%DSH_HOME%\dsh-todo\` 下的数据。
@@ -166,12 +168,12 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-sticky-wal
 | 需求 | 落地 |
 | --- | --- |
 | 1 任务可关联工作区 | `workspaceId`（可选）+ 编辑态「更多字段」里的工作区下拉 |
-| 2 四种状态 | `planned`/`active`/`done`/`cancelled`，便签上的状态小标签 + 编辑态状态分段按钮，校验拒绝其他值 |
+| 2 四种状态 | `planned`/`active`/`done`/`cancelled`，左缘状态书签 + 编辑态状态分段按钮，校验拒绝其他值 |
 | 3 计划开始与预计结束时间 | `planStartAt`/`planEndAt`（可选），便签底部一行时间；编辑态填开始，结束按需添加/清除 |
-| 4 文档附件 | `attachments`（可选），编辑态「更多字段」里增删、缺失标记 |
-| 7 LLM 工具 + 开关 | `todo_load_tools` 按需加载入口 + `todo_list`/`todo_create`/`todo_update`/`todo_split`；`llmTools` 默认 `false`，设置 → 通用里开启，关闭时连入口一起撤销 |
-| 便签墙形态 | 自由摆放的暖色便签、纸色预选、原地展开编辑、整理、搜索与状态筛选 |
-| 可选字段留空 | 仅标题必填；全空即普通便签，墙上只有标题、正文和状态标签，创建不做前置校验 |
+| 4 文档附件 | `attachments`（可选），编辑态「更多字段」里增删、缺失标记、图片/文本预览与系统默认程序打开 |
+| 5 LLM 工具 + 开关 | `todo_load_tools` 按需加载入口 + 十八个墙工具；`llmTools` 默认 `false`，设置 → 通用里开启，关闭时连入口一起撤销 |
+| 便签墙形态 | 自由摆放的暖色便签、十一种纸色预选、原地展开编辑、列表/组合视图、整理、搜索与状态/标签筛选 |
+| 可选字段留空 | 仅标题必填；全空即普通便签，墙上只有标题、正文和状态书签，创建不做前置校验 |
 | 开关默认关闭 | `config.json` 默认 `{"llmTools": false}`，工具默认不注册，底部显示「LLM 工具默认关闭」 |
 
 ## 许可证

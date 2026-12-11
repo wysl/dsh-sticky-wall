@@ -64,7 +64,7 @@ sandbox.window.__ModuleLoader__ = { load: ({ factory }) => { mod = factory((name
 }) } }
 sandbox.globalThis = sandbox
 vm.createContext(sandbox)
-const src = fs.readFileSync('C:/Users/Wysl/Documents/local/repo/dsh-sticky-wall/client.js', 'utf8')
+const src = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 vm.runInContext(src, sandbox, { filename: 'client.js' })
 if (!mod) { console.error('FAIL: module not loaded'); process.exit(1) }
 
