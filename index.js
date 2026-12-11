@@ -19,7 +19,7 @@ import { registerRoutes } from './routes.js'
 export const name = '@wysl/dsh-sticky-wall'
 export const inject = ['tools']
 
-let PLUGIN_VERSION = '0.2.1'
+let PLUGIN_VERSION = '0.3.0'
 try {
   const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
   if (pkg && typeof pkg.version === 'string' && pkg.version) PLUGIN_VERSION = pkg.version

@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.3.0
+
+安全加固、后端与前端修复的整备版（从 0.2.0 起累积的问题一次修完）。
+
+### 安全
+
+- `/open` 不再经 `cmd.exe /c start` 启动（消除 Windows 命令注入与任意程序执行）：改为 `powershell.exe` 经环境变量 `DSH_OPEN_TARGET` 调 `Start-Process`；拒绝控制字符、非 `http(s)` 协议，并拦截 `.exe`/`.bat`/`.ps1`/`.vbs`/`.lnk` 等危险可执行与脚本后缀（返回 `400 ATTACHMENT_INVALID`）。
+- `/open` 与 `/file` 仅接受**已登记在现有便签附件中**的路径/链接；未登记返回 `404 NOT_FOUND` 且不触盘，堵住任意本地文件读取与文件存在性探测。
+- 所有 `POST` 路由强制 `Content-Type: application/json`，否则 `415 UNSUPPORTED_MEDIA_TYPE`，在 DSH 0.2.2-rc.5（忽略 `auth: 'required'`）下阻断浏览器 CSRF 简单请求。
+
+### 后端 / LLM 工具
+
+- `todo_trash` 修好：此前读错字段（`result.trash`）导致永远返回 "Trash is empty"，现正确列出回收站条目（id / 标题 / 删除时间）。
+- `defaultWorkspaceId()` 统一 `\` 与 `/` 后再做前缀匹配，Windows 子目录工作区可正确自动关联，且 `E:\dsh-other` 不再误匹配 `E:\dsh`。
+- 损坏的 `trash.json` 不再让插件启动崩溃：改名留档 `trash.json.corrupt-<时间戳>.json` 并重置为空；`tasks.json` 与 `trash.json` 均纳入 mtime+size 热重载。
+- `todo_split` 修正父任务回溯（拆出 `planned` 子任务时父任务自身回到 `planned`）；`split` / `bulkUpdate` / `importWall` 改为先全量校验再落位，中途失败不再污染内存。
+- `todo_duplicate` 对 200 字标题自动截断再拼 ` (副本)`，不再因超长报错；`duplicate` 与 `postpone` 返回克隆对象。
+- `todo_arrange` 只排布未归档主便签，不再因归档/子任务占槽而留空洞。
+- 导出 JSON 与 `todo_import` 往返保留 `labelDefs` 标签注册表。
+- `writeJsonAtomic` 使用进程号+随机后缀临时文件并在失败时清理；`cascadeStatus` / `floorParentPlanned` 增加环检测，异常环形 `parentId` 不再死循环。
+- `PLUGIN_VERSION` 改为读取 `package.json`，版本号不再漂移。
+
+### 前端
+
+- 列表视图下墙内快捷键（`Ctrl+Z`、`Delete`、`/`、`n`、`r`）恢复生效；切回墙视图重新绑定滚动虚拟化与宽度监听（含 `ResizeObserver` 与隐藏 tab 兜底）。
+- 组合模式：先对全部非子任务、非「进行中」卡分堆再按锚点裁剪视口，视口外卡片不再从堆里丢失；拖动整堆按统一位移平移，第 2+ 堆不再瞬移/误带走其他卡；越界拖动松手不再卡顿 1.5s；组合模式下父卡图钉可正常就地巡览子任务。
+- 导入导出往返：CSV 支持含换行与引号的多行正文、`archived` 与 `labels` 字段；Markdown 解析兼容导出的 `  - meta:` 前缀。
+- `http(s)` 链接附件不再走本地 `/file` 预览而误报 404。
+- 编辑卡：标签修改计入撤销栈、卸载保存读取最新草稿、打开预览/标签下拉按 `Esc` 不再连带关闭编辑卡、结束时间跟随外部变更。
+- 取消空白草稿不污染 `Ctrl+Z` 撤销栈；批量条按 50 条分批，支持一次操作超过 50 张卡；「整理墙面」排除归档与子任务。
+- 到期提醒文案按 `remind.leadMinutes` 动态显示（不再固定「1 小时」）；补齐子任务进度领先的琥珀色 chip 与「子任务」状态点配色；右键子菜单在窗口右缘自动向左弹出。
+- 统一为**双击**便签进入编辑（自由墙与筛选用一致手势）。
+
+### 工程
+
+- `engines.node` 放宽到 `>=20.19.0`。
+- 测试去掉硬编码绝对路径；`probe-interact.mjs` 的 HTML 调试输出改为 `DUMP_HTML=1` 时写入。
+- 回归测试从 91 项增至 107 项，覆盖本轮全部修复。
+- 同步 README / RELEASING / locale 文案（18 个工具含 `todo_labels`、11 种纸色、`todo_split` 默认继承父状态、`trash.json`、`v*` tag 发布流程）。
+
 ## 0.2.1
 
 - 发布流程验证版：内容与 0.2.0 相同，首次改由 GitHub Actions（OIDC Trusted Publishing，staged publish + 人工批准）发布，用于验证 Trusted Publisher 配置。
