@@ -3641,21 +3641,12 @@ window.__ModuleLoader__.load({
         }
       }, [view])
 
-      // 非「全部」筛选：紧凑自动布局（从顶部排，不留空白）；「全部」：恢复自定义坐标。
-      const autoLayout = filter !== 'all'
-      // 组合模式按创建时间稳定排序：拖动会刷新 updatedAt，若按 updatedAt 排，拖完顺序就变、整堆跳位（"乱飞"的主因）
+      // 各筛选视图统一使用保存的坐标，支持直接拖动卡片；不再强制紧凑重排。
       const filteredSorted = byFilter.slice().sort((left, right) => stackMode
         ? String(left.createdAt || '').localeCompare(String(right.createdAt || '')) || String(left.id).localeCompare(String(right.id))
         : String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
       const displayPos = {}
-      if (autoLayout) {
-        const cols = Math.max(1, Math.floor((canvasWidth - 48 + GAP) / (NOTE_W + GAP)))
-        filteredSorted.forEach((task, i) => {
-          displayPos[task.id] = { x: 24 + (i % cols) * (NOTE_W + GAP), y: 24 + Math.floor(i / cols) * (NOTE_H + GAP) }
-        })
-      } else {
-        for (const task of filteredSorted) displayPos[task.id] = { x: task.x ?? 24, y: task.y ?? 24 }
-      }
+      for (const task of filteredSorted) displayPos[task.id] = { x: task.x ?? 24, y: task.y ?? 24 }
       const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
       const wallAll = filteredSorted.filter((x) => !x.parentId)
@@ -3738,9 +3729,7 @@ window.__ModuleLoader__.load({
 
       const canvasHeight = Math.max(
         snapshot.phase === 'loading' ? 320 : 0,
-        ...(autoLayout
-          ? filteredSorted.map((task) => displayPos[task.id].y + NOTE_H + 56)
-          : tasks.map((task) => (task.y ?? 0) + NOTE_H + 56)),
+        ...filteredSorted.map((task) => displayPos[task.id].y + NOTE_H + 56),
         ...pileGroups.map((g) => g.anchor.y + NOTE_H + 56),
         360,
       )
@@ -4141,7 +4130,7 @@ window.__ModuleLoader__.load({
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
             t,
             canvasWidth,
-            draggingEnabled: editingId === null && !autoLayout,
+            draggingEnabled: editingId === null,
             suppressed: editingId === task.id,
             children: childrenOf(task.id),
             onPin: (id) => setTour({ parentId: id, index: 1 }),
@@ -4188,7 +4177,7 @@ window.__ModuleLoader__.load({
             onCycleTour: cycleTour,
             onMovePile: pileMove,
             onHover: setHoverPile,
-            draggingEnabled: editingId === null && !autoLayout,
+            draggingEnabled: editingId === null,
           })),
           editing ? h(NoteEditor, {
             key: `editor-${editing.id}`,
@@ -4199,7 +4188,7 @@ window.__ModuleLoader__.load({
                   ? displayPos[tour.parentId]
                   : stackMode
                     ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
-                    : (autoLayout ? displayPos[editing.id] : null)
+                    : null
               return p ? { ...editing, x: p.x - 12, y: p.y } : editing
             })(),
             t,
@@ -4295,7 +4284,7 @@ window.__ModuleLoader__.load({
                   ? displayPos[tour.parentId]
                   : stackMode
                     ? (pileGroups.find((g) => g.items.some((t) => t.id === editing.id)) || {}).anchor
-                    : (autoLayout ? displayPos[editing.id] : null)
+                    : null
               return p ? { ...editing, x: p.x - 12, y: p.y } : editing
             })(),
               t,
