@@ -7241,10 +7241,10 @@ window.__ModuleLoader__.load({
           },
             h('i', { 'aria-hidden': true }),
             syncStatus.role === 'server'
-              ? (syncStatus.listening ? t('syncBadgeServer', { port: syncStatus.port, n: syncStatus.clients || 0 }) : t('syncBadgeServerErr'))
+              ? 'Server'
               : syncStatus.role === 'client'
-                ? (syncStatus.connected ? t('syncBadgeClientOn') : t('syncBadgeClientOff'))
-                : t('syncBadgeStandalone'))))
+                ? 'Client'
+                : 'Host')))
 
       return h('div', { ref: rootRef, className: 'todo-root' },
         topbar,
