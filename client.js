@@ -863,13 +863,21 @@ window.__ModuleLoader__.load({
       .todo-brand h1{margin:0;font-size:18px;line-height:26px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}
       .todo-brand .sub{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-      .todo-search{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;width:110px;height:32px;padding:0 9px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
-      .todo-search-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:220px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.7;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .12s}
+      .todo-search-btn{position:relative;box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color .12s,color .12s,border-color .12s}
+      .todo-search-btn:hover,.todo-search-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+      .todo-search-btn.has-query{color:var(--dsw-alias-state-business-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 45%,var(--dsw-alias-border-l1))}
+      .todo-search-btn.has-query::after{content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-business-primary)}
+      .todo-search-btn svg{width:14px;height:14px}
+      .todo-searchbar{position:relative;z-index:29;flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);animation:todo-fade .14s ease}
+      .todo-search{box-sizing:border-box;position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);transition:border-color .15s}
+      .todo-search-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:70;width:240px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.7;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .12s}
       .todo-search-tip.show{opacity:1}
       .todo-search:focus-within{border-color:var(--dsw-alias-state-business-primary)}
       .todo-search svg{flex:none;width:14px;height:14px}
       .todo-search input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
       .todo-search input::placeholder{color:var(--dsw-alias-label-tertiary)}
+      .todo-search-clear{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:1;cursor:pointer}
+      .todo-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
       .todo-chips{display:flex;align-items:center;gap:2px;box-sizing:border-box;height:32px;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
       .todo-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
       .todo-chip:hover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -1225,7 +1233,7 @@ window.__ModuleLoader__.load({
       @keyframes todo-note-in{from{opacity:0;scale:.92}to{opacity:1;scale:1}}
       @keyframes todo-note-out{to{opacity:0;scale:.9}}
       @keyframes todo-dot-pulse{0%{scale:1}45%{scale:1.7}100%{scale:1}}
-      @media (max-width:900px){.todo-search{width:110px}.todo-brand .sub{display:none}}
+      @media (max-width:900px){.todo-brand .sub{display:none}}
       @media (max-width:720px){.todo-topbar{padding:10px 10px}.todo-statusbar{padding:8px 14px}}
       .todo-bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;animation:todo-fade .15s ease}
       .todo-bulkbar select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
@@ -6220,7 +6228,13 @@ window.__ModuleLoader__.load({
       const [hoverPile, setHoverPile] = React.useState(null)
       const [tour, setTour] = React.useState(null)
       const [hoverCard, setHoverCard] = React.useState(null)
+      const [searchOpen, setSearchOpen] = React.useState(false)
       const [searchTip, setSearchTip] = React.useState(false)
+      React.useEffect(() => {
+        if (!searchOpen) return undefined
+        const raf = requestAnimationFrame(() => { if (searchRef.current) searchRef.current.focus() })
+        return () => cancelAnimationFrame(raf)
+      }, [searchOpen])
       React.useEffect(() => {
         if (!searchTip) return undefined
         const hide = (event) => {
@@ -6720,7 +6734,8 @@ window.__ModuleLoader__.load({
           }
           if (event.key === '/') {
             event.preventDefault()
-            if (searchRef.current) searchRef.current.focus()
+            setSearchOpen(true)
+            setTimeout(() => { if (searchRef.current) searchRef.current.focus() }, 0)
           } else if (event.key === 'n') {
             event.preventDefault()
             void act.createNote()
@@ -6948,23 +6963,14 @@ window.__ModuleLoader__.load({
 
       const topbar = h('div', { className: 'todo-topbar' },
         h('div', { className: 'todo-tools' },
-          h('div', {
-            className: 'todo-search',
-            onMouseEnter: () => { if (!query) setSearchTip(true) },
-            onMouseLeave: () => setSearchTip(false),
-          },
-            h(SearchIcon),
-            h('input', {
-              ref: searchRef,
-              value: query,
-              placeholder: t('searchHint'),
-              'aria-label': t('search'),
-              onChange: (event) => { setQuery(event.target.value); setSearchTip(false) },
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') { event.preventDefault(); locateFirst() }
-              },
-            }),
-            h('div', { className: 'todo-search-tip' + (searchTip ? ' show' : ''), role: 'tooltip' }, t('searchTip'))),
+          h('button', {
+            type: 'button',
+            className: 'todo-search-btn' + (query.trim() ? ' has-query' : ''),
+            'aria-label': t('search'),
+            'aria-expanded': searchOpen ? 'true' : 'false',
+            title: t('search') + ' (/)',
+            onClick: () => setSearchOpen((prev) => !prev),
+          }, h(SearchIcon)),
           h('div', { className: 'todo-chips', role: 'group', 'aria-label': t('statusField') },
             ...chips.map((chip) => h('button', {
               key: chip.status,
@@ -7246,8 +7252,46 @@ window.__ModuleLoader__.load({
                 ? 'Client'
                 : 'Host')))
 
+      const searchbar = searchOpen ? h('div', { className: 'todo-searchbar' },
+        h('div', {
+          className: 'todo-search',
+          onMouseEnter: () => { if (!query) setSearchTip(true) },
+          onMouseLeave: () => setSearchTip(false),
+        },
+          h(SearchIcon),
+          h('input', {
+            ref: searchRef,
+            value: query,
+            placeholder: t('searchHint'),
+            'aria-label': t('search'),
+            onChange: (event) => { setQuery(event.target.value); setSearchTip(false) },
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') { event.preventDefault(); locateFirst() }
+              else if (event.key === 'Escape') {
+                event.preventDefault()
+                if (query) setQuery('')
+                else setSearchOpen(false)
+              }
+            },
+          }),
+          query ? h('button', {
+            type: 'button',
+            className: 'todo-search-clear',
+            'aria-label': t('clearSelect'),
+            onClick: () => { setQuery(''); if (searchRef.current) searchRef.current.focus() },
+          }, '×') : null,
+          h('div', { className: 'todo-search-tip' + (searchTip ? ' show' : ''), role: 'tooltip' }, t('searchTip'))),
+        h('button', {
+          type: 'button',
+          className: 'todo-dialog-close',
+          'aria-label': t('close'),
+          title: t('close'),
+          onClick: () => setSearchOpen(false),
+        }, h(CloseIcon))) : null
+
       return h('div', { ref: rootRef, className: 'todo-root' },
         topbar,
+        searchbar,
         notice
           ? h('p', {
             className: notice.kind === 'error' ? 'todo-error' : 'todo-notice',
