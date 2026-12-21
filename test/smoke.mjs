@@ -34,12 +34,16 @@ const documentStub = {
 const stateData = {
   version: '0.3.2',
   rev: 1,
-  tasks: [{ id: 't1', title: '冒烟', note: '', status: 'planned', workspaceId: null, sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }, { id: 't2', title: '子任务', note: '', status: 'active', workspaceId: null, sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 300, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
+  tasks: [
+    { id: 't1', title: '冒烟', note: '- [ ] 第一项\n- [x] 第二项', status: 'planned', pinned: true, blockedBy: [], recurrence: { cron: '0 9 * * 1-5', execSpace: 'new_session', autoRun: false, lastRunAt: null }, workspaceId: 'ws_smoke', sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+    { id: 't2', title: '子任务', note: '', status: 'active', pinned: false, blockedBy: [], recurrence: null, workspaceId: 'ws_smoke', sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 300, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+    { id: 't3', title: '被阻塞卡', note: '', status: 'planned', pinned: false, blockedBy: ['t1'], recurrence: null, workspaceId: 'ws_smoke', sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: null, color: 'mint', x: 320, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+  ],
   config: { llmTools: true, remind: { enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 } },
   statuses: ['planned', 'active', 'done', 'cancelled'],
   pending: 1,
   trashCount: 0,
-  workspaces: [],
+  workspaces: [{ id: 'ws_smoke', title: 'Smoke WS', path: 'C:/smoke' }],
   storage: { dataDir: 'x', tasksFile: 'x', configFile: 'x' },
 }
 const fetchStub = async () => ({ status: 200, json: async () => ({ ok: true, data: stateData }) })
@@ -58,8 +62,19 @@ const sandbox = {
   URL, Blob: class {}, URLSearchParams,
   Date, Math, JSON, Number, String, Array, Object, Set, Map, RegExp, Error, Promise,
 }
+let didPrime = false
+const reactShim = {
+  ...React,
+  useEffect: (fn, deps) => {
+    if (!didPrime && Array.isArray(deps) && deps.length === 1 && deps[0] && typeof deps[0].refresh === 'function') {
+      didPrime = true
+      void deps[0].refresh()
+    }
+    return React.useEffect(fn, deps)
+  },
+}
 sandbox.window.__ModuleLoader__ = { load: ({ factory }) => { mod = factory((name) => {
-  if (name === 'react') return React
+  if (name === 'react') return reactShim
   if (name === 'react-dom') return { createPortal: (n) => n }
   throw new Error('unexpected require ' + name)
 }) } }
@@ -78,9 +93,15 @@ const mockSessions = {
   scope: () => null,
   binding: () => null,
 }
+const mockWorkspaces = {
+  list: {
+    getSnapshot: () => ({ items: [{ workspaceId: 'ws_smoke', path: 'C:/smoke', title: 'Smoke WS', sessionIds: ['ses_smoke_1'] }] }),
+    subscribe: () => () => {},
+  },
+}
 const ctx = {
   locale: null,
-  get: (name) => (name === 'sessions' ? mockSessions : undefined),
+  get: (name) => (name === 'sessions' ? mockSessions : (name === 'workspaces' ? mockWorkspaces : undefined)),
   effect: (fn) => { try { const d = fn(); return typeof d === 'function' ? d : () => {} } catch (e) { console.error('EFFECT THROW:', e && e.stack || e); return () => {} } },
   inject: (names, cb) => {
     const scope = {
@@ -90,6 +111,7 @@ const ctx = {
       sidebarRight: { openTab: () => {} },
       sidebarRightTabs: { register: () => () => {} },
       sessions: mockSessions,
+      workspaces: mockWorkspaces,
       conversation: null,
       uiWorkspace: { openSession: () => {} },
       uiSession: null,
@@ -107,8 +129,21 @@ const paneKey = Object.keys(regs).find((k) => k.startsWith('sidebar.right.pane.t
 if (!paneKey) { console.error('FAIL: pane body not registered', Object.keys(regs)); process.exit(1) }
 const PaneBody = regs[paneKey]
 try {
+  // First render triggers WALL_STORE.subscribe -> fetchStub; wait a tick and render again with populated tasks.
+  ReactDOMServer.renderToString(React.createElement(PaneBody, { sid: 'ses_smoke_1' }))
+  await new Promise((r) => setTimeout(r, 20))
   const html = ReactDOMServer.renderToString(React.createElement(PaneBody, { sid: 'ses_smoke_1' }))
   if (!html.includes('todo-live-dot')) { console.error('FAIL: live sync indicator missing'); process.exit(1) }
+  if (!html.includes('冒烟')) { console.error('FAIL: smoke task card missing'); process.exit(1) }
+  if (!html.includes('todo-md-cb')) { console.error('FAIL: interactive markdown checklist missing'); process.exit(1) }
+  if (!html.includes('本工作区')) { console.error('FAIL: current workspace filter chip missing'); process.exit(1) }
+  if (!/aria-pressed="true"[^>]*>本工作区/.test(html)) { console.error('FAIL: current workspace chip should be selected by default'); process.exit(1) }
+  if (!html.includes('todo-zoom-pill')) { console.error('FAIL: zoom pill missing'); process.exit(1) }
+  if (!html.includes('todo-dep-svg')) { console.error('FAIL: dependency SVG layer missing'); process.exit(1) }
+  if (!html.includes('todo-pinned-badge')) { console.error('FAIL: pinned badge missing'); process.exit(1) }
+  if (!html.includes('↻')) { console.error('FAIL: recurrence badge missing'); process.exit(1) }
+  if (!html.includes('todo-recur-corner') || !html.includes('todo-note pinned recurring')) { console.error('FAIL: recurring card visual distinction missing'); process.exit(1) }
+  if (html.includes('todo-viewtoggle') || html.includes('todo-boxbtn')) { console.error('FAIL: view/stack controls should live in More menu'); process.exit(1) }
   console.log('RENDER_OK length=', html.length)
 } catch (e) {
   console.error('RENDER THROW:', e && e.stack || e)

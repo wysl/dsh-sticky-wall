@@ -44,7 +44,7 @@ const STATUSES = ['planned', 'active', 'done', 'cancelled']
 const PENDING = ['planned', 'active']
 
 /** 便签纸预选色；与原型一致，暖色板。 */
-const NOTE_COLORS = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog']
+const NOTE_COLORS = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'tea', 'fog', 'gray']
 const DEFAULT_NOTE_COLOR = 'cream'
 /** 没有摆放位置的旧便签按这个网格补齐。 */
 const GRID_COLUMNS = 4
@@ -72,6 +72,110 @@ const MAX_TITLE = 200
 const MAX_NOTE = 4000
 const MAX_ATTACHMENTS = 20
 const MAX_SPLIT = 12
+const MAX_BLOCKED_BY = 20
+const EXEC_SPACES = ['current_session', 'new_session']
+
+/** 解析标准 5 段 crontab 字段（分 时 日 月 周），支持 * / 逗号 / 区间 / 步长。 */
+function parseCronField(part, min, max, isDow = false) {
+  const out = new Set()
+  const segments = String(part || '').split(',')
+  for (const raw of segments) {
+    const seg = raw.trim()
+    if (!seg) return null
+    const slash = seg.split('/')
+    if (slash.length > 2) return null
+    const step = slash.length === 2 ? Number(slash[1]) : 1
+    if (!Number.isInteger(step) || step < 1) return null
+    const rangeStr = slash[0]
+    let lo, hi
+    if (rangeStr === '*') {
+      lo = min
+      hi = max
+    } else if (rangeStr.includes('-')) {
+      const bounds = rangeStr.split('-')
+      if (bounds.length !== 2 || bounds[0] === '' || bounds[1] === '') return null
+      lo = Number(bounds[0])
+      hi = Number(bounds[1])
+      if (!Number.isInteger(lo) || !Number.isInteger(hi)) return null
+      if (isDow) {
+        if (lo < 0 || lo > 7 || hi < 0 || hi > 7) return null
+        if (hi === 7 && lo <= 7) { /* allow 0-7 / 5-7 */ }
+      } else if (lo < min || hi > max || lo > hi) return null
+      if (lo > hi) return null
+    } else {
+      const val = Number(rangeStr)
+      if (!Number.isInteger(val)) return null
+      if (isDow ? (val < 0 || val > 7) : (val < min || val > max)) return null
+      lo = val
+      hi = slash.length === 2 ? max : val
+    }
+    for (let v = lo; v <= hi; v += step) {
+      out.add(isDow && v === 7 ? 0 : v)
+    }
+  }
+  return out.size > 0 ? out : null
+}
+
+function parseCron(expr) {
+  if (typeof expr !== 'string') return null
+  const parts = expr.trim().split(/\s+/)
+  if (parts.length !== 5) return null
+  const minute = parseCronField(parts[0], 0, 59, false)
+  const hour = parseCronField(parts[1], 0, 23, false)
+  const dom = parseCronField(parts[2], 1, 31, false)
+  const month = parseCronField(parts[3], 1, 12, false)
+  const dow = parseCronField(parts[4], 0, 7, true)
+  if (!minute || !hour || !dom || !month || !dow) return null
+  return {
+    normalized: parts.join(' '),
+    minute,
+    hour,
+    dom,
+    month,
+    dow,
+    domStar: parts[2] === '*',
+    dowStar: parts[4] === '*',
+  }
+}
+
+/** 计算给定基准时间之后的下一次 crontab 触发时间（本地时区，精确到分）。 */
+function nextCronIso(expr, afterIso) {
+  const parsed = parseCron(expr)
+  const base = afterIso ? new Date(afterIso) : new Date()
+  const d = Number.isNaN(base.getTime()) ? new Date() : new Date(base.getTime())
+  d.setSeconds(0, 0)
+  d.setMinutes(d.getMinutes() + 1)
+  if (!parsed) {
+    d.setDate(d.getDate() + 1)
+    return d.toISOString()
+  }
+  const limitYear = d.getFullYear() + 5
+  while (d.getFullYear() <= limitYear) {
+    if (!parsed.month.has(d.getMonth() + 1)) {
+      d.setMonth(d.getMonth() + 1, 1)
+      d.setHours(0, 0, 0, 0)
+      continue
+    }
+    const domMatch = parsed.dom.has(d.getDate())
+    const dowMatch = parsed.dow.has(d.getDay())
+    const dayOk = (!parsed.domStar && !parsed.dowStar) ? (domMatch || dowMatch) : (domMatch && dowMatch)
+    if (!dayOk) {
+      d.setDate(d.getDate() + 1)
+      d.setHours(0, 0, 0, 0)
+      continue
+    }
+    if (!parsed.hour.has(d.getHours())) {
+      d.setHours(d.getHours() + 1, 0, 0, 0)
+      continue
+    }
+    if (!parsed.minute.has(d.getMinutes())) {
+      d.setMinutes(d.getMinutes() + 1, 0, 0)
+      continue
+    }
+    return d.toISOString()
+  }
+  return new Date(base.getTime() + 86400000).toISOString()
+}
 
 function log(ctx, message) {
   try {
@@ -119,11 +223,26 @@ function isoField(value, field) {
   if (typeof value !== 'string') throw userError(`${field} must be an ISO date-time string`, 400, 'TIME_INVALID')
   const trimmed = value.trim()
   if (trimmed === '') return null
+  const hm = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(trimmed)
+  if (hm) {
+    const now = new Date()
+    const local = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(hm[1]), Number(hm[2]), hm[3] ? Number(hm[3]) : 0, 0)
+    return local.toISOString()
+  }
   const date = new Date(trimmed)
   if (Number.isNaN(date.getTime())) {
     throw userError(`${field} is not a valid date-time: ${trimmed}`, 400, 'TIME_INVALID')
   }
   return date.toISOString()
+}
+
+function localIsoNow() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  const off = -d.getTimezoneOffset()
+  const sign = off >= 0 ? '+' : '-'
+  const abs = Math.abs(off)
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${sign}${p(Math.floor(abs / 60))}:${p(abs % 60)}`
 }
 
 function statusField(value) {
@@ -274,6 +393,130 @@ function normalizeAttachments(value, field = 'attachments') {
   return value.map(normalizeAttachment)
 }
 
+function normalizeBlockedBy(value, field = 'blockedBy') {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw userError(`${field} must be an array of task ids`, 400, 'DEPENDENCY_INVALID')
+  const out = []
+  for (const entry of value) {
+    if (typeof entry !== 'string') throw userError(`${field} must contain task id strings only`, 400, 'DEPENDENCY_INVALID')
+    const id = entry.trim()
+    if (!id || id.length > 80) continue
+    if (out.indexOf(id) < 0) out.push(id)
+    if (out.length > MAX_BLOCKED_BY) throw userError(`at most ${MAX_BLOCKED_BY} dependencies per note`, 400, 'DEPENDENCY_INVALID')
+  }
+  return out
+}
+
+function normalizeRecurrence(value, lenient = false) {
+  if (value === undefined || value === null || value === '') return null
+  if (!isPlainObject(value)) {
+    if (lenient) return null
+    throw userError('recurrence must be an object or null', 400, 'RECURRENCE_INVALID')
+  }
+  // 兼容早期 { freq, interval } 旧记录，自动迁移为标准 5 段 crontab
+  let rawCron = typeof value.cron === 'string' ? value.cron.trim() : ''
+  if (!rawCron && typeof value.freq === 'string') {
+    if (value.freq === 'daily') rawCron = '0 9 * * *'
+    else if (value.freq === 'weekdays') rawCron = '0 9 * * 1-5'
+    else if (value.freq === 'weekly') rawCron = '0 9 * * 1'
+    else if (value.freq === 'monthly') rawCron = '0 9 1 * *'
+  }
+  const parsed = parseCron(rawCron)
+  if (!parsed) {
+    if (lenient) return null
+    throw userError('recurrence.cron must be a valid 5-field crontab expression (e.g. "0 9 * * 1-5")', 400, 'RECURRENCE_INVALID')
+  }
+  let execSpace = 'current_session'
+  if (value.execSpace !== undefined && value.execSpace !== null && value.execSpace !== '') {
+    if (typeof value.execSpace !== 'string' || EXEC_SPACES.indexOf(value.execSpace) < 0) {
+      if (lenient) execSpace = 'current_session'
+      else throw userError(`recurrence.execSpace must be one of ${EXEC_SPACES.join(', ')}`, 400, 'RECURRENCE_INVALID')
+    } else {
+      execSpace = value.execSpace
+    }
+  }
+  let lastRunAt = null
+  if (value.lastRunAt !== undefined && value.lastRunAt !== null && value.lastRunAt !== '') {
+    try { lastRunAt = isoField(value.lastRunAt, 'recurrence.lastRunAt') } catch (e) { if (!lenient) throw e }
+  }
+  return {
+    cron: parsed.normalized,
+    execSpace,
+    autoRun: value.autoRun === true,
+    lastRunAt,
+    ended: value.ended === true,
+  }
+}
+
+/** 按 crontab 表达式推进到下一次触发时间。 */
+function advanceIsoByRecurrence(iso, rec) {
+  return nextCronIso(rec && rec.cron, iso)
+}
+
+/** 周期推进时把正文里已勾选的 - [x] 重置回 - [ ]（跳过代码块）。 */
+function resetChecklistInNote(note) {
+  if (typeof note !== 'string' || !note) return ''
+  const lines = note.split(/\r?\n/)
+  let inFence = false
+  return lines.map((line) => {
+    if (/^\s*```/.test(line)) { inFence = !inFence; return line }
+    if (inFence) return line
+    return line.replace(/^(\s*[-*+]\s+)\[[xX]\]/, '$1[ ]')
+  }).join('\n')
+}
+
+/** 按 0-based 清单序号或文本片段批量勾选/取消勾选正文中的 Markdown Checklist 行（跳过代码块）。 */
+function setChecklistItemsInNote(note, targets, checked) {
+  if (typeof note !== 'string' || !note || !Array.isArray(targets) || targets.length === 0) return { note: note || '', changed: 0 }
+  const indexTargets = new Set(targets.filter((x) => typeof x === 'number' && Number.isInteger(x) && x >= 0))
+  const textTargets = targets.filter((x) => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().toLowerCase())
+  if (indexTargets.size === 0 && textTargets.length === 0) return { note, changed: 0 }
+  const lines = note.split(/\r?\n/)
+  let inFence = false
+  let checkIdx = 0
+  let changed = 0
+  const mark = checked ? 'x' : ' '
+  const nextLines = lines.map((line) => {
+    if (/^\s*```/.test(line)) { inFence = !inFence; return line }
+    if (inFence) return line
+    const m = /^(\s*[-*+]\s+)\[([ xX])\](.*)$/.exec(line)
+    if (!m) return line
+    const idx = checkIdx
+    checkIdx += 1
+    const contentLower = m[3].trim().toLowerCase()
+    const hit = indexTargets.has(idx) || textTargets.some((needle) => contentLower.includes(needle))
+    if (!hit) return line
+    const nextLine = `${m[1]}[${mark}]${m[3]}`
+    if (nextLine !== line) changed += 1
+    return nextLine
+  })
+  return { note: nextLines.join('\n'), changed }
+}
+
+/** 按与前端排期视图一致的时间桶归类（overdue / today / week / later / unscheduled）。 */
+function classifyScheduleBucket(task, nowMs = Date.now()) {
+  const startMs = task.planStartAt ? new Date(task.planStartAt).getTime() : NaN
+  const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+  const hasStart = !Number.isNaN(startMs)
+  const hasEnd = !Number.isNaN(endMs)
+  if (!hasStart && !hasEnd) return 'unscheduled'
+  const isPending = !task.recurrence && (task.status === 'planned' || task.status === 'active')
+  if (isPending && hasEnd && endMs < nowMs) return 'overdue'
+  const d = new Date(nowMs)
+  const todayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime()
+  const todayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime()
+  const dayOfWeek = (d.getDay() + 6) % 7
+  const weekEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (6 - dayOfWeek), 23, 59, 59, 999).getTime()
+  const inRange = (lo, hi) => {
+    if (hasStart && hasEnd) return startMs <= hi && endMs >= lo
+    const anchor = hasEnd ? endMs : startMs
+    return anchor >= lo && anchor <= hi
+  }
+  if (inRange(todayStart, todayEnd)) return 'today'
+  if (inRange(todayEnd + 1, weekEnd)) return 'week'
+  return 'later'
+}
+
 /** 起止时间都在时给出软提示：不阻止保存，只在结果里说明。 */
 function timeWarning(task) {
   if (!task.planStartAt || !task.planEndAt) return null
@@ -392,6 +635,11 @@ function createStore(ctx) {
             : [],
           parentId: typeof task.parentId === 'string' ? task.parentId : null,
           archived: task.archived === true,
+          pinned: task.pinned === true,
+          blockedBy: Array.isArray(task.blockedBy)
+            ? [...new Set(task.blockedBy.filter((x) => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()))].slice(0, MAX_BLOCKED_BY)
+            : [],
+          recurrence: normalizeRecurrence(task.recurrence, true),
           labels: normalizeLabels(task.labels),
           color: NOTE_COLORS.indexOf(task.color) >= 0 ? task.color : DEFAULT_NOTE_COLOR,
           x: typeof task.x === 'number' && Number.isFinite(task.x) && task.x >= 0 ? Math.round(task.x) : null,
@@ -487,6 +735,9 @@ function buildTask(input = {}, overrides = {}) {
     labels: normalizeLabels(input.labels),
     parentId: textField(input.parentId, 'parentId', 80) ?? null,
     archived: input.archived === true,
+    pinned: input.pinned === true,
+    blockedBy: normalizeBlockedBy(input.blockedBy),
+    recurrence: normalizeRecurrence(input.recurrence),
     color: colorField(input.color),
     x: positionField(input.x, 'x'),
     y: positionField(input.y, 'y'),
@@ -611,27 +862,64 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return found ? found.title : '(removed workspace)'
   }
 
+  /** 判断周期任务是否已结束循环（显式 ended 标记或已超过截止时间 planEndAt）。 */
+  function isRecurrenceEnded(task) {
+    if (!task || !task.recurrence) return false
+    if (task.recurrence.ended === true) return true
+    if (!task.planEndAt) return false
+    const endMs = new Date(task.planEndAt).getTime()
+    if (Number.isNaN(endMs)) return false
+    if (!task.planStartAt) return true
+    const startMs = new Date(task.planStartAt).getTime()
+    return !Number.isNaN(startMs) && startMs > endMs
+  }
+
   function describe(task, verbose = false) {
-    const parts = [task.archived ? `${task.status} -> archived` : task.status]
+    const ended = isRecurrenceEnded(task)
+    const parts = task.recurrence
+      ? [
+        ...(ended ? ['ended'] : []),
+        ...(task.archived ? ['archived'] : []),
+      ]
+      : [task.archived ? `${task.status} -> archived` : task.status]
+    if (task.pinned) parts.push('pinned')
+    if (task.color && task.color !== DEFAULT_NOTE_COLOR) parts.push(`color ${task.color}`)
+    if (task.parentId) parts.push(`parent ${task.parentId}`)
     if (task.workspaceId) parts.push(`workspace ${resolveWorkspace(task.workspaceId)}`)
     if (task.sessionId) parts.push(`session ${task.sessionId}`)
     const start = task.planStartAt ? `start ${shortWhen(task.planStartAt)}` : ''
     const end = task.planEndAt ? `end ${shortWhen(task.planEndAt)}` : ''
     if (start || end) parts.push([start, end].filter(Boolean).join(' -> '))
+    if (task.recurrence && task.recurrence.lastRunAt && ended) {
+      parts.push(`lastRun ${shortWhen(task.recurrence.lastRunAt)}`)
+    }
+    const unmetBlockers = (task.blockedBy || []).filter((bid) => {
+      const b = store.items.find((item) => item.id === bid)
+      return b && b.status !== 'done' && b.status !== 'cancelled'
+    })
+    if (unmetBlockers.length > 0) parts.push(`blocked by [${unmetBlockers.join(', ')}]`)
     if (task.attachments.length > 0) parts.push(`${task.attachments.length} attachment(s)`)
     const labelEntries = Object.entries(task.labels || {})
     if (labelEntries.length > 0) parts.push(`labels ${labelEntries.slice(0, 4).map(([k, v]) => `${k}=${v}`).join(', ')}${labelEntries.length > 4 ? ', …' : ''}`)
     const children = store.items.filter((item) => item.parentId === task.id).length
     if (children > 0) parts.push(`${children} subtask(s)`)
-    if (!task.workspaceId && !task.sessionId && !start && !end && task.attachments.length === 0 && children === 0) {
+    if (!task.workspaceId && !task.sessionId && !task.parentId && !start && !end && task.attachments.length === 0 && children === 0 && !task.recurrence && unmetBlockers.length === 0 && !task.pinned && (!task.color || task.color === DEFAULT_NOTE_COLOR)) {
       parts.push('plain note, no optional fields')
     }
     if (task.note) parts.push('has body text')
-    const line = `- [${task.id}] ${task.title} — ${parts.join(' · ')}`
+    const linePrefix = task.recurrence
+      ? (ended
+        ? `- [${task.id}] [RECURRING_ENDED: cron "${task.recurrence.cron}" | ${task.recurrence.execSpace === 'new_session' ? 'new_session' : 'current_session'}] ${task.title}`
+        : `- [${task.id}] [RECURRING: cron "${task.recurrence.cron}" | ${task.recurrence.execSpace === 'new_session' ? 'new_session' : 'current_session'}${task.recurrence.autoRun ? ' | auto' : ''}] ${task.title}`)
+      : `- [${task.id}] ${task.title}`
+    const line = parts.length > 0 ? `${linePrefix} — ${parts.join(' · ')}` : linePrefix
     const warning = timeWarning(task)
     const lines = [warning ? `${line}\n  warning: ${warning}` : line]
     if (verbose) {
       if (task.note) lines.push(`  body: ${task.note.replace(/\n/g, '\n  ')}`)
+      if (Array.isArray(task.blockedBy) && task.blockedBy.length > 0) {
+        lines.push(`  blockedBy: ${task.blockedBy.join(', ')}`)
+      }
       for (const att of task.attachments) {
         lines.push(`  attachment [${att.id}] ${att.name} :: ${att.path}${att.missing ? ' (missing)' : ''}`)
       }
@@ -643,10 +931,32 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return { llmTools: configRef.current.llmTools === true, remind: normalizeRemind(configRef.current.remind), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
   }
 
-  /** 新建便签没有位置时，按当前数量落一个网格位。 */
+  /** 新建便签没有位置时，从左上角开始寻找首个不与同工作区活跃主便签重叠的空位，避免被归档/子任务/其他工作区顶到页面底部。 */
   function placeNewTask(task) {
     if (task.x !== null && task.y !== null) return
-    const position = defaultPosition(store.items.length)
+    const peers = store.items.filter((item) => (
+      !item.archived
+      && !item.parentId
+      && (task.workspaceId ? item.workspaceId === task.workspaceId : true)
+    ))
+    const cols = 2
+    const overlapW = 154
+    const overlapH = 182
+    for (let row = 0; row < 200; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const x = 24 + col * GRID_STEP_X
+        const y = 24 + row * GRID_STEP_Y
+        const free = peers.every((peer) => (
+          Math.abs((peer.x ?? 0) - x) > overlapW || Math.abs((peer.y ?? 0) - y) > overlapH
+        ))
+        if (free) {
+          task.x = x
+          task.y = y
+          return
+        }
+      }
+    }
+    const position = defaultPosition(peers.length)
     task.x = position.x
     task.y = position.y
   }
@@ -691,21 +1001,110 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     }
     const limit = Number.isFinite(options.limit) ? Math.max(1, Math.min(50, Math.floor(options.limit))) : 20
     const offset = Number.isFinite(options.offset) ? Math.max(0, Math.floor(options.offset)) : 0
+    const recurringFilter = typeof options.recurring === 'boolean' ? options.recurring : null
+    const recurringEndedFilter = typeof options.recurringEnded === 'boolean' ? options.recurringEnded : null
+    const pinnedFilter = typeof options.pinned === 'boolean' ? options.pinned : null
+    const blockedFilter = typeof options.blocked === 'boolean' ? options.blocked : null
+    const scheduleFilter = ['overdue', 'today', 'week', 'later', 'unscheduled'].includes(options.schedule) ? options.schedule : null
+    const idFilter = typeof options.id === 'string' && options.id.trim() !== '' ? options.id.trim() : null
+    const parentIdFilter = typeof options.parentId === 'string' && options.parentId.trim() !== '' ? options.parentId.trim() : null
+    const nowMs = Date.now()
+    const isBlocked = (task) => (task.blockedBy || []).some((bid) => {
+      const b = store.items.find((item) => item.id === bid)
+      return b && b.status !== 'done' && b.status !== 'cancelled'
+    })
     const filtered = store.items
-      .filter((task) => wanted.indexOf(task.status) >= 0)
-      .filter((task) => (archivedMode === 'include' ? true : archivedMode === 'only' ? task.archived === true : task.archived !== true))
+      .filter((task) => (idFilter ? task.id === idFilter : true))
+      .filter((task) => (parentIdFilter ? task.parentId === parentIdFilter : true))
+      .filter((task) => {
+        if (idFilter) return true
+        if (task.recurrence) {
+          if (recurringFilter === false) return false
+          const ended = isRecurrenceEnded(task)
+          if (recurringEndedFilter !== null) return ended === recurringEndedFilter
+          if (status === 'all') return true
+          if (status === 'pending') return !ended
+          if (recurringFilter === true) return true
+          return false
+        }
+        if (recurringEndedFilter === true) return false
+        return wanted.indexOf(task.status) >= 0
+      })
+      .filter((task) => (idFilter ? true : (archivedMode === 'include' ? true : archivedMode === 'only' ? task.archived === true : task.archived !== true)))
+      .filter((task) => (recurringFilter === null ? true : Boolean(task.recurrence) === recurringFilter))
+      .filter((task) => (pinnedFilter === null ? true : Boolean(task.pinned) === pinnedFilter))
+      .filter((task) => (blockedFilter === null ? true : isBlocked(task) === blockedFilter))
+      .filter((task) => (scheduleFilter === null ? true : classifyScheduleBucket(task, nowMs) === scheduleFilter))
       .filter(matchLabel)
       .filter(matchWorkspace)
       .filter(matchSession)
       .filter((task) => !query || task.title.toLowerCase().includes(query) || task.note.toLowerCase().includes(query))
       .sort((left, right) => {
-        // 先按状态分组（规划中→进行中→已完成→已撤销），组内最近改过的在前。
+        // 先按状态分组（规划中→进行中→已完成→已撤销），组内强置顶在前、其次最近改过在前。
         const leftRank = STATUSES.indexOf(left.status)
         const rightRank = STATUSES.indexOf(right.status)
         if (leftRank !== rightRank) return leftRank - rightRank
+        if (Boolean(left.pinned) !== Boolean(right.pinned)) return left.pinned ? -1 : 1
         return String(right.updatedAt).localeCompare(String(left.updatedAt))
       })
     return { tasks: filtered.slice(offset, offset + limit), matched: filtered.length }
+  }
+
+  /** 校验 blockedBy 依赖：目标必须存在且不能构成自依赖或环路。 */
+  function assertBlockedByValid(taskId, depIds) {
+    if (!Array.isArray(depIds) || depIds.length === 0) return
+    const byId = new Map(store.items.map((item) => [item.id, item]))
+    for (const depId of depIds) {
+      if (depId === taskId) throw userError('a note cannot depend on itself', 400, 'DEPENDENCY_CYCLE')
+      if (!byId.has(depId)) throw userError(`no dependency task with id ${depId}`, 404, 'NOT_FOUND')
+    }
+    const visited = new Set()
+    const stack = depIds.slice()
+    while (stack.length > 0) {
+      const curId = stack.pop()
+      if (curId === taskId) throw userError('dependency link would create a cycle', 400, 'DEPENDENCY_CYCLE')
+      if (visited.has(curId)) continue
+      visited.add(curId)
+      const node = byId.get(curId)
+      if (node && Array.isArray(node.blockedBy)) {
+        for (const nextId of node.blockedBy) stack.push(nextId)
+      }
+    }
+  }
+
+  /** 将周期任务的下次开始时间（planStartAt）推进到下一周期并重置正文复选框；planEndAt 固定作为循环截止时间，超过截止时间则停止循环。 */
+  function advanceTaskRecurrence(task, now, targetPastNow = false) {
+    const rec = task.recurrence
+    if (!rec) return
+    const nowMs = new Date(now).getTime()
+    const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+    const hasEnd = !Number.isNaN(endMs)
+    const advanceOnce = () => {
+      const base = task.planStartAt || now
+      task.planStartAt = advanceIsoByRecurrence(base, rec)
+    }
+    advanceOnce()
+    if (targetPastNow) {
+      let guard = 0
+      while (guard < 100) {
+        const ms = task.planStartAt ? new Date(task.planStartAt).getTime() : NaN
+        if (Number.isNaN(ms) || ms > nowMs || (hasEnd && ms > endMs)) break
+        advanceOnce()
+        guard += 1
+      }
+    }
+    let endedNow = false
+    if (hasEnd && task.planStartAt) {
+      const nextMs = new Date(task.planStartAt).getTime()
+      if (!Number.isNaN(nextMs) && nextMs > endMs) {
+        // 下一次执行已晚于循环截止时间：清空下次开始时间，标记循环结束并自动改为灰色纸色
+        task.planStartAt = null
+        task.color = 'gray'
+        endedNow = true
+      }
+    }
+    task.note = resetChecklistInNote(task.note)
+    task.recurrence = { ...rec, lastRunAt: now, ended: endedNow }
   }
 
   const operations = {
@@ -717,7 +1116,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         tasks,
         config: snapshotConfig(),
         statuses: STATUSES.slice(),
-        pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true && !task.parentId).length,
+        pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true && !task.parentId && !task.recurrence).length,
         trashCount: store.trash.length,
         workspaces: workspaceOptions(ctx),
         storage: { dataDir: DATA_DIR, tasksFile: TASKS_FILE, configFile: CONFIG_FILE },
@@ -783,11 +1182,28 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       assertLabelKeys(body.labels)
       if (store.items.length >= MAX_TASKS) throw userError(`the wall already holds ${MAX_TASKS} notes`, 409, 'WALL_FULL')
       const task = buildTask(body)
+      if (task.parentId && !store.items.some((item) => item.id === task.parentId)) {
+        throw userError(`no parent task with id ${task.parentId}`, 404, 'NOT_FOUND')
+      }
+      assertBlockedByValid(task.id, task.blockedBy)
+      // 设置周期但未显式给开始时间时，自动按 Crontab 填上下一次开始时间（若早于或等于截止时间 planEndAt）。
+      if (task.recurrence && !task.recurrence.ended && !task.planStartAt) {
+        const nextIso = nextCronIso(task.recurrence.cron)
+        if (nextIso) {
+          const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+          if (Number.isNaN(endMs) || new Date(nextIso).getTime() <= endMs) {
+            task.planStartAt = nextIso
+          } else {
+            task.recurrence = { ...task.recurrence, ended: true }
+            if (!has(body, 'color')) task.color = 'gray'
+          }
+        }
+      }
       placeNewTask(task)
       store.items.push(task)
       if (task.parentId && task.status === 'planned') floorParentPlanned(task, nowIso())
       store.persist()
-      emitChange('create', [task.id])
+      emitChange('create', task.parentId ? [task.id, task.parentId] : [task.id])
       return { task: clone(task), warning: timeWarning(task) }
     },
 
@@ -799,28 +1215,108 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (index < 0) throw userError(`no task with id ${id}`, 404, 'NOT_FOUND')
       const task = { ...store.items[index] }
 
+      const prevCron = store.items[index].recurrence ? store.items[index].recurrence.cron : null
       if (has(patch, 'title')) task.title = textField(patch.title, 'title', MAX_TITLE, true)
       if (has(patch, 'note')) task.note = textField(patch.note, 'note', MAX_NOTE) ?? ''
+      if (has(patch, 'appendNote')) {
+        const extra = textField(patch.appendNote, 'appendNote', MAX_NOTE)
+        if (extra) {
+          const combined = task.note ? `${task.note.replace(/\s+$/, '')}\n${extra}` : extra
+          if (combined.length > MAX_NOTE) throw userError(`note is longer than ${MAX_NOTE} characters`)
+          task.note = combined
+        }
+      }
+      if (has(patch, 'checkItems')) {
+        task.note = setChecklistItemsInNote(task.note, patch.checkItems, true).note
+      }
+      if (has(patch, 'uncheckItems')) {
+        task.note = setChecklistItemsInNote(task.note, patch.uncheckItems, false).note
+      }
       if (has(patch, 'status')) task.status = statusField(patch.status)
       if (has(patch, 'archived')) task.archived = patch.archived === true
+      if (has(patch, 'pinned')) task.pinned = patch.pinned === true
+      if (has(patch, 'blockedBy')) {
+        const nextDeps = normalizeBlockedBy(patch.blockedBy)
+        assertBlockedByValid(task.id, nextDeps)
+        task.blockedBy = nextDeps
+      }
+      if (has(patch, 'recurrence')) {
+        task.recurrence = normalizeRecurrence(patch.recurrence)
+      }
       if (has(patch, 'labels')) { assertLabelKeys(patch.labels); task.labels = normalizeLabels(patch.labels) }
       if (has(patch, 'color')) task.color = colorField(patch.color)
       if (has(patch, 'x')) task.x = positionField(patch.x, 'x') ?? task.x
       if (has(patch, 'y')) task.y = positionField(patch.y, 'y') ?? task.y
       if (has(patch, 'workspaceId')) task.workspaceId = textField(patch.workspaceId, 'workspaceId', 200) ?? null
       if (has(patch, 'sessionId')) task.sessionId = textField(patch.sessionId, 'sessionId', 200) ?? null
+      if (has(patch, 'parentId')) {
+        const nextParent = textField(patch.parentId, 'parentId', 80) ?? null
+        if (nextParent !== null) {
+          if (nextParent === task.id) throw userError('a note cannot be its own parent', 400, 'PARENT_CYCLE')
+          const parent = store.items.find((item) => item.id === nextParent)
+          if (!parent) throw userError(`no parent task with id ${nextParent}`, 404, 'NOT_FOUND')
+          const seen = new Set([task.id])
+          let cur = parent
+          while (cur) {
+            if (seen.has(cur.id)) throw userError('parent link would create a cycle', 400, 'PARENT_CYCLE')
+            seen.add(cur.id)
+            cur = cur.parentId ? store.items.find((item) => item.id === cur.parentId) : null
+          }
+        }
+        task.parentId = nextParent
+      }
       if (has(patch, 'planStartAt')) task.planStartAt = isoField(patch.planStartAt, 'planStartAt')
       if (has(patch, 'planEndAt')) task.planEndAt = isoField(patch.planEndAt, 'planEndAt')
+      // 设置/变更 Crontab 且本次未显式传 planStartAt 时，自动对齐下次开始时间（并尊重 planEndAt 截止边界）。
+      if (has(patch, 'recurrence') && task.recurrence && !has(patch, 'planStartAt')) {
+        if (task.recurrence.ended === true) {
+          task.planStartAt = null
+          if (!has(patch, 'color')) task.color = 'gray'
+        } else if (!task.planStartAt || task.recurrence.cron !== prevCron) {
+          const nextIso = nextCronIso(task.recurrence.cron)
+          const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+          if (nextIso && (Number.isNaN(endMs) || new Date(nextIso).getTime() <= endMs)) {
+            task.planStartAt = nextIso
+            task.recurrence = { ...task.recurrence, ended: false }
+          } else {
+            task.planStartAt = null
+            task.recurrence = { ...task.recurrence, ended: true }
+          }
+        }
+      }
 
       // 显式清空：面板把被清空的字段名放在 clear 里，模型也可以这么做。
-      for (const field of stringList(patch.clear, 'clear')) {
+      const clearedFields = stringList(patch.clear, 'clear')
+      for (const field of clearedFields) {
         if (field === 'note') task.note = ''
         else if (field === 'workspaceId') task.workspaceId = null
         else if (field === 'sessionId') task.sessionId = null
+        else if (field === 'parentId') task.parentId = null
         else if (field === 'planStartAt') task.planStartAt = null
         else if (field === 'planEndAt') task.planEndAt = null
         else if (field === 'attachments') task.attachments = []
+        else if (field === 'blockedBy') task.blockedBy = []
+        else if (field === 'recurrence') task.recurrence = null
+        else if (field === 'pinned') task.pinned = false
         else throw userError(`clear does not accept "${field}"`)
+      }
+      // 若周期卡因达到原截止时间而结束了（planStartAt 为空或 ended=true），当用户把截止时间改晚或清空时自动恢复下次开始时间。
+      if (task.recurrence && (!task.planStartAt || task.recurrence.ended === true) && !has(patch, 'planStartAt') && !clearedFields.includes('planStartAt')
+        && (has(patch, 'planEndAt') || clearedFields.includes('planEndAt'))) {
+        const nextIso = nextCronIso(task.recurrence.cron)
+        const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+        if (nextIso && (Number.isNaN(endMs) || new Date(nextIso).getTime() <= endMs)) {
+          task.planStartAt = nextIso
+          task.recurrence = { ...task.recurrence, ended: false }
+        }
+      }
+      // 若手动设置了新的未来 planStartAt（且不晚于 planEndAt），清除 ended 标记。
+      if (task.recurrence && has(patch, 'planStartAt') && task.planStartAt && task.recurrence.ended === true) {
+        const startMs = new Date(task.planStartAt).getTime()
+        const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+        if (!Number.isNaN(startMs) && (Number.isNaN(endMs) || startMs <= endMs)) {
+          task.recurrence = { ...task.recurrence, ended: false }
+        }
       }
 
       if (has(patch, 'addAttachments')) {
@@ -838,16 +1334,27 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         task.attachments = normalizeAttachments(patch.attachments)
       }
 
+      const prevParentId = store.items[index].parentId
+      const prevStatus = store.items[index].status
       const now = nowIso()
-      if (has(patch, 'status')) {
-        cascadeStatus(task, now)
-        if (task.status === 'planned' && task.parentId) floorParentPlanned(task, now)
+      let recurred = false
+      // 周期性便签标记完成时自动推进到下一周期，重置为规划中并清空正文复选框。
+      if (has(patch, 'status') && task.status === 'done' && prevStatus !== 'done' && task.recurrence && patch.skipRecurrence !== true) {
+        advanceTaskRecurrence(task, now, false)
+        task.status = 'planned'
+        recurred = true
       }
       task.updatedAt = now
       store.items[index] = task
+      if (has(patch, 'status') && !recurred) {
+        cascadeStatus(task, now)
+      }
+      if ((has(patch, 'status') || has(patch, 'parentId')) && task.status === 'planned' && task.parentId) {
+        floorParentPlanned(task, now)
+      }
       store.persist()
-      emitChange('update', [task.id])
-      return { task: clone(task), warning: timeWarning(task) }
+      emitChange('update', [task.id, prevParentId, task.parentId].filter(Boolean))
+      return { task: clone(task), warning: timeWarning(task), ...(recurred ? { recurred: true } : {}) }
     },
 
     /**
@@ -891,14 +1398,21 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const index = store.items.findIndex((task) => task.id === id)
       if (index < 0) throw userError(`no task with id ${id}`, 404, 'NOT_FOUND')
       const [removed] = store.items.splice(index, 1)
-      // 子任务不跟着消失：只解除父子关系，避免误删一片。
+      // 子任务不跟着消失：只解除父子关系，同时清理其他卡片对它的前置依赖。
       let detached = 0
+      const now = nowIso()
       for (const task of store.items) {
+        let changed = false
         if (task.parentId === id) {
           task.parentId = null
-          task.updatedAt = nowIso()
           detached += 1
+          changed = true
         }
+        if (Array.isArray(task.blockedBy) && task.blockedBy.indexOf(id) >= 0) {
+          task.blockedBy = task.blockedBy.filter((bid) => bid !== id)
+          changed = true
+        }
+        if (changed) task.updatedAt = now
       }
       store.persist()
       store.trash.unshift({ task: removed, deletedAt: nowIso() })
@@ -1066,11 +1580,18 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const byStatus = {}
       for (const s of STATUSES) byStatus[s] = 0
       let archived = 0
+      let recurring = 0
+      let recurringEnded = 0
       let overdue = 0
       let dueSoon = 0
       for (const task of tasks) {
         if (task.archived) { archived += 1; continue }
         if (task.parentId) continue
+        if (task.recurrence) {
+          if (isRecurrenceEnded(task)) recurringEnded += 1
+          else recurring += 1
+          continue
+        }
         byStatus[task.status] += 1
         if (PENDING.indexOf(task.status) >= 0 && task.planEndAt) {
           const end = new Date(task.planEndAt).getTime()
@@ -1083,6 +1604,8 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return {
         total: tasks.length,
         archived,
+        recurring,
+        recurringEnded,
         byStatus,
         pending: byStatus.planned + byStatus.active,
         overdue,
@@ -1111,6 +1634,55 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { task: clone(copy) }
     },
 
+    /** 周期任务触发：多标签竞争去重，复用 planEndAt 作为循环截止时间，记录 lastRunAt 并在定时触发时自动推进下一周期。 */
+    triggerRecurrence(body = {}) {
+      if (!isPlainObject(body)) throw userError('recur-run payload must be an object')
+      const id = textField(body.id, 'id', 80, true)
+      const manual = body.manual === true
+      const task = store.items.find((item) => item.id === id)
+      if (!task) throw userError(`no task with id ${id}`, 404, 'NOT_FOUND')
+      if (!task.recurrence) throw userError('task does not have recurrence configured', 400, 'RECURRENCE_INVALID')
+      const now = nowIso()
+      const nowMs = new Date(now).getTime()
+      if (!manual) {
+        if (task.archived || task.recurrence.autoRun !== true || task.recurrence.ended === true) {
+          return { triggered: false, ended: isRecurrenceEnded(task), task: clone(task), execSpace: task.recurrence.execSpace }
+        }
+        const anchor = task.planStartAt
+        const anchorMs = anchor ? new Date(anchor).getTime() : NaN
+        const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+        const hasEnd = !Number.isNaN(endMs)
+        if (Number.isNaN(anchorMs)) {
+          return { triggered: false, ended: hasEnd, task: clone(task), execSpace: task.recurrence.execSpace }
+        }
+        // 已超过循环截止时间（下次触发晚于截止时间，或当前时间已超出截止时间 5 分钟以上）→ 静默结束并改为灰色不再补发
+        if (hasEnd && (anchorMs > endMs || nowMs > endMs + 5 * 60 * 1000)) {
+          task.planStartAt = null
+          task.color = 'gray'
+          task.recurrence = { ...task.recurrence, ended: true }
+          task.updatedAt = now
+          store.persist()
+          emitChange('recur-run', [task.id])
+          return { triggered: false, ended: true, task: clone(task), execSpace: task.recurrence.execSpace }
+        }
+        if (nowMs < anchorMs) {
+          return { triggered: false, ended: false, task: clone(task), execSpace: task.recurrence.execSpace }
+        }
+        const lastMs = task.recurrence.lastRunAt ? new Date(task.recurrence.lastRunAt).getTime() : NaN
+        if (!Number.isNaN(lastMs) && lastMs >= anchorMs) {
+          return { triggered: false, ended: false, task: clone(task), execSpace: task.recurrence.execSpace }
+        }
+        advanceTaskRecurrence(task, now, true)
+      } else {
+        task.recurrence = { ...task.recurrence, lastRunAt: now }
+        if (isRecurrenceEnded(task)) task.color = 'gray'
+      }
+      task.updatedAt = now
+      store.persist()
+      emitChange('recur-run', [task.id])
+      return { triggered: true, ended: isRecurrenceEnded(task), task: clone(task), execSpace: task.recurrence.execSpace }
+    },
+
     /** 延期：把预计结束时间往后推 N 天（无结束时间则从当前起算）。 */
     postpone(body = {}) {
       if (!isPlainObject(body)) throw userError('postpone payload must be an object')
@@ -1133,8 +1705,18 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (fmt === 'json') return { format: fmt, text: JSON.stringify(data, null, 2) }
       if (fmt === 'md') {
         const lines = ['# Sticky Wall', '']
+        const recurringItems = data.tasks.filter((t) => Boolean(t.recurrence))
+        if (recurringItems.length > 0) {
+          lines.push('## recurring', '')
+          for (const t of recurringItems) {
+            const tag = isRecurrenceEnded(t) ? 'RECURRING_ENDED' : 'RECURRING'
+            lines.push(`- [${t.id}] [${tag}: ${t.recurrence.cron}] ${t.title}${t.archived ? ' (archived)' : ''}`)
+            if (t.note) lines.push(`  ${t.note.replace(/\n/g, '\n  ')}`)
+          }
+          lines.push('')
+        }
         for (const s of STATUSES) {
-          const items = data.tasks.filter((t) => t.status === s)
+          const items = data.tasks.filter((t) => !t.recurrence && t.status === s)
           if (items.length === 0) continue
           lines.push(`## ${s}`, '')
           for (const t of items) {
@@ -1146,9 +1728,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         return { format: fmt, text: lines.join('\n') }
       }
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const rows = [['id', 'title', 'status', 'archived', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'note'].join(',')]
+      const rows = [['id', 'title', 'status', 'archived', 'pinned', 'color', 'parentId', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'blockedBy', 'recurrence', 'note'].join(',')]
       for (const t of data.tasks) {
-        rows.push([t.id, t.title, t.status, t.archived, t.workspaceId, t.sessionId, t.planStartAt, t.planEndAt, t.note].map(esc).join(','))
+        const depStr = Array.isArray(t.blockedBy) ? t.blockedBy.join(';') : ''
+        const ended = isRecurrenceEnded(t)
+        const recurStr = t.recurrence ? `${t.recurrence.cron}|${t.recurrence.execSpace}${t.recurrence.autoRun ? '|auto' : ''}${ended ? '|ended' : ''}` : ''
+        rows.push([t.id, t.title, t.recurrence ? (ended ? 'recurring_ended' : 'recurring') : t.status, t.archived, t.pinned === true, t.color || DEFAULT_NOTE_COLOR, t.parentId, t.workspaceId, t.sessionId, t.planStartAt, t.planEndAt, depStr, recurStr, t.note].map(esc).join(','))
       }
       return { format: fmt, text: rows.join('\n') }
     },
@@ -1163,6 +1748,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
       const hasStatus = has(patch, 'status')
       const hasArchived = has(patch, 'archived')
+      const hasPinned = has(patch, 'pinned')
       const hasLabels = has(patch, 'labels')
       const hasColor = has(patch, 'color')
       const hasWorkspace = has(patch, 'workspaceId')
@@ -1172,6 +1758,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
       const nextStatus = hasStatus ? statusField(patch.status) : undefined
       const nextArchived = hasArchived ? patch.archived === true : undefined
+      const nextPinned = hasPinned ? patch.pinned === true : undefined
       if (hasLabels) assertLabelKeys(patch.labels)
       const nextLabels = hasLabels ? normalizeLabels(patch.labels) : undefined
       const nextColor = hasColor ? colorField(patch.color) : undefined
@@ -1186,12 +1773,13 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       for (const id of ids) {
         const task = store.items.find((item) => item.id === id)
         if (!task) { failed.push(id); continue }
-        if (hasStatus) {
+        if (hasStatus && !task.recurrence) {
           task.status = nextStatus
           cascadeStatus(task, now)
           if (task.status === 'planned' && task.parentId) floorParentPlanned(task, now)
         }
         if (hasArchived) task.archived = nextArchived
+        if (hasPinned) task.pinned = nextPinned
         if (hasLabels) task.labels = { ...nextLabels }
         if (hasColor) task.color = nextColor
         if (hasWorkspace) task.workspaceId = nextWorkspace
@@ -1212,8 +1800,9 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const ordered = store.items
         .filter((task) => !task.archived && !task.parentId)
         .sort((left, right) => {
-          const leftRank = STATUSES.indexOf(left.status)
-          const rightRank = STATUSES.indexOf(right.status)
+          if (Boolean(left.pinned) !== Boolean(right.pinned)) return left.pinned ? -1 : 1
+          const leftRank = left.recurrence ? STATUSES.length : STATUSES.indexOf(left.status)
+          const rightRank = right.recurrence ? STATUSES.length : STATUSES.indexOf(right.status)
           if (leftRank !== rightRank) return leftRank - rightRank
           return String(right.updatedAt).localeCompare(String(left.updatedAt))
         })
@@ -1243,7 +1832,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
       const inheritWorkspace = body.inheritWorkspace !== false
       const inheritSession = body.inheritSession !== false
-      const promoteParent = body.markParentActive === true && parent.status !== 'done' && parent.status !== 'cancelled'
+      const promoteParent = body.markParentActive === true && !parent.recurrence && parent.status !== 'done' && parent.status !== 'cancelled'
       const defaultStatus = body.status === undefined || body.status === null
         ? (promoteParent ? 'active' : parent.status)
         : statusField(body.status)
@@ -1414,7 +2003,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
   // 每次读写前先看 tasks.json / trash.json 是否被外部改过（手改、别的进程写入），
   // 改过就先重载：面板与工具看到同一面最新的墙，回写也不盖掉外部改动。
-  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText', 'labels', 'open', 'serveFile']) {
+  for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'triggerRecurrence', 'stats', 'exportText', 'labels', 'open', 'serveFile']) {
     const operation = operations[key]
     operations[key] = (...args) => {
       syncExternal()
@@ -1480,6 +2069,42 @@ function toolOutput() {
 }
 
 /**
+ * 为 LLM 创建便签规范化正文：
+ * - 将普通无序列表（- / * / +，不含代码块与已有复选框）默认升级为 "- [ ] ..." 交互式清单；
+ * - 若提供 checklist 数组，格式化为 "- [ ] ..." 并拼接到正文末尾。
+ */
+function formatAgentNote(note, checklist) {
+  let text = typeof note === 'string' ? note : ''
+  if (text) {
+    const lines = text.split(/\r?\n/)
+    let inFence = false
+    const nextLines = lines.map((line) => {
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence
+        return line
+      }
+      if (inFence) return line
+      if (/^\s*[-*+]\s+\[[ xX]\]/.test(line)) return line
+      const m = /^(\s*)[-*+]\s+(.+)$/.exec(line)
+      if (m) return `${m[1]}- [ ] ${m[2]}`
+      return line
+    })
+    text = nextLines.join('\n')
+  }
+  if (Array.isArray(checklist) && checklist.length > 0) {
+    const items = checklist
+      .map((item) => (typeof item === 'string' ? item.trim() : ''))
+      .filter(Boolean)
+      .map((item) => (/^[-*+]\s+\[[ xX]\]/.test(item) ? item : `- [ ] ${item.replace(/^[-*+]\s+/, '')}`))
+    if (items.length > 0) {
+      const block = items.join('\n')
+      text = text.trim() ? `${text.replace(/\s+$/, '')}\n\n${block}` : block
+    }
+  }
+  return text
+}
+
+/**
  * 十八个 LLM 工具。它们只在设置 llmTools === true 时注册。
  * 参数与面板操作完全同义：面板与工具调用同一套 operations。
  */
@@ -1488,54 +2113,24 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
   return [
     {
       name: 'todo_list',
-      description: 'List notes on the user\'s sticky-note wall (todo list). Pending means planned or in progress; '
-        + 'completed and cancelled notes stay hidden unless status asks for them. Read-only. '
-        + 'Call it before todo_update, todo_split or todo_delete to get the current task ids. '
-        + 'Set includeBody to also read full body text and attachment ids (needed for removeAttachments). '
-        + 'Archived notes are excluded by default; set archived to "only" to list the archive or "include" to mix '
-        + '(archived rows are marked "<status> -> archived"). '
-        + 'Use offset to page through more than limit notes. '
-        + 'A note may have no workspace, no linked session, no start or end time and no attachment: those fields are optional, '
-        + 'and such a note is a plain sticky note.',
+      description: 'List sticky-wall notes (read-only). Default: pending one-off (planned+active) + active recurring; excludes archived and [RECURRING_ENDED]. Active recurring="[RECURRING: ...]", ended="[RECURRING_ENDED: ...]". Call before update/split/delete to get ids.',
       parameters: {
-        status: {
-          type: 'string',
-          enum: ['pending', 'planned', 'active', 'done', 'cancelled', 'all'],
-          description: 'Which notes to list. Defaults to pending (planned + in progress).',
-        },
-        workspace: {
-          type: 'string',
-          description: 'Only notes linked to this workspace, by id or by a case-insensitive part of its title. Omit to list every note.',
-        },
-        session: {
-          type: 'string',
-          description: 'Only notes linked to this session id (case-insensitive substring match). Omit to list every note.',
-        },
-        query: {
-          type: 'string',
-          description: 'Case-insensitive substring filter on the note title and body text.',
-        },
-        limit: {
-          type: 'number',
-          description: 'Maximum notes to return, 1-50. Defaults to 20.',
-        },
-        offset: {
-          type: 'number',
-          description: 'Skip this many matched notes before returning limit notes, for paging. Defaults to 0.',
-        },
-        includeBody: {
-          type: 'boolean',
-          description: 'Include each note\'s full body text and attachment ids/paths. Defaults to false (summary only).',
-        },
-        archived: {
-          type: 'string',
-          enum: ['exclude', 'only', 'include'],
-          description: 'Archive scope: exclude (default, active wall only), only (archive view), include (both, archived marked).',
-        },
-        label: {
-          type: 'string',
-          description: 'Label filter: "key=value" exact pair; "key=value/" prefix match (hierarchy, e.g. env=platform/ matches platform/client-api); "key" matches any note having that key. Omit for no label filter.',
-        },
+        status: { type: 'string', enum: ['pending', 'planned', 'active', 'done', 'cancelled', 'all'], description: 'Filter status (default pending).' },
+        workspace: { type: 'string', description: 'Workspace id or title substring.' },
+        session: { type: 'string', description: 'Session id substring.' },
+        query: { type: 'string', description: 'Title/body substring.' },
+        limit: { type: 'number', description: 'Max notes, 1-50 (default 20).' },
+        offset: { type: 'number', description: 'Paging offset (default 0).' },
+        includeBody: { type: 'boolean', description: 'Include full body, blockedBy & attachment ids.' },
+        archived: { type: 'string', enum: ['exclude', 'only', 'include'], description: 'Archive scope (default exclude).' },
+        label: { type: 'string', description: '"k=v" exact, "k=prefix/" prefix, or "k" exists.' },
+        recurring: { type: 'boolean', description: 'true=recurring only, false=one-off only.' },
+        recurringEnded: { type: 'boolean', description: 'true=only [RECURRING_ENDED], false=exclude ended.' },
+        schedule: { type: 'string', enum: ['overdue', 'today', 'week', 'later', 'unscheduled'], description: 'Schedule bucket.' },
+        pinned: { type: 'boolean', description: 'Filter pinned state.' },
+        blocked: { type: 'boolean', description: 'Filter unmet blockedBy state.' },
+        id: { type: 'string', description: 'Exact task id lookup (bypasses status/archive filters).' },
+        parentId: { type: 'string', description: 'List subtasks of this parent id.' },
       },
       output: toolOutput(),
       async execute(args) {
@@ -1548,56 +2143,47 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
           offset: args.offset,
           archived: args.archived,
           label: args.label,
+          recurring: args.recurring,
+          recurringEnded: args.recurringEnded,
+          schedule: args.schedule,
+          pinned: args.pinned,
+          blocked: args.blocked,
+          id: args.id,
+          parentId: args.parentId,
         })
         return { text: renderList(result, args.includeBody === true) }
       },
     },
     {
       name: 'todo_create',
-      description: 'Create a new note on the user\'s sticky-note wall (todo list). Only title is required; '
-        + 'workspace, linked session, planned start / expected end time and document attachments are optional — leave them out '
-        + 'and the note is a plain sticky note. When workspaceId is omitted the note is linked automatically to '
-        + 'the current session\'s workspace (matched by working directory against registered workspaces). '
-        + 'When sessionId is omitted the note is linked automatically to the current session id (pass "" to leave unlinked). '
-        + 'Status defaults to planned. The note is placed on the wall '
-        + 'automatically; position and paper color are managed by the panel. Use this instead of editing '
-        + 'the storage file directly.',
+      description: 'Create a sticky-wall note directly in ONE call — do NOT call todo_load_tools, todo_list, shell date checks, or inspect plugin source files first. '
+        + 'Only title is required; workspaceId & sessionId auto-link when omitted (pass "" to unlink). '
+        + 'Format actionable steps as "- [ ] ..." checklist lines or via checklist[]. '
+        + 'For recurring cards (循环卡), set recurrence (clean 5-field interval cron ONLY, e.g. "*/2 * * * *" or "5-59/4 * * * *" — NEVER hardcode dates/timestamps in cron) and put start/end bounds in planStartAt & planEndAt (accepts today\'s local "HH:mm" or ISO; defaults peach, auto-stops & turns gray Ⓓ after planEndAt).',
       parameters: {
-        title: {
-          type: 'string',
-          required: true,
-          description: 'Note title, 1-200 characters. It is the note itself.',
-        },
-        note: { type: 'string', description: 'Optional body text, up to 4000 characters.' },
-        status: {
-          type: 'string',
-          enum: ['planned', 'active', 'done', 'cancelled'],
-          description: 'Initial status. Defaults to planned (规划中).',
-        },
-        workspaceId: {
-          type: 'string',
-          description: 'Optional workspace id to link. Omit to auto-link current workspace.',
-        },
-        sessionId: {
-          type: 'string',
-          description: 'Optional session id to link. Omit to auto-link current session; pass "" to leave unlinked.',
-        },
-        planStartAt: {
-          type: 'string',
-          description: 'Optional planned start, ISO date-time such as 2026-11-25T09:00:00+08:00.',
-        },
-        planEndAt: {
-          type: 'string',
-          description: 'Optional expected end, ISO date-time. May be omitted even when planStartAt is set.',
-        },
-        attachments: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional document references, each "name::path" or a bare path or URL, up to 20.',
-        },
-        labels: {
+        title: { type: 'string', required: true, description: 'Title, 1-200 chars.' },
+        note: { type: 'string', description: 'Body (<=4000 chars); use "- [ ] ..." for checklist items.' },
+        checklist: { type: 'array', items: { type: 'string' }, description: 'Interactive "- [ ] ..." items appended to note.' },
+        status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'], description: 'One-off status (default planned; ignored for recurring).' },
+        color: { type: 'string', enum: NOTE_COLORS, description: 'Paper color (default peach for recurring, cream for one-off).' },
+        parentId: { type: 'string', description: 'Parent task id to create as subtask.' },
+        workspaceId: { type: 'string', description: 'Workspace id (omit to auto-link current).' },
+        sessionId: { type: 'string', description: 'Session id (omit to auto-link current; "" unlinks).' },
+        planStartAt: { type: 'string', description: 'Start/first run time: today\'s local "HH:mm" (e.g. "14:30") or ISO.' },
+        planEndAt: { type: 'string', description: 'End/cutoff time: "HH:mm" or ISO. For recurring cards, stops auto-run & turns gray (Ⓓ) after this inclusive cutoff.' },
+        attachments: { type: 'array', items: { type: 'string' }, description: '"name::path", path, or URL (<=20).' },
+        labels: { type: 'object', description: 'K/V labels (<=12 pairs).' },
+        pinned: { type: 'boolean', description: 'Pin to top (default false).' },
+        blockedBy: { type: 'array', items: { type: 'string' }, description: 'Prerequisite task ids (no cycles).' },
+        recurrence: {
           type: 'object',
-          description: 'Optional K/V labels (max 12 pairs, key <=40 chars, value <=120 chars), e.g. {"env":"gray","team":"infra"}.',
+          description: 'Recurring schedule (clean interval cron ONLY; pair with planStartAt & planEndAt for bounded windows).',
+          properties: {
+            cron: { type: 'string', description: '5-field crontab (min hour dom mon dow), e.g. "*/2 * * * *", "5-59/4 * * * *", "0 9 * * 1-5".' },
+            execSpace: { type: 'string', enum: ['current_session', 'new_session'], description: 'Default current_session.' },
+            autoRun: { type: 'boolean', description: 'Auto-dispatch on schedule (default false).' },
+          },
+          required: ['cron'],
         },
       },
       output: toolOutput(),
@@ -1610,18 +2196,37 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         if (sessionId === undefined && exec && exec.agent && typeof exec.agent.id === 'string' && exec.agent.id.trim() !== '') {
           sessionId = exec.agent.id.trim()
         }
+        const note = formatAgentNote(args.note, args.checklist)
         const result = asAgent(() => operations.create({
           title: args.title,
-          note: args.note,
+          note,
           status: args.status,
+          color: args.color ?? (args.recurrence ? 'peach' : undefined),
+          parentId: args.parentId,
           workspaceId,
           sessionId,
           planStartAt: args.planStartAt,
           planEndAt: args.planEndAt,
           attachments: args.attachments,
           labels: args.labels,
+          pinned: args.pinned,
+          blockedBy: args.blockedBy,
+          recurrence: args.recurrence,
         }))
-        const lines = [`Created [${result.task.id}] ${result.task.title} — ${result.task.status}`]
+        const lines = [
+          result.task.recurrence
+            ? `Created [RECURRING] [${result.task.id}] ${result.task.title} — cron "${result.task.recurrence.cron}" (execSpace: ${result.task.recurrence.execSpace}, autoRun: ${result.task.recurrence.autoRun})`
+            : `Created [${result.task.id}] ${result.task.title} — ${result.task.status}`,
+        ]
+        if (result.task.parentId) lines.push(`subtask of ${result.task.parentId}`)
+        if (result.task.planStartAt && result.task.recurrence) lines.push(`next ${shortWhen(result.task.planStartAt)}`)
+        if (result.task.planEndAt && result.task.recurrence) lines.push(`until ${shortWhen(result.task.planEndAt)}`)
+        if (result.task.recurrence && !result.task.planEndAt) {
+          const cronParts = String(result.task.recurrence.cron || '').split(' ')
+          if (cronParts.length === 5 && cronParts[2] !== '*' && cronParts[3] !== '*') {
+            lines.push('tip: do not hardcode a one-day end date into cron; use a clean interval cron (e.g. "*/2 * * * *") with planStartAt + planEndAt so the card auto-ends (ended=true, gray Ⓓ) after the final run')
+          }
+        }
         if (result.task.workspaceId) lines.push(`workspace ${workspaceTitle(result.task.workspaceId)}`)
         if (result.task.sessionId) lines.push(`session ${result.task.sessionId}`)
         if (result.warning) lines.push(`warning: ${result.warning}`)
@@ -1630,70 +2235,62 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_update',
-      description: 'Change one note on the user\'s sticky-note wall: its title, body text, status, linked workspace, '
-        + 'linked session, planned start or expected end time, its document attachments and K/V labels. Every field is optional and an empty value '
-        + 'is valid — passing clear removes a field and turns the note back into a plain sticky note. '
-        + 'Status is limited to planned, active, done and cancelled.',
+      description: 'Update one note (title, partial checklist/note edits, status for one-off, color, parentId, pinned, blockedBy, recurrence, workspace/session, times, attachments, labels, clear[]).',
       parameters: {
-        id: {
-          type: 'string',
-          required: true,
-          description: 'Task id from todo_list, such as todo_1a2b3c4d5e.',
-        },
-        title: { type: 'string', description: 'New note title. Must not be empty when supplied.' },
-        note: { type: 'string', description: 'New body text. An empty string clears it.' },
-        status: {
-          type: 'string',
-          enum: ['planned', 'active', 'done', 'cancelled'],
-          description: 'New status. planned = 规划中, active = 进行中, done = 已完成, cancelled = 已撤销.',
-        },
-        workspaceId: {
-          type: 'string',
-          description: 'Workspace id to link. Omit to keep the current link; use clear with "workspaceId" to unlink.',
-        },
-        sessionId: {
-          type: 'string',
-          description: 'Session id to link. Omit to keep the current link; use clear with "sessionId" to unlink.',
-        },
-        planStartAt: {
-          type: 'string',
-          description: 'Planned start, ISO date-time such as 2026-11-25T09:00:00+08:00. Use clear with "planStartAt" to remove it.',
-        },
-        planEndAt: {
-          type: 'string',
-          description: 'Expected end, ISO date-time. Use clear with "planEndAt" to remove it.',
-        },
-        clear: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional fields to remove: note, workspaceId, sessionId, planStartAt, planEndAt, attachments.',
-        },
-        addAttachments: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Document references to add, each "name::path" or a bare path or URL.',
-        },
-        removeAttachments: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Attachment ids to remove, as listed by todo_list.',
-        },
-        labels: {
+        id: { type: 'string', required: true, description: 'Task id from todo_list.' },
+        title: { type: 'string', description: 'New title (non-empty).' },
+        note: { type: 'string', description: 'Replace full body (prefer checkItems/append* for partial edits).' },
+        appendNote: { type: 'string', description: 'Append text to body.' },
+        appendChecklist: { type: 'array', items: { type: 'string' }, description: 'Append "- [ ] ..." items.' },
+        checkItems: { type: 'array', items: { oneOf: [{ type: 'number' }, { type: 'string' }] }, description: 'Check items by 0-based index or substring.' },
+        uncheckItems: { type: 'array', items: { oneOf: [{ type: 'number' }, { type: 'string' }] }, description: 'Uncheck items by 0-based index or substring.' },
+        status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'], description: 'One-off status.' },
+        color: { type: 'string', enum: NOTE_COLORS, description: 'Paper color.' },
+        workspaceId: { type: 'string', description: 'Link workspace id (use clear to unlink).' },
+        sessionId: { type: 'string', description: 'Link session id (use clear to unlink).' },
+        parentId: { type: 'string', description: 'Attach under parent id (use clear to detach).' },
+        planStartAt: { type: 'string', description: 'Start/next run ("HH:mm" or ISO).' },
+        planEndAt: { type: 'string', description: 'End/recurrence cutoff ("HH:mm" or ISO; extending/clearing resumes ended recurrence).' },
+        clear: { type: 'array', items: { type: 'string' }, description: 'Fields to clear: note, workspaceId, sessionId, parentId, planStartAt, planEndAt, attachments, blockedBy, recurrence, pinned.' },
+        addAttachments: { type: 'array', items: { type: 'string' }, description: 'Add "name::path", path, or URL.' },
+        removeAttachments: { type: 'array', items: { type: 'string' }, description: 'Remove attachment ids.' },
+        labels: { type: 'object', description: 'Replace K/V labels ({} clears).' },
+        pinned: { type: 'boolean', description: 'Pin/unpin.' },
+        blockedBy: { type: 'array', items: { type: 'string' }, description: 'Replace dependency ids ([] clears).' },
+        recurrence: {
           type: 'object',
-          description: 'Replace the whole K/V label map (max 12 pairs). Pass {} to clear all labels.',
+          description: 'Set recurrence (use clear:["recurrence"] to remove).',
+          properties: {
+            cron: { type: 'string', description: '5-field interval crontab.' },
+            execSpace: { type: 'string', enum: ['current_session', 'new_session'] },
+            autoRun: { type: 'boolean' },
+            ended: { type: 'boolean' },
+          },
+          required: ['cron'],
         },
       },
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['title', 'note', 'status', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'labels']) {
+        for (const field of ['title', 'note', 'appendNote', 'checkItems', 'uncheckItems', 'status', 'color', 'workspaceId', 'sessionId', 'parentId', 'planStartAt', 'planEndAt', 'labels', 'pinned', 'blockedBy', 'recurrence']) {
           if (args[field] !== undefined) patch[field] = args[field]
+        }
+        if (Array.isArray(args.appendChecklist) && args.appendChecklist.length > 0) {
+          const formatted = formatAgentNote('', args.appendChecklist)
+          if (formatted) {
+            patch.appendNote = patch.appendNote ? `${patch.appendNote}\n${formatted}` : formatted
+          }
         }
         for (const field of ['clear', 'addAttachments', 'removeAttachments']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
         const result = asAgent(() => operations.update({ id: args.id, patch }))
-        const lines = [`Updated [${result.task.id}] ${result.task.title} — ${result.task.status}`]
+        const lines = [
+          result.task.recurrence
+            ? `Updated [RECURRING] [${result.task.id}] ${result.task.title} — cron "${result.task.recurrence.cron}" (execSpace: ${result.task.recurrence.execSpace}, autoRun: ${result.task.recurrence.autoRun})`
+            : `Updated [${result.task.id}] ${result.task.title} — ${result.task.status}`,
+        ]
+        if (result.recurred) lines.push(`recurred to next cycle (${result.task.planStartAt || result.task.planEndAt || 'next'})`)
         if (result.warning) lines.push(`warning: ${result.warning}`)
         if (result.task.parentId) lines.push(`subtask of ${result.task.parentId}`)
         return { text: lines.join('\n') }
@@ -1701,35 +2298,14 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_split',
-      description: 'Break one note on the user\'s sticky-note wall into several subtask notes that keep the parent link. '
-        + 'Subtasks inherit the parent\'s status, linked workspace and linked session by default; the parent note is '
-        + 'left unchanged unless markParentActive is true (or a subtask is created as planned, which floors ancestors to planned). '
-        + 'Use todo_update afterwards to add times or attachments to a subtask.',
+      description: 'Split one note into 1-12 subtasks inheriting parent status, workspace & session.',
       parameters: {
-        id: {
-          type: 'string',
-          required: true,
-          description: 'Parent task id from todo_list.',
-        },
-        subtasks: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Subtask titles in order, 1-12 items. One note is created per title.',
-        },
-        note: { type: 'string', description: 'Optional body text copied into every new subtask.' },
-        status: {
-          type: 'string',
-          enum: ['planned', 'active', 'done', 'cancelled'],
-          description: 'Status for the new subtasks. Defaults to inheriting the parent\'s status.',
-        },
-        markParentActive: {
-          type: 'boolean',
-          description: 'Set the parent note to active (进行中) when it is still planned. Defaults to false.',
-        },
-        inheritWorkspace: {
-          type: 'boolean',
-          description: 'Link the subtasks to the parent\'s workspace. Defaults to true.',
-        },
+        id: { type: 'string', required: true, description: 'Parent task id.' },
+        subtasks: { type: 'array', items: { type: 'string' }, description: '1-12 subtask titles.' },
+        note: { type: 'string', description: 'Optional body for each subtask.' },
+        status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'], description: 'Defaults to parent status.' },
+        markParentActive: { type: 'boolean', description: 'Set planned parent to active (default false).' },
+        inheritWorkspace: { type: 'boolean', description: 'Inherit parent workspace (default true).' },
       },
       output: toolOutput(),
       async execute(args) {
@@ -1750,16 +2326,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_delete',
-      description: 'Delete one note from the user\'s sticky-note wall into the trash (recoverable via todo_restore '
-        + 'or the panel trash; trash keeps the last 50). Subtasks are NOT deleted; their parent link is cleared. '
-        + 'Prefer todo_update with status cancelled when you want to keep history on the wall. Use todo_list first to get the id.',
-      parameters: {
-        id: {
-          type: 'string',
-          required: true,
-          description: 'Task id from todo_list, such as todo_1a2b3c4d5e.',
-        },
-      },
+      description: 'Move one note to trash (recoverable via todo_restore; detaches subtasks).',
+      parameters: { id: { type: 'string', required: true, description: 'Task id.' } },
       output: toolOutput(),
       async execute(args) {
         const result = asAgent(() => operations.remove({ id: args.id }))
@@ -1770,15 +2338,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_restore',
-      description: 'Restore one note from the trash back onto the sticky wall. Use the panel trash or a prior '
-        + 'todo_delete result to know the id; trashed ids are not returned by todo_list.',
-      parameters: {
-        id: {
-          type: 'string',
-          required: true,
-          description: 'Trashed task id.',
-        },
-      },
+      description: 'Restore a trashed note back to the wall.',
+      parameters: { id: { type: 'string', required: true, description: 'Trashed task id.' } },
       output: toolOutput(),
       async execute(args) {
         const result = asAgent(() => operations.restore({ id: args.id }))
@@ -1787,28 +2348,22 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_bulk_update',
-      description: 'Apply the same patch to many notes at once (up to 50): status, paper color, linked workspace, '
-        + 'linked session, planned start / expected end. Useful for bulk-completing or re-scheduling a group. Returns updated count '
-        + 'and any ids not found.',
+      description: 'Patch up to 50 notes at once (status, color, workspaceId, sessionId, times, labels, pinned).',
       parameters: {
-        ids: {
-          type: 'array',
-          items: { type: 'string' },
-          required: true,
-          description: 'Task ids from todo_list, 1-50.',
-        },
-        status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'], description: 'New status for all listed notes.' },
-        color: { type: 'string', enum: ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog'], description: 'New paper color for all listed notes.' },
-        workspaceId: { type: 'string', description: 'Workspace id to link for all listed notes; empty string unlinks.' },
-        sessionId: { type: 'string', description: 'Session id to link for all listed notes; empty string unlinks.' },
-        planStartAt: { type: 'string', description: 'Planned start ISO date-time for all listed notes; empty string clears.' },
-        planEndAt: { type: 'string', description: 'Expected end ISO date-time for all listed notes; empty string clears.' },
-        labels: { type: 'object', description: 'Replace the K/V label map for all listed notes; {} clears.' },
+        ids: { type: 'array', items: { type: 'string' }, required: true, description: '1-50 task ids.' },
+        status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'] },
+        color: { type: 'string', enum: NOTE_COLORS },
+        workspaceId: { type: 'string', description: '"" unlinks.' },
+        sessionId: { type: 'string', description: '"" unlinks.' },
+        planStartAt: { type: 'string', description: '"HH:mm", ISO, or "" clears.' },
+        planEndAt: { type: 'string', description: '"HH:mm", ISO, or "" clears.' },
+        labels: { type: 'object', description: 'Replace labels ({} clears).' },
+        pinned: { type: 'boolean' },
       },
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['status', 'color', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'labels']) {
+        for (const field of ['status', 'color', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'labels', 'pinned']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
         const result = asAgent(() => operations.bulkUpdate({ ids: args.ids, patch }))
@@ -1819,11 +2374,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_arrange',
-      description: 'Tidy the whole wall into a grid ordered by status then recently updated. Optional columns '
-        + '(1-12, default 4). Positions are managed here only for tidying; individual drag remains a panel action.',
-      parameters: {
-        columns: { type: 'number', description: 'Grid columns, 1-12. Defaults to 4.' },
-      },
+      description: 'Tidy active top-level notes into a grid.',
+      parameters: { columns: { type: 'number', description: '1-12 (default 4).' } },
       output: toolOutput(),
       async execute(args) {
         const result = asAgent(() => operations.arrangeGrid({ columns: args.columns }))
@@ -1832,12 +2384,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_archive',
-      description: 'Archive notes (independent of status): archived notes leave the active wall and live in the '
-        + 'archive view (toggle the archive chip to browse / restore). Use for finished work you want out of the '
-        + 'way without deleting or changing status. Up to 50 ids.',
-      parameters: {
-        ids: { type: 'array', items: { type: 'string' }, required: true, description: 'Task ids from todo_list, 1-50.' },
-      },
+      description: 'Archive 1-50 notes (hides from active wall, keeps status).',
+      parameters: { ids: { type: 'array', items: { type: 'string' }, required: true, description: '1-50 task ids.' } },
       output: toolOutput(),
       async execute(args) {
         const result = asAgent(() => operations.archive({ ids: args.ids }))
@@ -1955,11 +2503,38 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_labels',
-      description: 'Label registry (configured keys with suggested values) plus in-use key=value counts across the wall. '
-        + 'Use it to discover valid label keys/values before filtering with todo_list label or setting labels.',
-      parameters: {},
+      description: 'Read or manage the label preset registry (config.labelDefs) plus in-use key=value counts across the wall. '
+        + 'Call with no arguments to inspect defs and inUse; pass set and/or removeKeys to update preset keys and values.',
+      parameters: {
+        set: {
+          type: 'object',
+          description: 'Optional map of { key: [value1, value2, ...] } to add or update in the preset label registry.',
+        },
+        removeKeys: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional preset label keys to remove from the registry.',
+        },
+      },
       output: toolOutput(),
-      async execute() {
+      async execute(args = {}) {
+        const hasSet = isPlainObject(args.set) && Object.keys(args.set).length > 0
+        const hasRemove = Array.isArray(args.removeKeys) && args.removeKeys.length > 0
+        if (hasSet || hasRemove) {
+          const cur = { ...(operations.labels().defs || {}) }
+          if (hasSet) {
+            assertLabelKeys(args.set)
+            for (const [k, vals] of Object.entries(normalizeLabelDefs(args.set))) {
+              cur[k] = vals
+            }
+          }
+          if (hasRemove) {
+            for (const key of args.removeKeys) {
+              if (typeof key === 'string') delete cur[key.trim()]
+            }
+          }
+          asAgent(() => operations.updateConfig({ labelDefs: cur }))
+        }
         return { text: JSON.stringify(operations.labels()) }
       },
     },
@@ -1973,14 +2548,11 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
  * @param tools - 十八个墙工具定义。
  * @param agentTools - agentId → 该 agent 作用域内工具 disposer 的映射。
  */
-function createLoaderTool(tools, agentTools) {
+function createLoaderTool(onDemandTools, agentTools) {
+  const names = onDemandTools.map((t) => t.name).join(', ')
   return {
     name: 'todo_load_tools',
-    description: 'Load the sticky-wall tools for this agent: todo_list (list pending notes), '
-      + 'todo_create (add a new note), todo_update (change one note), todo_split (split a note into subtasks) '
-      + 'todo_delete (remove to trash), todo_restore (restore from trash), todo_bulk_update (patch many notes), todo_arrange (tidy the wall into a grid), todo_archive (archive notes), todo_unarchive (restore archived notes), todo_trash (list trash), todo_empty_trash (purge trash), todo_export (export wall), todo_import (import notes), todo_stats (overview counts), todo_duplicate (copy a note), todo_postpone (push end time later) and todo_labels (label registry + in-use values). '
-      + 'Call this once when the user asks about their sticky wall or todos; the eighteen tools become '
-      + 'callable from the next step. They are not loaded before this call.',
+    description: `Load remaining sticky-wall management tools (${names}) for this session. Note: todo_create is ALREADY directly callable without calling this loader — only call todo_load_tools when you need to list, update, split, delete, archive, arrange, export/import, or inspect stats/labels.`,
     parameters: {},
     output: toolOutput(),
     async execute(_args, exec) {
@@ -1989,7 +2561,7 @@ function createLoaderTool(tools, agentTools) {
         return { text: 'No agent context is available, so the sticky-wall tools were not loaded.' }
       }
       if (agentTools.has(agent.id)) {
-        return { text: 'The sticky-wall tools are already loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone, todo_labels.' }
+        return { text: `The sticky-wall tools are already loaded: ${names} (plus direct todo_create). Now (local): ${localIsoNow()}` }
       }
       const scoped = agent.ctx && agent.ctx.tools
       if (!scoped || typeof scoped.register !== 'function') {
@@ -1997,7 +2569,7 @@ function createLoaderTool(tools, agentTools) {
       }
       const disposers = []
       try {
-        for (const tool of tools) disposers.push(scoped.register(tool))
+        for (const tool of onDemandTools) disposers.push(scoped.register(tool))
       } catch (error) {
         for (const dispose of disposers) {
           try { dispose() } catch { /* 撤销不能抛错 */ }
@@ -2006,8 +2578,7 @@ function createLoaderTool(tools, agentTools) {
       }
       agentTools.set(agent.id, disposers)
       return {
-        text: 'Sticky-wall tools loaded: todo_list, todo_create, todo_update, todo_split, todo_delete, todo_restore, todo_bulk_update, todo_arrange, todo_archive, todo_unarchive, todo_trash, todo_empty_trash, todo_export, todo_import, todo_stats, todo_duplicate, todo_postpone, todo_labels. '
-          + 'They are callable from the next step. todo_list defaults to pending notes (planned + in progress).',
+        text: `Sticky-wall tools loaded: ${names} (plus direct todo_create). Callable from the next step. Now (local): ${localIsoNow()}`,
       }
     },
   }
@@ -2066,9 +2637,12 @@ export function apply(ctx, rawConfig = {}) {
       return
     }
     if (!tools) return
-    toolDisposers.push(ctx.tools.register(createLoaderTool(tools, agentTools)))
+    const createTool = tools.find((t) => t.name === 'todo_create')
+    const onDemandTools = tools.filter((t) => t.name !== 'todo_create')
+    if (createTool) toolDisposers.push(ctx.tools.register(createTool))
+    toolDisposers.push(ctx.tools.register(createLoaderTool(onDemandTools, agentTools)))
     toolsOn = true
-    log(ctx, 'LLM tools: on-demand loader registered (todo_load_tools)')
+    log(ctx, 'LLM tools registered: direct todo_create + on-demand loader (todo_load_tools)')
   }
 
   // agent 销毁时清掉它的已加载记录（工具本身随 agent.ctx 一起撤销）。
@@ -2131,6 +2705,7 @@ export function apply(ctx, rawConfig = {}) {
         unarchive: (body) => operations.unarchive(body),
         duplicate: (body) => operations.duplicate(body),
         postpone: (body) => operations.postpone(body),
+        triggerRecurrence: (body) => operations.triggerRecurrence(body),
         stats: () => operations.stats(),
         labels: () => operations.labels(),
         serveFile: (path) => operations.serveFile(path),

@@ -114,7 +114,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 22 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 23 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -231,8 +231,9 @@ check('清空可选字段回到普通便签',
 const enabled = await callRoute('/config', 'POST', { llmTools: true })
 check('设置开启写入文件', enabled.body?.data?.llmTools === true
   && JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === true)
-check('开启后只注册按需加载入口',
-  registered.length === 1 && registered[0].name === 'todo_load_tools',
+check('开启后常驻直连 todo_create 与按需加载入口 todo_load_tools',
+  registered.length === 2
+  && registered.map((tool) => tool.name).sort().join(',') === 'todo_create,todo_load_tools',
   registered.map((tool) => tool.name).join(','))
 
 // 模拟调用该入口的 agent：作用域内注册的工具单独收集。
@@ -251,23 +252,41 @@ const fakeAgent = {
     },
   },
 }
-const loader = registered[0]
+const createTool = registered.find((tool) => tool.name === 'todo_create')
+const loader = registered.find((tool) => tool.name === 'todo_load_tools')
 const loadedText = (await loader.execute({}, { agent: fakeAgent })).text
-check('加载入口调用后出现十八个工具',
-  agentRegistered.length === 18
-  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_create,todo_delete,todo_duplicate,todo_empty_trash,todo_export,todo_import,todo_labels,todo_list,todo_postpone,todo_restore,todo_split,todo_stats,todo_trash,todo_unarchive,todo_update',
+check('加载入口调用后按需加载其余 17 个管理工具（与直连 todo_create 共 18 个，不重复注册）',
+  agentRegistered.length === 17
+  && loadedText.includes('Now (local):')
+  && agentRegistered.map((tool) => tool.name).sort().join(',') === 'todo_archive,todo_arrange,todo_bulk_update,todo_delete,todo_duplicate,todo_empty_trash,todo_export,todo_import,todo_labels,todo_list,todo_postpone,todo_restore,todo_split,todo_stats,todo_trash,todo_unarchive,todo_update',
   `${agentRegistered.map((tool) => tool.name).join(',')} :: ${loadedText}`)
 
 const againText = (await loader.execute({}, { agent: fakeAgent })).text
-check('重复调用不会重复注册', agentRegistered.length === 18 && /already loaded/.test(againText), againText)
+check('重复调用不会重复注册', agentRegistered.length === 17 && /already loaded/.test(againText), againText)
 const noAgentText = (await loader.execute({}, {})).text
-check('没有 agent 上下文时不加载', agentRegistered.length === 18 && /No agent context/.test(noAgentText), noAgentText)
+check('没有 agent 上下文时不加载', agentRegistered.length === 17 && /No agent context/.test(noAgentText), noAgentText)
 
 const listTool = agentRegistered.find((tool) => tool.name === 'todo_list')
-const createTool = agentRegistered.find((tool) => tool.name === 'todo_create')
 const updateTool = agentRegistered.find((tool) => tool.name === 'todo_update')
 const splitTool = agentRegistered.find((tool) => tool.name === 'todo_split')
 const deleteTool = agentRegistered.find((tool) => tool.name === 'todo_delete')
+
+// 验证直连 todo_create 支持 "HH:mm" 当天本机时间简写，免模型调 shell 查日期/时区
+const hmCreated = await createTool.execute({
+  title: '简写时间循环卡',
+  planStartAt: '14:35',
+  planEndAt: '14:39',
+  recurrence: { cron: '1-59/2 * * * *', execSpace: 'current_session', autoRun: true },
+}, {})
+const hmTask = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.title === '简写时间循环卡')
+const hmStartDate = hmTask?.planStartAt ? new Date(hmTask.planStartAt) : null
+const hmEndDate = hmTask?.planEndAt ? new Date(hmTask.planEndAt) : null
+check('todo_create 支持 "HH:mm" 当天本机时间简写（直连 1 步建卡省 Token）',
+  hmTask && hmStartDate && hmEndDate
+  && hmStartDate.getHours() === 14 && hmStartDate.getMinutes() === 35
+  && hmEndDate.getHours() === 14 && hmEndDate.getMinutes() === 39,
+  JSON.stringify([hmTask?.planStartAt, hmTask?.planEndAt, hmCreated.text]))
+await deleteTool.execute({ id: hmTask.id }, {})
 
 // 只留一张待完成便签，验证默认只列 pending。
 await callRoute('/tasks/update', 'POST', { id: rich.id, patch: { status: 'done' } })
@@ -318,6 +337,283 @@ check('split 拆出 planned 子任务时父任务自身回溯为 planned',
 const countBeforeBadSplit = (await callRoute('/state', 'GET')).body.data.tasks.length
 const badSplitErr = await splitTool.execute({ id: plainId, subtasks: ['不应残留', ''] }, {}).then(() => null, (e) => e)
 const countAfterBadSplit = (await callRoute('/state', 'GET')).body.data.tasks.length
+
+// 手动挂载 / 解绑子任务与防环校验
+const missingParentCreate = await callRoute('/tasks', 'POST', { title: '孤儿', parentId: 'no-such-parent' })
+check('create 指向不存在的 parentId 返回 404',
+  missingParentCreate.status === 404 && missingParentCreate.body?.code === 'NOT_FOUND',
+  JSON.stringify(missingParentCreate.body))
+
+const nodeA = (await callRoute('/tasks', 'POST', { title: '父节点A', status: 'done' })).body?.data?.task
+const nodeB = (await callRoute('/tasks', 'POST', { title: '子节点B', status: 'planned' })).body?.data?.task
+const nodeC = (await callRoute('/tasks', 'POST', { title: '孙节点C', status: 'active' })).body?.data?.task
+
+const attachB = await callRoute('/tasks/update', 'POST', { id: nodeB.id, patch: { parentId: nodeA.id } })
+const afterAttachB = (await callRoute('/state', 'GET')).body.data.tasks
+check('update 可手动挂载 parentId 且 planned 子任务回溯父状态',
+  attachB.status === 200
+  && attachB.body?.data?.task?.parentId === nodeA.id
+  && afterAttachB.find((t) => t.id === nodeA.id)?.status === 'planned',
+  JSON.stringify([attachB.body?.data?.task?.parentId, afterAttachB.find((t) => t.id === nodeA.id)?.status]))
+
+const selfParent = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { parentId: nodeA.id } })
+check('update 拒绝将自身设为父任务（PARENT_CYCLE）',
+  selfParent.status === 400 && selfParent.body?.code === 'PARENT_CYCLE',
+  JSON.stringify(selfParent.body))
+
+await callRoute('/tasks/update', 'POST', { id: nodeC.id, patch: { parentId: nodeB.id } })
+const cycle3 = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { parentId: nodeC.id } })
+check('update 拒绝三层循环 parentId（PARENT_CYCLE）',
+  cycle3.status === 400 && cycle3.body?.code === 'PARENT_CYCLE',
+  JSON.stringify(cycle3.body))
+
+const missingParentUpdate = await callRoute('/tasks/update', 'POST', { id: nodeC.id, patch: { parentId: 'ghost-parent' } })
+check('update 指向不存在的 parentId 返回 404',
+  missingParentUpdate.status === 404 && missingParentUpdate.body?.code === 'NOT_FOUND',
+  JSON.stringify(missingParentUpdate.body))
+
+const detachB = await callRoute('/tasks/update', 'POST', { id: nodeB.id, patch: { parentId: null } })
+check('update 传 parentId: null 可解除父子关系',
+  detachB.status === 200 && detachB.body?.data?.task?.parentId === null,
+  JSON.stringify(detachB.body?.data?.task))
+
+const toolAttach = (await updateTool.execute({ id: nodeB.id, parentId: nodeA.id }, {})).text
+const toolClear = (await updateTool.execute({ id: nodeB.id, clear: ['parentId'] }, {})).text
+const afterToolClear = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.id === nodeB.id)
+check('todo_update 支持挂载与 clear parentId',
+  /Updated/.test(toolAttach) && /Updated/.test(toolClear) && afterToolClear?.parentId === null,
+  JSON.stringify([toolAttach, toolClear, afterToolClear?.parentId]))
+
+// 置顶（pinned）、前置依赖（blockedBy + 防环 + 删除清理）、周期性便签（recurrence + execSpace + /tasks/recur-run）
+const pinRes = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { pinned: true } })
+check('update 支持置顶 pinned=true', pinRes.status === 200 && pinRes.body?.data?.task?.pinned === true, JSON.stringify(pinRes.body))
+
+const depRes = await callRoute('/tasks/update', 'POST', { id: nodeB.id, patch: { blockedBy: [nodeA.id] } })
+check('update 支持设置前置依赖 blockedBy',
+  depRes.status === 200 && JSON.stringify(depRes.body?.data?.task?.blockedBy) === JSON.stringify([nodeA.id]),
+  JSON.stringify(depRes.body))
+
+const selfDep = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { blockedBy: [nodeA.id] } })
+check('blockedBy 拒绝自依赖（DEPENDENCY_CYCLE）',
+  selfDep.status === 400 && selfDep.body?.code === 'DEPENDENCY_CYCLE',
+  JSON.stringify(selfDep.body))
+
+await callRoute('/tasks/update', 'POST', { id: nodeC.id, patch: { blockedBy: [nodeB.id] } })
+const depCycle3 = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { blockedBy: [nodeC.id] } })
+check('blockedBy 拒绝三层循环依赖（DEPENDENCY_CYCLE）',
+  depCycle3.status === 400 && depCycle3.body?.code === 'DEPENDENCY_CYCLE',
+  JSON.stringify(depCycle3.body))
+
+const missingDep = await callRoute('/tasks/update', 'POST', { id: nodeC.id, patch: { blockedBy: ['no-such-dep'] } })
+check('blockedBy 指向不存在的便签返回 404',
+  missingDep.status === 404 && missingDep.body?.code === 'NOT_FOUND',
+  JSON.stringify(missingDep.body))
+
+// 周期性便签（Crontab）+ 执行空间（current_session / new_session）
+const badCron = await callRoute('/tasks/update', 'POST', {
+  id: nodeA.id,
+  patch: { recurrence: { cron: 'invalid cron', execSpace: 'current_session' } },
+})
+check('recurrence 拒绝非法 crontab（RECURRENCE_INVALID）',
+  badCron.status === 400 && badCron.body?.code === 'RECURRENCE_INVALID',
+  JSON.stringify(badCron.body))
+
+const badExecSpace = await callRoute('/tasks/update', 'POST', {
+  id: nodeA.id,
+  patch: { recurrence: { cron: '0 9 * * *', execSpace: 'invalid_space' } },
+})
+check('recurrence 拒绝非法 execSpace（RECURRENCE_INVALID）',
+  badExecSpace.status === 400 && badExecSpace.body?.code === 'RECURRENCE_INVALID',
+  JSON.stringify(badExecSpace.body))
+
+const baseStart = new Date(2026, 11, 1, 9, 0, 0, 0).toISOString()
+const baseEnd = new Date(2026, 11, 5, 9, 0, 0, 0).toISOString()
+const expectNextStart = new Date(2026, 11, 2, 9, 0, 0, 0).toISOString()
+const recurSet = await callRoute('/tasks/update', 'POST', {
+  id: nodeA.id,
+  patch: {
+    note: '- [x] 已勾选步骤\n- [ ] 待办步骤',
+    planStartAt: baseStart,
+    planEndAt: baseEnd,
+    recurrence: { cron: '0 9 * * 1-5', execSpace: 'new_session', autoRun: true },
+  },
+})
+check('update 支持设置 Crontab recurrence 与 execSpace=new_session',
+  recurSet.status === 200
+  && recurSet.body?.data?.task?.recurrence?.cron === '0 9 * * 1-5'
+  && recurSet.body?.data?.task?.recurrence?.execSpace === 'new_session'
+  && recurSet.body?.data?.task?.recurrence?.autoRun === true,
+  JSON.stringify(recurSet.body))
+
+// 标记完成自动按 crontab 推进 planStartAt，复用 planEndAt 作为固定截止时间不随周期漂移，并重置复选框
+const recurDone = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { status: 'done' } })
+check('周期便签推进 planStartAt、保持固定截止时间 planEndAt 并重置 [x]->[ ]',
+  recurDone.status === 200
+  && recurDone.body?.data?.recurred === true
+  && recurDone.body?.data?.task?.status === 'planned'
+  && recurDone.body?.data?.task?.planStartAt === expectNextStart
+  && recurDone.body?.data?.task?.planEndAt === baseEnd
+  && recurDone.body?.data?.task?.note.includes('- [ ] 已勾选步骤'),
+  JSON.stringify(recurDone.body))
+
+// 周期卡到达截止时间 planEndAt 后自动结束（planStartAt 清空、配色自动改为 gray 且不再触发），清空/延后截止时间自动恢复
+const cutoffStart = new Date(Date.now() - 10 * 1000).toISOString()
+const cutoffEnd = new Date(Date.now() + 2 * 60 * 1000).toISOString()
+await callRoute('/tasks/update', 'POST', {
+  id: nodeA.id,
+  patch: {
+    color: 'peach',
+    planStartAt: cutoffStart,
+    planEndAt: cutoffEnd,
+    recurrence: { cron: '0 9 * * 1', execSpace: 'current_session', autoRun: true, lastRunAt: null },
+  },
+})
+const cutoffRun1 = await callRoute('/tasks/recur-run', 'POST', { id: nodeA.id, manual: false })
+const cutoffRun2 = await callRoute('/tasks/recur-run', 'POST', { id: nodeA.id, manual: false })
+const endedListText = (await listTool.execute({ id: nodeA.id }, {})).text
+const pendingAfterEnd = (await listTool.execute({ status: 'pending' }, {})).text
+const endedOnlyText = (await listTool.execute({ recurringEnded: true }, {})).text
+const statsWithEnded = JSON.parse((await agentRegistered.find((t) => t.name === 'todo_stats').execute({}, {})).text)
+check('周期卡复用 planEndAt 作为截止时间：最后一次触发后自动结束（ended=true）、改为灰色且不再触发',
+  cutoffRun1.status === 200 && cutoffRun1.body?.data?.triggered === true
+  && cutoffRun1.body?.data?.ended === true && cutoffRun1.body?.data?.task?.planStartAt === null
+  && cutoffRun1.body?.data?.task?.recurrence?.ended === true
+  && cutoffRun1.body?.data?.task?.color === 'gray'
+  && cutoffRun1.body?.data?.task?.planEndAt === cutoffEnd
+  && cutoffRun2.status === 200 && cutoffRun2.body?.data?.triggered === false && cutoffRun2.body?.data?.ended === true
+  && endedListText.includes('[RECURRING_ENDED:')
+  && !pendingAfterEnd.includes('父节点A')
+  && endedOnlyText.includes('父节点A')
+  && statsWithEnded.recurringEnded >= 1,
+  JSON.stringify([cutoffRun1.body, cutoffRun2.body, endedListText, statsWithEnded]))
+
+// 清空截止时间 planEndAt 后自动恢复下一次 planStartAt 并清除 ended 标记
+const resumedRes = await callRoute('/tasks/update', 'POST', { id: nodeA.id, patch: { clear: ['planEndAt'] } })
+check('清空或延后循环截止时间 planEndAt 后自动恢复下次开始时间并重置 ended=false',
+  resumedRes.status === 200
+  && resumedRes.body?.data?.task?.planEndAt === null
+  && resumedRes.body?.data?.task?.recurrence?.ended === false
+  && typeof resumedRes.body?.data?.task?.planStartAt === 'string' && resumedRes.body.data.task.planStartAt.length > 0,
+  JSON.stringify(resumedRes.body))
+
+// /tasks/recur-run 无截止时间时：到点触发一次后自动推进过当前时间并去重
+await callRoute('/tasks/update', 'POST', {
+  id: nodeA.id,
+  patch: {
+    planStartAt: '2020-01-01T09:00:00.000Z',
+    planEndAt: null,
+    recurrence: { cron: '0 9 * * 1', execSpace: 'current_session', autoRun: true, lastRunAt: null },
+  },
+})
+const run1 = await callRoute('/tasks/recur-run', 'POST', { id: nodeA.id, manual: false })
+const run2 = await callRoute('/tasks/recur-run', 'POST', { id: nodeA.id, manual: false })
+check('/tasks/recur-run 到点触发一次后自动推进并去重',
+  run1.status === 200 && run1.body?.data?.triggered === true && run1.body?.data?.execSpace === 'current_session'
+  && run2.status === 200 && run2.body?.data?.triggered === false,
+  JSON.stringify([run1.body, run2.body]))
+
+const recurOnlyList = (await listTool.execute({ status: 'all', recurring: true }, {})).text
+const oneOffOnlyList = (await listTool.execute({ status: 'all', recurring: false }, {})).text
+const plannedOnlyList = (await listTool.execute({ status: 'planned' }, {})).text
+check('todo_list 明显标记 [RECURRING: ...] 且循环卡不进入四态筛选',
+  recurOnlyList.includes('[RECURRING: cron "0 9 * * 1"')
+  && recurOnlyList.includes('父节点A')
+  && !recurOnlyList.includes('— planned')
+  && !oneOffOnlyList.includes('父节点A')
+  && !plannedOnlyList.includes('父节点A'),
+  JSON.stringify([recurOnlyList, oneOffOnlyList, plannedOnlyList]))
+
+await createTool.execute({
+  title: 'LLM 循环默认桃色',
+  recurrence: { cron: '0 */1 * * *', execSpace: 'new_session', autoRun: true },
+}, {})
+const llmRecurTask = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.title === 'LLM 循环默认桃色')
+check('todo_create 创建循环卡默认桃色（peach）并自动补齐下次 planStartAt',
+  llmRecurTask
+  && llmRecurTask.color === 'peach'
+  && llmRecurTask.recurrence?.cron === '0 */1 * * *'
+  && typeof llmRecurTask.planStartAt === 'string' && llmRecurTask.planStartAt.length > 0,
+  JSON.stringify([llmRecurTask?.color, llmRecurTask?.planStartAt, llmRecurTask?.recurrence]))
+await deleteTool.execute({ id: llmRecurTask.id }, {})
+
+// LLM 补齐能力：单卡 color、创建时 parentId、局部 checklist 勾选/追加、todo_list 排期/置顶/阻塞筛选、todo_labels 写入、CSV 导出新字段
+const colorSub = await createTool.execute({
+  title: '薄荷子任务',
+  color: 'mint',
+  parentId: nodeB.id,
+  checklist: ['步骤一', '步骤二'],
+}, {})
+const colorSubTask = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.title === '薄荷子任务')
+check('todo_create 支持 color 与 parentId',
+  colorSubTask && colorSubTask.color === 'mint' && colorSubTask.parentId === nodeB.id && colorSub.text.includes(`subtask of ${nodeB.id}`),
+  JSON.stringify([colorSubTask?.color, colorSubTask?.parentId, colorSub.text]))
+
+await updateTool.execute({
+  id: colorSubTask.id,
+  color: 'sky',
+  checkItems: ['步骤一'],
+  appendChecklist: ['步骤三'],
+  appendNote: '进度补充',
+}, {})
+const afterPartialEdit = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.id === colorSubTask.id)
+check('todo_update 支持单卡 color、checkItems、appendChecklist 与 appendNote',
+  afterPartialEdit
+  && afterPartialEdit.color === 'sky'
+  && afterPartialEdit.note.includes('- [x] 步骤一')
+  && afterPartialEdit.note.includes('- [ ] 步骤二')
+  && afterPartialEdit.note.includes('- [ ] 步骤三')
+  && afterPartialEdit.note.includes('进度补充'),
+  JSON.stringify([afterPartialEdit?.color, afterPartialEdit?.note]))
+
+await updateTool.execute({ id: colorSubTask.id, uncheckItems: [0] }, {})
+const afterUncheck = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.id === colorSubTask.id)
+check('todo_update uncheckItems 按索引取消勾选',
+  afterUncheck && afterUncheck.note.includes('- [ ] 步骤一'),
+  JSON.stringify(afterUncheck?.note))
+
+const listWithParentColor = (await listTool.execute({ status: 'all', query: '薄荷子任务' }, {})).text
+check('todo_list 输出 parentId 与 color',
+  listWithParentColor.includes(`parent ${nodeB.id}`) && listWithParentColor.includes('color sky'),
+  listWithParentColor)
+
+const byExactId = (await listTool.execute({ id: colorSubTask.id, includeBody: true }, {})).text
+const byParentId = (await listTool.execute({ status: 'all', parentId: nodeB.id }, {})).text
+check('todo_list 支持按 id 精确读取单卡与按 parentId 查子任务',
+  byExactId.includes('薄荷子任务') && byExactId.includes('进度补充') && byParentId.includes('薄荷子任务') && !byParentId.includes('父节点A'),
+  JSON.stringify([byExactId, byParentId]))
+
+const pinnedList = (await listTool.execute({ status: 'all', pinned: true }, {})).text
+const blockedList = (await listTool.execute({ status: 'all', blocked: true }, {})).text
+const unschedList = (await listTool.execute({ status: 'all', schedule: 'unscheduled' }, {})).text
+check('todo_list 支持 pinned / blocked / schedule 筛选',
+  pinnedList.includes('父节点A')
+  && blockedList.includes('子节点B')
+  && !blockedList.includes('父节点A')
+  && unschedList.includes('薄荷子任务'),
+  JSON.stringify([pinnedList, blockedList, unschedList]))
+
+const labelsToolRef = agentRegistered.find((tool) => tool.name === 'todo_labels')
+const setLabelRes = JSON.parse((await labelsToolRef.execute({ set: { priority: ['P0', 'P1'] } }, {})).text)
+const rmLabelRes = JSON.parse((await labelsToolRef.execute({ removeKeys: ['priority'] }, {})).text)
+check('todo_labels 支持写入与删除预设标签注册表',
+  Array.isArray(setLabelRes.defs?.priority) && setLabelRes.defs.priority.includes('P0') && !rmLabelRes.defs?.priority,
+  JSON.stringify([setLabelRes.defs, rmLabelRes.defs]))
+
+const exportToolRef = agentRegistered.find((tool) => tool.name === 'todo_export')
+const csvWithNew = (await exportToolRef.execute({ format: 'csv' }, {})).text
+check('todo_export csv 包含 pinned/color/parentId/blockedBy/recurrence 列',
+  csvWithNew.startsWith('id,title,status,archived,pinned,color,parentId,workspaceId,sessionId,planStartAt,planEndAt,blockedBy,recurrence,note'),
+  csvWithNew.slice(0, 140))
+
+await deleteTool.execute({ id: colorSubTask.id }, {})
+
+await callRoute('/tasks/delete', 'POST', { id: nodeA.id })
+const afterDelA = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.id === nodeB.id)
+check('删除被依赖的便签自动清理其他卡的 blockedBy',
+  afterDelA && Array.isArray(afterDelA.blockedBy) && afterDelA.blockedBy.length === 0,
+  JSON.stringify(afterDelA?.blockedBy))
+await callRoute('/tasks/delete', 'POST', { id: nodeB.id })
+await callRoute('/tasks/delete', 'POST', { id: nodeC.id })
 check('split 校验中途失败不污染内存',
   Boolean(badSplitErr) && countBeforeBadSplit === countAfterBadSplit,
   `before=${countBeforeBadSplit} after=${countAfterBadSplit} err=${badSplitErr}`)
@@ -331,6 +627,23 @@ check('todo_create 只给标题 = 普通便签且已落盘',
   && toolNote.planStartAt === null && toolNote.attachments.length === 0
   && typeof toolNote.x === 'number' && typeof toolNote.y === 'number',
   JSON.stringify(toolNote))
+
+// LLM 创建的列表默认升级为交互式 Checklist（跳过代码块，并支持 checklist 参数）
+await createTool.execute({
+  title: 'LLM 清单便签',
+  note: '前置说明\n- 检查配置\n- [x] 已确认端口\n```\n- 代码块内不转换\n```',
+  checklist: ['跑冒烟测试', '- [ ] 通知团队'],
+}, {})
+const checklistNote = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.title === 'LLM 清单便签')
+check('todo_create 默认把无序列表与 checklist 参数转为交互式清单（跳过代码块）',
+  checklistNote
+  && checklistNote.note.includes('- [ ] 检查配置')
+  && checklistNote.note.includes('- [x] 已确认端口')
+  && checklistNote.note.includes('```\n- 代码块内不转换\n```')
+  && checklistNote.note.includes('- [ ] 跑冒烟测试')
+  && checklistNote.note.includes('- [ ] 通知团队'),
+  JSON.stringify(checklistNote?.note))
+await deleteTool.execute({ id: checklistNote.id }, {})
 const createNoTitle = await createTool.execute({ note: '没有标题' }, {}).then(() => null, (error) => error)
 check('todo_create 缺标题被拒绝', createNoTitle && /title is required/.test(createNoTitle.message), String(createNoTitle))
 
@@ -486,7 +799,7 @@ const statsText = (await statsTool.execute({}, {})).text
 check('todo_stats 概览', /"pending":/.test(statsText) && /"archived":/.test(statsText), statsText)
 const expTool = agentRegistered.find((tool) => tool.name === 'todo_export')
 const expText = (await expTool.execute({ format: 'csv' }, {})).text
-check('todo_export csv', expText.startsWith('id,title,status,archived,workspaceId,sessionId'), expText.slice(0, 60))
+check('todo_export csv', expText.startsWith('id,title,status,archived,pinned,color,parentId,workspaceId,sessionId'), expText.slice(0, 80))
 const impTool = agentRegistered.find((tool) => tool.name === 'todo_import')
 let impGate = ''
 try { await impTool.execute({ mode: 'replace', tasks: [{ title: 'x' }] }, {}) } catch (e) { impGate = String(e.message || e) }
@@ -557,6 +870,13 @@ const posB = (await callRoute('/tasks', 'POST', { title: '摆放 B' })).body.dat
 check('没有位置时自动补网格与默认纸色',
   typeof posB.x === 'number' && typeof posB.y === 'number' && posB.color === 'cream',
   JSON.stringify(posB))
+
+// 空白工作区新建卡应优先落在顶部左上角 (24, 24)，不被其他工作区/归档卡顶到页面底部
+const posFreshWs = (await callRoute('/tasks', 'POST', { title: '新工作区首卡', workspaceId: 'ws-fresh-top' })).body.data.task
+check('新建卡在空白工作区自动落于顶部左上角而不受其他工作区总数影响',
+  posFreshWs.x === 24 && posFreshWs.y === 24,
+  JSON.stringify([posFreshWs.x, posFreshWs.y]))
+await callRoute('/tasks/delete', 'POST', { id: posFreshWs.id })
 
 const badColor = await callRoute('/tasks', 'POST', { title: '坏纸色', color: 'rainbow' })
 check('拒绝预选色之外的纸色',

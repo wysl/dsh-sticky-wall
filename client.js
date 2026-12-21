@@ -32,11 +32,11 @@ window.__ModuleLoader__.load({
       lilac: '#e9e2f4',
       peach: '#fbe4d2',
       kraft: '#e3cba0',
-      gray: '#e8e6e1',
       tea: '#e6ebd3',
       fog: '#e2e7ea',
+      gray: '#e8e6e1',
     }
-    const PAPER_ORDER = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog']
+    const PAPER_ORDER = ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'tea', 'fog', 'gray']
     const NOTE_W = 220
     const NOTE_H = 260
     const GAP = 20
@@ -76,6 +76,10 @@ window.__ModuleLoader__.load({
         ctxColor: '纸色',
         ctxWorkspace: '关联工作区',
         ctxSession: '关联会话',
+        ctxSubtask: '子任务',
+        ctxOpenParent: '查看父任务',
+        ctxDetachParent: '解除父子关系',
+        ctxAttachParent: '挂载到父便签',
         ctxLinkCurrentSession: '绑定当前会话',
         ctxJumpSession: '跳转到关联会话 ↗',
         ctxFilterSession: '只看此会话的便签',
@@ -111,6 +115,12 @@ window.__ModuleLoader__.load({
         childChip: '子 {done}/{n}',
         pinTip: '包含 {n} 个子任务 · 点击依次查看',
         childrenField: '子任务',
+        addSubtask: '添加子任务',
+        subtaskPh: '新子任务标题，回车添加',
+        mountSubtask: '或挂载已有便签为子任务…',
+        detachSubtask: '解绑',
+        detachSubtaskTip: '解除父子关系（子便签回到墙面）',
+        parentBack: '父任务：{title}',
         parentMark: '父卡',
         tourTitle: '子任务 {i}/{n} · 父：{parent}',
         tourPrev: '↑ 上一个',
@@ -148,6 +158,64 @@ window.__ModuleLoader__.load({
         pasteFail: '无法读取剪贴板。',
         viewWall: '墙',
         viewList: '列表',
+        menuViewWall: '墙视图',
+        menuViewList: '列表视图',
+        menuViewSchedule: '排期视图',
+        menuLayoutScatter: '零散排布',
+        menuLayoutKey: '组合（仅按键）',
+        menuLayoutKv: '组合（按键值）',
+        schedOverdue: '已逾期',
+        schedToday: '今日',
+        schedWeek: '本周',
+        schedLater: '之后',
+        schedUnscheduled: '无排期',
+        schedSetToday: '设为今日',
+        schedEmpty: '暂无便签',
+        zoomIn: '放大画布',
+        zoomOut: '缩小画布',
+        zoomReset: '重置缩放为 100%',
+        pinNote: '置顶',
+        unpinNote: '取消置顶',
+        pinnedBadge: '已置顶',
+        depsField: '前置依赖',
+        depAddPh: '添加前置依赖便签…',
+        depRemove: '移除依赖',
+        depBlockedChip: '待前置 {n}',
+        ctxDeps: '前置依赖',
+        ctxRunNewSession: '新建会话执行',
+        ctxRunExecSpace: '按周期执行空间执行',
+        sentToNewSession: '已新建会话并发送执行。',
+        newSessionFail: '当前 DSH 版本不支持新建会话。',
+        recurField: '周期重复',
+        recurCronPh: '分 时 日 月 周，如 0 9 * * 1-5',
+        recurNext: '开始 {when}',
+        recurNoEnd: '无到期日',
+        recurEndAt: '截止 {when}',
+        recurEnded: '已结束',
+        recurTimeHint: '「开始」为下次执行时间，「结束」为循环截止时间（留空表示无限循环）',
+        recurCronInvalid: '需为 5 段 Crontab（分 时 日 月 周）',
+        recurExecSpace: '执行空间',
+        recurExecCurrent: '当前 session',
+        recurExecNew: '新建 session',
+        recurExecCurrentHint: '使用本卡关联会话：{name}',
+        recurExecCurrentUnset: '未设关联会话时回退活动会话',
+        recurExecNewHint: '每次执行在关联工作区新建独立 session',
+        recurAutoRun: '自动执行',
+        recurAutoRunHint: '到点自动按执行空间派发执行并推进下次时间',
+        recurRunNow: '立即执行',
+        recurCornerAuto: 'Ⓐ',
+        recurCornerLoop: '↻',
+        recurCornerEnded: 'Ⓓ',
+        recurPromptHead: '请执行以下【周期循环任务】（Crontab: {cron}，执行空间: {space}）：',
+        recurShortCurrent: '卡会话',
+        recurShortNew: '新会话',
+        recurAdvanced: '周期便签已推进到下次（{when}）。',
+        recurAutoFired: '周期便签「{title}」已自动触发执行。',
+        recurRunningPrefix: '正在执行循环任务',
+        recurRunningLink: '查看会话',
+        recurRunningTip: '点击跳转到正在执行「{title}」的会话：{name}',
+        errDepCycle: '前置依赖不能形成循环。',
+        errRecurrence: 'Crontab 表达式无效（需 5 段：分 时 日 月 周）。',
         viewToggle: '视图切换',
         archive: '归档',
         selectAll: '全选',
@@ -190,6 +258,8 @@ window.__ModuleLoader__.load({
         subtitle: '一张一张贴上去。状态只是便签里的一个字段。',
         arrange: '整理',
         filterAll: '全部',
+        filterRecurring: '循环',
+        listGroupRecurring: '循环任务',
         search: '搜索标题或正文',
         allWorkspaces: '全部工作区',
         unlinked: '不关联工作区',
@@ -216,6 +286,9 @@ window.__ModuleLoader__.load({
         planStartField: '开始',
         planEndField: '结束',
         workspaceField: '关联工作区',
+        workspaceOnly: '本工作区',
+        workspaceOnlyTip: '只看当前工作区「{name}」的便签',
+        workspaceAllTip: '恢复显示全部工作区的便签',
         sessionField: '关联会话',
         sessionUnlinked: '不关联会话',
         sessionCurrentTag: '当前',
@@ -251,7 +324,7 @@ window.__ModuleLoader__.load({
         pickingFile: '正在选择…',
         attachmentHint: '可留空；可选择本地文件，或粘贴路径/链接后回车。',
         missingFile: '文件不存在',
-        moreFields: '更多字段（工作区、会话、附件）',
+        moreFields: '更多字段（依赖、工作区、会话、附件）',
         startsAt: '开始',
         endsAt: '截止',
         timeInvalidShort: '时间异常',
@@ -270,6 +343,7 @@ window.__ModuleLoader__.load({
         timeWarning: '预计结束早于计划开始',
         timeOptionalHint: '只填开始也可以，结束留空表示还没定',
         addEnd: '+ 添加结束时间',
+        addRecur: '+ 设置周期 (Crontab)',
         clearTime: '清除',
         colorCream: '米黄',
         colorLemon: '柠檬',
@@ -287,8 +361,8 @@ window.__ModuleLoader__.load({
         llmTitle: '允许 LLM 读取和改写任务',
         llmOn: '已开启',
         llmOff: '已关闭（默认）',
-        llmHelp: '开启后，模型先只看到 todo_load_tools；它调用一次，当前会话才会加载十八个墙工具（查看/新建/修改/拆解/删除/恢复/批量/整理/归档/复制/延期/导出导入/统计/标签等）。关闭时连加载入口也不注册，模型无法调用。',
-        llmToolsLabel: '按需加载：先入口，再十八个工具',
+        llmHelp: '开启后，直接常驻轻量的 todo_create（建普通卡/循环卡 1 步完成，极省 Token）与按需入口 todo_load_tools；需要查/改/删/整理等操作时调用一次入口即可加载其余 17 个墙工具。关闭时全部撤销，模型无法调用。',
+        llmToolsLabel: '直连 todo_create + 按需加载其余 17 个工具',
         toolLoader: 'todo_load_tools（按需加载入口）',
         dataFile: '任务数据',
         configFile: '设置文件',
@@ -306,6 +380,7 @@ window.__ModuleLoader__.load({
         errAttachmentInvalid: '附件路径或链接无效。',
         errWallFull: '便签数量已达上限。',
         errConfig: '设置值无效。',
+        errParentCycle: '不能形成循环父子关系。',
         errInvalid: '输入不合法，请检查正文与各字段。',
         created: '已贴上一张便签',
         saved: '已保存',
@@ -348,6 +423,10 @@ window.__ModuleLoader__.load({
         ctxColor: 'Paper color',
         ctxWorkspace: 'Link workspace',
         ctxSession: 'Link session',
+        ctxSubtask: 'Subtask',
+        ctxOpenParent: 'Open parent note',
+        ctxDetachParent: 'Detach from parent',
+        ctxAttachParent: 'Attach to parent note',
         ctxLinkCurrentSession: 'Link current session',
         ctxJumpSession: 'Open linked session ↗',
         ctxFilterSession: 'Filter notes in this session',
@@ -384,6 +463,12 @@ window.__ModuleLoader__.load({
         childChip: 'sub {done}/{n}',
         pinTip: '{n} subtasks · click to browse',
         childrenField: 'Subtasks',
+        addSubtask: 'Add subtask',
+        subtaskPh: 'New subtask title, press Enter',
+        mountSubtask: 'Or attach an existing note…',
+        detachSubtask: 'Detach',
+        detachSubtaskTip: 'Detach from parent (return to wall)',
+        parentBack: 'Parent: {title}',
         parentMark: 'parent',
         tourTitle: 'Subtask {i}/{n} · parent: {parent}',
         tourPrev: '↑ prev',
@@ -420,6 +505,64 @@ window.__ModuleLoader__.load({
         pasteFail: 'Cannot read clipboard.',
         viewWall: 'Wall',
         viewList: 'List',
+        menuViewWall: 'Wall view',
+        menuViewList: 'List view',
+        menuViewSchedule: 'Schedule view',
+        menuLayoutScatter: 'Free scatter',
+        menuLayoutKey: 'Stack (by key)',
+        menuLayoutKv: 'Stack (by key=value)',
+        schedOverdue: 'Overdue',
+        schedToday: 'Today',
+        schedWeek: 'This week',
+        schedLater: 'Later',
+        schedUnscheduled: 'Unscheduled',
+        schedSetToday: 'Set today',
+        schedEmpty: 'No notes',
+        zoomIn: 'Zoom in',
+        zoomOut: 'Zoom out',
+        zoomReset: 'Reset zoom to 100%',
+        pinNote: 'Pin to top',
+        unpinNote: 'Unpin',
+        pinnedBadge: 'Pinned',
+        depsField: 'Blocked by',
+        depAddPh: 'Add blocking note…',
+        depRemove: 'Remove dependency',
+        depBlockedChip: 'Blocked ({n})',
+        ctxDeps: 'Blocked by',
+        ctxRunNewSession: 'Run in new session',
+        ctxRunExecSpace: 'Run in recurrence space',
+        sentToNewSession: 'Created a new session and sent task.',
+        newSessionFail: 'Creating a new session is unavailable in this DSH version.',
+        recurField: 'Recurrence',
+        recurCronPh: 'min hour dom mon dow, e.g. 0 9 * * 1-5',
+        recurNext: 'Starts {when}',
+        recurNoEnd: 'No due date',
+        recurEndAt: 'Until {when}',
+        recurEnded: 'Ended',
+        recurTimeHint: '"Starts" is the next run time; "Ends" is the recurrence cutoff (leave empty to repeat indefinitely)',
+        recurCronInvalid: 'Must be a 5-field crontab (min hour dom mon dow)',
+        recurExecSpace: 'Execution space',
+        recurExecCurrent: 'Current',
+        recurExecNew: 'New chat',
+        recurExecCurrentHint: 'Card\'s linked session: {name}',
+        recurExecCurrentUnset: 'No linked session; falls back to active session',
+        recurExecNewHint: 'Creates a fresh session in the linked workspace',
+        recurAutoRun: 'Auto-run',
+        recurAutoRunHint: 'Dispatches automatically on schedule and advances next run',
+        recurRunNow: 'Run now',
+        recurCornerAuto: 'Ⓐ',
+        recurCornerLoop: '↻',
+        recurCornerEnded: 'Ⓓ',
+        recurPromptHead: 'Please run this [RECURRING TASK] (Crontab: {cron}, Execution space: {space}):',
+        recurShortCurrent: 'Card chat',
+        recurShortNew: 'New chat',
+        recurAdvanced: 'Recurring note advanced to next run ({when}).',
+        recurAutoFired: 'Recurring note "{title}" auto-triggered.',
+        recurRunningPrefix: 'Running recurring task',
+        recurRunningLink: 'View session',
+        recurRunningTip: 'Jump to session "{name}" running "{title}"',
+        errDepCycle: 'Dependencies cannot form a cycle.',
+        errRecurrence: 'Invalid 5-field crontab expression.',
         viewToggle: 'Switch view',
         archive: 'Archive',
         selectAll: 'Select all',
@@ -462,6 +605,8 @@ window.__ModuleLoader__.load({
         subtitle: 'Pinned one by one. Status is just a field on the note.',
         arrange: 'Tidy up',
         filterAll: 'All',
+        filterRecurring: 'Recurring',
+        listGroupRecurring: 'Recurring',
         search: 'Search title or body',
         allWorkspaces: 'All workspaces',
         unlinked: 'No workspace',
@@ -488,6 +633,9 @@ window.__ModuleLoader__.load({
         planStartField: 'Starts',
         planEndField: 'Ends',
         workspaceField: 'Linked workspace',
+        workspaceOnly: 'This workspace',
+        workspaceOnlyTip: 'Show only notes in workspace "{name}"',
+        workspaceAllTip: 'Show notes from all workspaces',
         sessionField: 'Linked session',
         sessionUnlinked: 'No session',
         sessionCurrentTag: 'current',
@@ -523,7 +671,7 @@ window.__ModuleLoader__.load({
         pickingFile: 'Choosing…',
         attachmentHint: 'Optional. Choose local files, or paste a path/URL and press Enter.',
         missingFile: 'File not found',
-        moreFields: 'More fields (workspace, session, attachments)',
+        moreFields: 'More fields (dependencies, workspace, session, attachments)',
         startsAt: 'Starts',
         endsAt: 'Ends',
         timeInvalidShort: 'Invalid time',
@@ -542,6 +690,7 @@ window.__ModuleLoader__.load({
         timeWarning: 'End is earlier than start',
         timeOptionalHint: 'A start time alone is fine; leave the end empty when it is not decided',
         addEnd: '+ Add end time',
+        addRecur: '+ Set recurrence (Crontab)',
         clearTime: 'Clear',
         colorCream: 'Cream',
         colorLemon: 'Lemon',
@@ -559,8 +708,8 @@ window.__ModuleLoader__.load({
         llmTitle: 'Allow the LLM to read and change tasks',
         llmOn: 'On',
         llmOff: 'Off (default)',
-        llmHelp: 'When on, the model first sees only todo_load_tools. One call loads the eighteen wall tools for the current session (list/create/update/split/delete/restore/bulk/arrange/archive/duplicate/postpone/export/import/stats/labels and more). When off, even the loader is not registered and nothing can be called.',
-        llmToolsLabel: 'Loaded on demand: one loader, then eighteen tools',
+        llmHelp: 'When on, lightweight todo_create is directly available (1-step note/recurring creation, low token cost) alongside todo_load_tools, which loads the remaining 17 wall management tools on demand. When off, nothing is registered.',
+        llmToolsLabel: 'Direct todo_create + 17 tools loaded on demand',
         toolLoader: 'todo_load_tools (on-demand loader)',
         dataFile: 'Task data',
         configFile: 'Settings file',
@@ -578,6 +727,7 @@ window.__ModuleLoader__.load({
         errAttachmentInvalid: 'That attachment path or link is not valid.',
         errWallFull: 'The wall reached its note limit.',
         errConfig: 'That setting value is not valid.',
+        errParentCycle: 'Parent link cannot form a cycle.',
         errInvalid: 'Some input is not valid. Check the note text and fields.',
         created: 'Note pinned',
         saved: 'Saved',
@@ -639,6 +789,7 @@ window.__ModuleLoader__.load({
       .todo-chip .dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--dsw-alias-state-idle-primary)}      .todo-chip[data-status="active"] .dot{background:var(--dsw-alias-state-business-primary)}
       .todo-chip[data-status="done"] .dot{background:var(--dsw-alias-state-done-primary)}
       .todo-chip[data-status="cancelled"] .dot{background:var(--dsw-alias-label-tertiary)}
+      .todo-chip[data-status="recurring"] .dot{background:#d92d20}
       .todo-chip .n{color:var(--dsw-alias-label-tertiary);font-weight:400;font-variant-numeric:tabular-nums}
       .todo-chip-sep{flex:none;align-self:center;width:1px;height:14px;margin:0 5px;background:var(--dsw-alias-border-l3);border-radius:1px}
       .todo-chip-archive[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}
@@ -728,6 +879,17 @@ window.__ModuleLoader__.load({
       .todo-tour-head{display:flex;align-items:center;gap:8px;width:min(440px,calc(100vw - 48px));color:var(--dsw-alias-label-secondary);font-size:12px}
       .todo-tour-head .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-children{display:flex;flex-direction:column;gap:4px}
+      .todo-child-item{display:flex;align-items:center;gap:2px}
+      .todo-child-item .todo-child-row{flex:1;min-width:0}
+      .todo-child-detach{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--todo-ink-faint);font:inherit;font-size:13px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s,background-color .12s,color .12s}
+      .todo-child-item:hover .todo-child-detach,.todo-child-item:focus-within .todo-child-detach{opacity:1}
+      .todo-child-detach:hover{background:rgba(164,68,60,.12);color:var(--todo-danger)}
+      .todo-child-add{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+      .todo-child-add input,.todo-child-add select{box-sizing:border-box;width:100%;height:28px;padding:0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;min-width:0;color-scheme:light}
+      .todo-child-add input:focus,.todo-child-add select:focus{border-color:var(--todo-ink-soft);box-shadow:0 0 0 2px rgba(93,86,72,.16)}
+      .todo-parent-bar{display:flex;align-items:center;gap:6px;margin:0 28px 2px 0;padding-bottom:6px;border-bottom:1px dashed rgba(120,100,60,.2);font-size:11.5px;color:var(--todo-ink-faint)}
+      .todo-parent-jump{flex:1;min-width:0;border:0;background:none;padding:0;color:var(--todo-ink-soft);font:inherit;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-parent-jump:hover{color:var(--todo-ink);text-decoration:underline}
       .todo-child-row{display:flex;align-items:center;gap:7px;border:0;background:none;padding:3px 5px;border-radius:6px;cursor:pointer;color:var(--todo-ink-soft);font:inherit;font-size:12px;text-align:left}
       .todo-child-row:hover{background:rgba(120,100,60,.12)}
       .todo-child-tag{flex:none;box-sizing:border-box;min-width:34px;padding:0 5px;border-radius:4px;font-size:10.5px;line-height:17px;font-weight:600;text-align:center;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 2px rgba(0,0,0,.16);letter-spacing:.3px}
@@ -823,6 +985,7 @@ window.__ModuleLoader__.load({
       .todo-ctx-item:hover:not(:disabled),.todo-ctx-item:focus-visible:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
       .todo-ctx-item:disabled{opacity:.42;cursor:not-allowed}
       .todo-ctx-item .arrow{margin-left:auto;color:var(--dsw-alias-label-tertiary)}
+      .todo-ctx-check{display:inline-flex;align-items:center;justify-content:center;width:14px;flex:none;font-size:12px;color:var(--dsw-alias-state-business-primary)}
       .todo-ctx-item .dot{width:6px;height:6px;border-radius:50%;flex:none;background:#8b8476}
       .todo-ctx-item .dot[data-status="active"]{background:#3d7e9c}
       .todo-ctx-item .dot[data-status="done"]{background:#578a5d}
@@ -846,6 +1009,10 @@ window.__ModuleLoader__.load({
       .todo-md-pre{margin:4px 0;padding:8px 10px;background:rgba(120,100,60,.1);border:1px solid rgba(120,100,60,.18);border-radius:7px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;white-space:pre}
       .todo-md-link{color:#2f5d4a;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
       .todo-md-link:hover{color:#26503f}
+      .todo-md-check{display:flex;align-items:flex-start;gap:6px;margin:1px 0;line-height:1.55}
+      .todo-md-cb{flex:none;width:13px;height:13px;margin:3.5px 0 0;accent-color:#3f6b45;cursor:pointer}
+      .todo-md-check-text{flex:1;min-width:0}
+      .todo-md-check.done .todo-md-check-text{text-decoration:line-through;opacity:.62}
       .todo-hl{background:rgba(255,205,66,.5);color:inherit;border-radius:2px;padding:0 1px}
       .todo-quick-hint{font-size:11px;line-height:16px;color:var(--todo-ink-faint)}
       .todo-editor-foot .spacer{flex:1}
@@ -912,6 +1079,10 @@ window.__ModuleLoader__.load({
       .todo-bubble-view{border:0;background:none;padding:0;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
       .todo-bubble.overdue{border-color:var(--dsw-alias-state-error-primary)}
       .todo-bubble.overdue .todo-bubble-arrow{border-left-color:var(--dsw-alias-state-error-primary);border-top-color:var(--dsw-alias-state-error-primary)}
+      .todo-bubble.running{border-color:var(--dsw-alias-state-business-primary)}
+      .todo-bubble.running .todo-bubble-arrow{border-left-color:var(--dsw-alias-state-business-primary);border-top-color:var(--dsw-alias-state-business-primary)}
+      .todo-bubble-live{width:7px;height:7px;border-radius:50%;flex:none;background:var(--dsw-alias-state-business-primary);animation:todo-dot-pulse 1.2s ease-in-out infinite}
+      .todo-bubble-session{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
       /* 右栏标签体：撑满右栏面板高度 */
       .todo-pane{height:100%;min-height:0;display:flex;flex-direction:column}
 
@@ -972,6 +1143,79 @@ window.__ModuleLoader__.load({
       .todo-remind-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
       .todo-remind-grid input,.todo-remind-grid select{height:26px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 6px}
+      /* 画布缩放控件 + SVG 依赖连线 + 置顶标记 + 周期控件 + 排期视图 */
+      .todo-wall-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+      .todo-canvas-sizer{position:relative;min-width:100%}
+      .todo-zoom-pill{position:absolute;right:14px;bottom:14px;z-index:12;display:inline-flex;align-items:center;gap:0;padding:2px;border:1px solid rgba(122,98,31,.28);border-radius:8px;background:color-mix(in srgb, var(--todo-paper-cream) 86%, #e4cfa8);backdrop-filter:blur(4px);box-shadow:0 2px 6px rgba(74,54,24,.14),inset 0 1px 0 rgba(255,255,255,.55);font-size:11.5px;color:var(--todo-ink-soft);opacity:.86;transition:opacity .15s,box-shadow .15s}
+      .todo-zoom-pill:hover,.todo-zoom-pill:focus-within{opacity:1;box-shadow:0 3px 10px rgba(74,54,24,.18),inset 0 1px 0 rgba(255,255,255,.6)}
+      .todo-zoom-pill button{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--todo-ink-soft);font:inherit;font-size:11.5px;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .12s,color .12s}
+      .todo-zoom-pill button:hover{background:rgba(120,100,60,.14);color:var(--todo-ink)}
+      .todo-zoom-pill button:disabled{opacity:.38;cursor:default;background:transparent}
+      .todo-zoom-sep{width:1px;height:12px;background:rgba(120,100,60,.2);flex:none}
+      .todo-dep-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+      .todo-dep-path{fill:none;stroke-width:1.6;transition:opacity .15s,stroke-width .15s}
+      .todo-dep-path.pending{stroke:#c4783c;stroke-dasharray:5 3.5;opacity:.68}
+      .todo-dep-path.done{stroke:#5f8c60;opacity:.32}
+      .todo-dep-path.hi{stroke-width:2.3;opacity:.96}
+      .todo-dep-path.dim{opacity:.14}
+      .todo-note.pinned{z-index:3}
+      .todo-pinned-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:-2px;margin-right:4px;color:#b8781d}
+      .todo-editor-pin{position:absolute;top:10px;right:38px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--todo-ink-faint);cursor:pointer;padding:0;transition:background-color .12s,color .12s}
+      .todo-editor-pin:hover{background:rgba(120,100,60,.14);color:var(--todo-ink)}
+      .todo-editor-pin[aria-pressed="true"]{color:#b8781d}
+      .todo-label-chip.dep{background:rgba(196,120,60,.15);border-color:rgba(196,120,60,.36);color:#8f5020}
+      .todo-label-chip.recur{background:rgba(76,120,168,.13);border-color:rgba(76,120,168,.3);color:#355d86}
+      .todo-recur-box{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+      .todo-recur-cron{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;outline:none}
+      .todo-recur-cron:focus{border-color:var(--todo-ink-soft);box-shadow:0 0 0 2px rgba(93,86,72,.16)}
+      .todo-recur-cron.bad{border-color:var(--todo-danger)}
+      .todo-recur-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:nowrap}
+      .todo-recur-right{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+      .todo-recur-run{height:24px;padding:0 6px;border:1px solid rgba(76,120,168,.38);border-radius:6px;background:rgba(76,120,168,.12);color:#2d547c;font:inherit;font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color .12s,border-color .12s}
+      .todo-recur-run:hover{background:rgba(76,120,168,.22);border-color:rgba(76,120,168,.55)}
+      .todo-note.recurring{border-top:3px solid #4d78a6}
+      .todo-note.recurring.auto{border-top-color:#d92d20}
+      .todo-note.recurring.ended{border-top-color:#9a9282}
+      .todo-note.recurring .todo-note-title{padding-right:10px}
+      .todo-note.recurring:has(.todo-recur-corner.shifted) .todo-note-title{padding-right:30px}
+      .todo-editor.recurring{border-top:3px solid #4d78a6}
+      .todo-editor.recurring.auto{border-top-color:#d92d20}
+      .todo-editor.recurring.ended{border-top-color:#9a9282}
+      .todo-recur-corner{position:absolute;top:4px;right:5px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;font-size:12.5px;line-height:1;font-weight:600;color:#4d78a6;pointer-events:none;user-select:none}
+      .todo-recur-corner.auto{color:#d92d20}
+      .todo-recur-corner.ended{color:#7a7265}
+      .todo-recur-corner.shifted{right:22px}
+      .todo-sched-row.recurring{border-left:3px solid #4d78a6}
+      .todo-sched-row.recurring.auto{border-left-color:#d92d20}
+      .todo-sched-row.recurring.ended{border-left-color:#9a9282}
+      .todo-list-table tr.recurring td:first-child{box-shadow:inset 3px 0 0 #4d78a6}
+      .todo-list-table tr.recurring.auto td:first-child{box-shadow:inset 3px 0 0 #d92d20}
+      .todo-list-table tr.recurring.ended td:first-child{box-shadow:inset 3px 0 0 #9a9282}
+      .todo-exec-seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:rgba(120,100,60,.09);border:1px solid rgba(120,100,60,.18);flex:none}
+      .todo-exec-seg button{border:0;border-radius:5px;background:transparent;color:var(--todo-ink-soft);font:inherit;font-size:11px;padding:3px 6px;cursor:pointer;white-space:nowrap;transition:background-color .12s,color .12s}
+      .todo-exec-seg button[aria-pressed="true"]{background:rgba(255,252,240,.9);color:var(--todo-ink);font-weight:600;box-shadow:0 1px 2px rgba(60,40,15,.12)}
+      .todo-recur-check{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--todo-ink-soft);cursor:pointer;user-select:none;white-space:nowrap}
+      .todo-editor .todo-field .todo-recur-check input[type="checkbox"],.todo-recur-check input[type="checkbox"]{width:13px;height:13px;min-width:13px;padding:0;margin:0;border:0;background:transparent;box-shadow:none;accent-color:#4d78a6;cursor:pointer;flex:none}
+      .todo-recur-meta{font-size:11px;line-height:15px;color:var(--todo-ink-faint);margin:-2px 0 0}
+      .todo-recur-meta.bad{color:var(--todo-danger)}
+      .todo-sched-group{margin:0 0 16px}
+      .todo-sched-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+      .todo-sched-head.overdue{color:var(--dsw-alias-state-error-primary)}
+      .todo-sched-head.today{color:#35628d}
+      .todo-sched-head .n{font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
+      .todo-sched-list{display:flex;flex-direction:column;gap:6px}
+      .todo-sched-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1px solid color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 74%, #7a621f);background:var(--todo-paper, var(--todo-paper-cream));color:var(--todo-ink);box-shadow:0 1px 2px rgba(60,40,15,.08)}
+      .todo-sched-row.quiet{opacity:.68}
+      .todo-sched-row .todo-sched-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+      .todo-sched-row .todo-sched-top{display:flex;align-items:center;gap:6px;min-width:0}
+      .todo-sched-title{border:0;background:none;padding:0;color:var(--todo-ink);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+      .todo-sched-title:hover{text-decoration:underline}
+      .todo-sched-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--todo-ink-faint)}
+      .todo-sched-meta .overdue{color:#a8332c;font-weight:600}
+      .todo-sched-actions{display:flex;align-items:center;gap:4px;flex:none}
+      .todo-sched-actions select{height:24px;border:1px solid rgba(120,100,60,.28);border-radius:6px;background:rgba(255,255,255,.55);color:var(--todo-ink);font:inherit;font-size:11.5px;padding:0 4px;color-scheme:light}
+      .todo-sched-btn{height:24px;padding:0 7px;border:1px solid rgba(120,100,60,.28);border-radius:6px;background:rgba(255,255,255,.5);color:var(--todo-ink-soft);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+      .todo-sched-btn:hover{background:rgba(255,255,255,.85);color:var(--todo-ink)}
       @media (prefers-reduced-motion:reduce){.todo-mask,.todo-dialog{animation:none}.todo-note,.todo-note.arranging,.todo-note.removing,.todo-note.pulse .todo-tag .dot,.todo-note.pulse .todo-ribbon,.todo-editor .title,.todo-editor textarea,.todo-textview,.todo-bubble,.todo-bulkbar,.todo-switch,.todo-switch .knob,.todo-search{transition:none;animation:none}.todo-note:hover{margin-top:0}}
       /* 窄右栏响应式：chips 独立成行横滑，搜索与按钮收紧 */
       @container (max-width:560px){
@@ -1024,6 +1268,10 @@ window.__ModuleLoader__.load({
         ATTACHMENT_INVALID: 'errAttachmentInvalid',
         WALL_FULL: 'errWallFull',
         CONFIG_INVALID: 'errConfig',
+        PARENT_CYCLE: 'errParentCycle',
+        DEPENDENCY_CYCLE: 'errDepCycle',
+        DEPENDENCY_INVALID: 'errInvalid',
+        RECURRENCE_INVALID: 'errRecurrence',
         COLOR_INVALID: 'errInvalid',
         POSITION_INVALID: 'errInvalid',
         INVALID: 'errInvalid',
@@ -1118,22 +1366,79 @@ window.__ModuleLoader__.load({
       return nodes
     }
 
-    /** 正文渲染： fenced code block 成 <pre>，其余行内 Markdown；保留换行（容器 pre-wrap）。 */
-    function renderMarkdown(text, query, keyBase) {
+    const MD_CHECK_LINE = /^(\s*[-*+]\s+)\[([ xX])\](.*)$/
+
+    /** 切换 Markdown 正文第 lineIdx 行（0-based）的 [ ] / [x] 勾选状态，保留原换行符与其余内容。 */
+    function toggleChecklistLine(note, lineIdx) {
+      const source = String(note || '')
+      if (lineIdx < 0) return source
+      const parts = source.split(/(\r?\n)/)
+      const slot = lineIdx * 2
+      if (slot >= parts.length) return source
+      const line = parts[slot]
+      const m = MD_CHECK_LINE.exec(line)
+      if (!m) return source
+      const nextMark = m[2].toLowerCase() === 'x' ? ' ' : 'x'
+      parts[slot] = `${m[1]}[${nextMark}]${m[3]}`
+      return parts.join('')
+    }
+
+    /** 正文渲染：fenced code block 成 <pre>，- [ ]/- [x] 成交互式复选框，其余行内 Markdown。 */
+    function renderMarkdown(text, query, keyBase, onToggleCheck) {
       const source = text || ''
       if (!source) return []
       const nodes = []
       const fence = /```[^\n]*\n?([\s\S]*?)```/g
       let last = 0
+      let lineCursor = 0
       let k = 0
+
+      function pushTextSegment(segment, segKey) {
+        if (!segment) return
+        const lines = segment.split(/\r?\n/)
+        const isCheck = lines.map((ln) => MD_CHECK_LINE.test(ln))
+        for (let i = 0; i < lines.length; i += 1) {
+          const lineIdx = lineCursor + i
+          const ln = lines[i]
+          const cm = MD_CHECK_LINE.exec(ln)
+          if (cm) {
+            const checked = cm[2].toLowerCase() === 'x'
+            const rest = cm[3].replace(/^\s+/, '')
+            nodes.push(h('span', {
+              key: `${segKey}-chk${i}`,
+              className: 'todo-md-check' + (checked ? ' done' : ''),
+            },
+              h('input', {
+                type: 'checkbox',
+                className: 'todo-md-cb',
+                checked,
+                'aria-label': rest || 'checklist',
+                onPointerDown: (event) => event.stopPropagation(),
+                onClick: (event) => event.stopPropagation(),
+                onDoubleClick: (event) => event.stopPropagation(),
+                onChange: (event) => {
+                  event.stopPropagation()
+                  if (typeof onToggleCheck === 'function') onToggleCheck(lineIdx)
+                },
+              }),
+              h('span', { className: 'todo-md-check-text' }, mdInline(rest, query, `${segKey}-ct${i}`))))
+          } else {
+            if (ln) nodes.push(...mdInline(ln, query, `${segKey}-ln${i}`))
+            if (i < lines.length - 1 && !isCheck[i + 1]) nodes.push('\n')
+          }
+        }
+        lineCursor += lines.length - 1
+      }
+
       let m
       while ((m = fence.exec(source)) !== null) {
-        if (m.index > last) nodes.push(...mdInline(source.slice(last, m.index), query, `${keyBase}-s${k}`))
+        if (m.index > last) pushTextSegment(source.slice(last, m.index), `${keyBase}-s${k}`)
         nodes.push(h('pre', { key: `${keyBase}-pre${k}`, className: 'todo-md-pre' }, h('code', null, m[1].replace(/\n$/, ''))))
+        lineCursor += (m[0].match(/\r?\n/g) || []).length
         k += 1
         last = m.index + m[0].length
       }
-      if (last < source.length) nodes.push(...mdInline(source.slice(last), query, `${keyBase}-tail`))
+      if (last < source.length) pushTextSegment(source.slice(last), `${keyBase}-tail`)
       return nodes
     }
 
@@ -1151,9 +1456,10 @@ window.__ModuleLoader__.load({
       return !Number.isNaN(start) && !Number.isNaN(end) && end < start
     }
 
-    /** 已到期：设了结束时间、仍待完成、且结束时间已过。 */
+    /** 已到期：仅针对一次性待完成便签（排除循环卡与已归档），且结束时间已过。 */
     function isOverdue(task) {
       if (!task.planEndAt) return false
+      if (task.recurrence) return false
       if (task.archived) return false
       if (task.status !== 'planned' && task.status !== 'active') return false
       const end = new Date(task.planEndAt).getTime()
@@ -1351,10 +1657,189 @@ window.__ModuleLoader__.load({
     }
 
     function compareStatusThenRecent(left, right) {
+      if (Boolean(left.pinned) !== Boolean(right.pinned)) return left.pinned ? -1 : 1
       const leftRank = STATUSES.indexOf(left.status)
       const rightRank = STATUSES.indexOf(right.status)
       if (leftRank !== rightRank) return leftRank - rightRank
       return String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
+    }
+
+    function parseCronField(part, min, max, isDow = false) {
+      const out = new Set()
+      for (const raw of String(part || '').split(',')) {
+        const seg = raw.trim()
+        if (!seg) return null
+        const slash = seg.split('/')
+        if (slash.length > 2) return null
+        const step = slash.length === 2 ? Number(slash[1]) : 1
+        if (!Number.isInteger(step) || step < 1) return null
+        const rangeStr = slash[0]
+        let lo, hi
+        if (rangeStr === '*') { lo = min; hi = max }
+        else if (rangeStr.includes('-')) {
+          const b = rangeStr.split('-')
+          if (b.length !== 2 || b[0] === '' || b[1] === '') return null
+          lo = Number(b[0]); hi = Number(b[1])
+          if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo > hi) return null
+          if (isDow ? (lo < 0 || hi > 7) : (lo < min || hi > max)) return null
+        } else {
+          const val = Number(rangeStr)
+          if (!Number.isInteger(val) || (isDow ? (val < 0 || val > 7) : (val < min || val > max))) return null
+          lo = val; hi = slash.length === 2 ? max : val
+        }
+        for (let v = lo; v <= hi; v += step) out.add(isDow && v === 7 ? 0 : v)
+      }
+      return out.size > 0 ? out : null
+    }
+
+    function parseCron(expr) {
+      if (typeof expr !== 'string') return null
+      const parts = expr.trim().split(/\s+/)
+      if (parts.length !== 5) return null
+      const minute = parseCronField(parts[0], 0, 59, false)
+      const hour = parseCronField(parts[1], 0, 23, false)
+      const dom = parseCronField(parts[2], 1, 31, false)
+      const month = parseCronField(parts[3], 1, 12, false)
+      const dow = parseCronField(parts[4], 0, 7, true)
+      if (!minute || !hour || !dom || !month || !dow) return null
+      return { normalized: parts.join(' '), minute, hour, dom, month, dow, domStar: parts[2] === '*', dowStar: parts[4] === '*' }
+    }
+
+    function nextCronIso(expr) {
+      const parsed = parseCron(expr)
+      if (!parsed) return null
+      const d = new Date()
+      d.setSeconds(0, 0)
+      d.setMinutes(d.getMinutes() + 1)
+      const limitYear = d.getFullYear() + 5
+      while (d.getFullYear() <= limitYear) {
+        if (!parsed.month.has(d.getMonth() + 1)) { d.setMonth(d.getMonth() + 1, 1); d.setHours(0, 0, 0, 0); continue }
+        const domMatch = parsed.dom.has(d.getDate())
+        const dowMatch = parsed.dow.has(d.getDay())
+        const dayOk = (!parsed.domStar && !parsed.dowStar) ? (domMatch || dowMatch) : (domMatch && dowMatch)
+        if (!dayOk) { d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); continue }
+        if (!parsed.hour.has(d.getHours())) { d.setHours(d.getHours() + 1, 0, 0, 0); continue }
+        if (!parsed.minute.has(d.getMinutes())) { d.setMinutes(d.getMinutes() + 1, 0, 0); continue }
+        return d.toISOString()
+      }
+      return null
+    }
+
+    function legacyCronOf(rec) {
+      if (!rec) return ''
+      if (typeof rec.cron === 'string' && rec.cron.trim()) return rec.cron.trim()
+      if (rec.freq === 'daily') return '0 9 * * *'
+      if (rec.freq === 'weekdays') return '0 9 * * 1-5'
+      if (rec.freq === 'weekly') return '0 9 * * 1'
+      if (rec.freq === 'monthly') return '0 9 1 * *'
+      return ''
+    }
+
+    /** 把常见 5 段 Crontab 翻译为自然语言循环说明（中/英）。 */
+    function describeCron(expr, t) {
+      const parsed = parseCron(expr)
+      if (!parsed) return ''
+      const isEn = t('recurField') === 'Recurrence'
+      const [minS, hourS, domS, monS, dowS] = parsed.normalized.split(' ')
+      const isNum = (s) => /^\d+$/.test(s)
+      const isStep = (s) => /^\*\/(\d+)$/.test(s)
+      const stepOf = (s) => Number((/^\*\/(\d+)$/.exec(s) || [])[1] || 0)
+      const allDays = domS === '*' && monS === '*' && dowS === '*'
+      const hm = (h, m) => `${pad(Number(h))}:${pad(Number(m))}`
+
+      if (allDays) {
+        if ((minS === '*' || minS === '*/1') && (hourS === '*' || hourS === '*/1')) {
+          return isEn ? 'Every minute' : '每分钟执行一次'
+        }
+        if (isStep(minS) && (hourS === '*' || hourS === '*/1')) {
+          const n = stepOf(minS)
+          return isEn ? `Every ${n} min` : `每 ${n} 分钟执行一次`
+        }
+        const rangeStepM = /^(\d+)(?:-\d+)?\/(\d+)$/.exec(minS)
+        if (rangeStepM && (hourS === '*' || hourS === '*/1')) {
+          const startM = Number(rangeStepM[1])
+          const stepM = Number(rangeStepM[2])
+          return isEn ? `Every ${stepM} min from :${pad(startM)}` : `每 ${stepM} 分钟执行一次（:${pad(startM)} 起）`
+        }
+        if (minS === '0' && (hourS === '*' || hourS === '*/1')) {
+          return isEn ? 'Every hour' : '每小时执行一次'
+        }
+        if (isNum(minS) && (hourS === '*' || hourS === '*/1')) {
+          return isEn ? `Hourly at :${pad(Number(minS))}` : `每小时第 ${Number(minS)} 分执行`
+        }
+        if (minS === '0' && isStep(hourS)) {
+          const n = stepOf(hourS)
+          return isEn ? (n === 1 ? 'Every hour' : `Every ${n} hours`) : (n === 1 ? '每小时执行一次' : `每 ${n} 小时执行一次`)
+        }
+        if (isNum(minS) && isStep(hourS)) {
+          const n = stepOf(hourS)
+          return isEn ? `Every ${n}h at :${pad(Number(minS))}` : `每 ${n} 小时第 ${Number(minS)} 分执行`
+        }
+        if (isNum(minS) && isNum(hourS)) {
+          return isEn ? `Daily at ${hm(hourS, minS)}` : `每天 ${hm(hourS, minS)} 执行`
+        }
+      }
+      if (isNum(minS) && isNum(hourS) && domS === '*' && monS === '*') {
+        if (dowS === '1-5') return isEn ? `Weekdays at ${hm(hourS, minS)}` : `工作日 ${hm(hourS, minS)} 执行`
+        if (dowS === '0,6' || dowS === '6,0' || dowS === '6-7') return isEn ? `Weekends at ${hm(hourS, minS)}` : `周末 ${hm(hourS, minS)} 执行`
+        const wZh = ['日', '一', '二', '三', '四', '五', '六']
+        const wEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        if (/^[0-7](,[0-7])*$/.test(dowS)) {
+          const names = [...new Set(dowS.split(',').map((d) => Number(d) % 7))].map((d) => (isEn ? wEn[d] : wZh[d]))
+          return isEn
+            ? `Weekly (${names.join(', ')}) at ${hm(hourS, minS)}`
+            : `每周${names.join('、')} ${hm(hourS, minS)} 执行`
+        }
+      }
+      if (isNum(minS) && isNum(hourS) && isNum(domS) && monS === '*' && dowS === '*') {
+        return isEn ? `Monthly on day ${Number(domS)} at ${hm(hourS, minS)}` : `每月 ${Number(domS)} 日 ${hm(hourS, minS)} 执行`
+      }
+      if (isNum(minS) && isNum(hourS) && isNum(domS) && isNum(monS) && dowS === '*') {
+        return isEn ? `Yearly ${Number(monS)}/${Number(domS)} at ${hm(hourS, minS)}` : `每年 ${Number(monS)} 月 ${Number(domS)} 日 ${hm(hourS, minS)} 执行`
+      }
+      return isEn ? `Cron (${parsed.normalized})` : `按 ${parsed.normalized} 循环执行`
+    }
+
+    function isRecurrenceEnded(task) {
+      if (!task || !task.recurrence) return false
+      if (task.recurrence.ended === true) return true
+      if (!task.planEndAt) return false
+      const endMs = new Date(task.planEndAt).getTime()
+      if (Number.isNaN(endMs)) return false
+      if (!task.planStartAt) return true
+      const startMs = new Date(task.planStartAt).getTime()
+      return !Number.isNaN(startMs) && startMs > endMs
+    }
+
+    function formatRecurrenceBadge(rec, t) {
+      const cron = legacyCronOf(rec)
+      if (!cron) return ''
+      const desc = describeCron(cron, t) || cron
+      const spaceText = rec.execSpace === 'new_session' ? t('recurShortNew') : t('recurShortCurrent')
+      return `↻ ${desc} · ${spaceText}`
+    }
+
+    function classifyScheduleBucket(task, nowMs = Date.now()) {
+      const startMs = task.planStartAt ? new Date(task.planStartAt).getTime() : NaN
+      const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+      const hasStart = !Number.isNaN(startMs)
+      const hasEnd = !Number.isNaN(endMs)
+      if (!hasStart && !hasEnd) return 'unscheduled'
+      const isPending = !task.recurrence && (task.status === 'planned' || task.status === 'active')
+      if (isPending && hasEnd && endMs < nowMs) return 'overdue'
+      const d = new Date(nowMs)
+      const todayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime()
+      const todayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime()
+      const dayOfWeek = (d.getDay() + 6) % 7 // Mon=0..Sun=6
+      const weekEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (6 - dayOfWeek), 23, 59, 59, 999).getTime()
+      const inRange = (lo, hi) => {
+        if (hasStart && hasEnd) return startMs <= hi && endMs >= lo
+        const anchor = hasEnd ? endMs : startMs
+        return anchor >= lo && anchor <= hi
+      }
+      if (inRange(todayStart, todayEnd)) return 'today'
+      if (inRange(todayEnd + 1, weekEnd)) return 'week'
+      return 'later'
     }
 
     // ---------------------------------------------------------------- DSH 会话桥接（可选服务，向下兼容 0.2.x）
@@ -1362,6 +1847,7 @@ window.__ModuleLoader__.load({
     const DSH_BRIDGE = {
       ctx: null,
       sessions: null,
+      workspaces: null,
       conversation: null,
       uiWorkspace: null,
       uiSession: null,
@@ -1380,6 +1866,7 @@ window.__ModuleLoader__.load({
 
     function readSessionCatalog() {
       const sessions = getBridgeService('sessions')
+      const workspacesSvc = getBridgeService('workspaces')
       const uiSession = getBridgeService('uiSession')
       const listState = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function'
         ? sessions.list.getSnapshot()
@@ -1393,6 +1880,7 @@ window.__ModuleLoader__.load({
           id: row.id,
           title: row.title || '',
           displayTitle: row.displayTitle || row.title || row.id,
+          cwd: typeof row.cwd === 'string' ? row.cwd : '',
           updatedAt: row.updatedAt || 0,
           running: row.running === true,
         }))
@@ -1408,7 +1896,38 @@ window.__ModuleLoader__.load({
         const mainRow = Object.values(byId).find((row) => row && row.retainedBy && row.retainedBy.mainView > 0)
         if (mainRow && typeof mainRow.id === 'string') mainSessionId = mainRow.id
       }
-      return { items, byId, mainSessionId }
+      let workspaceItems = []
+      try {
+        const wsSnap = workspacesSvc && workspacesSvc.list && typeof workspacesSvc.list.getSnapshot === 'function'
+          ? workspacesSvc.list.getSnapshot()
+          : null
+        if (wsSnap && Array.isArray(wsSnap.items)) workspaceItems = wsSnap.items
+      } catch { /* ignore */ }
+      return { items, byId, mainSessionId, workspaceItems }
+    }
+
+    function resolveCurrentWorkspaceId(sessionId, catalog, wallWorkspaces) {
+      if (!sessionId) return null
+      const wsItems = (catalog && Array.isArray(catalog.workspaceItems)) ? catalog.workspaceItems : []
+      for (const ws of wsItems) {
+        if (ws && Array.isArray(ws.sessionIds) && ws.sessionIds.includes(sessionId)) {
+          return ws.workspaceId || ws.id || null
+        }
+      }
+      const row = catalog && catalog.byId ? catalog.byId[sessionId] : null
+      const cwd = row && typeof row.cwd === 'string' ? row.cwd : ''
+      if (!cwd || !Array.isArray(wallWorkspaces) || wallWorkspaces.length === 0) return null
+      const norm = (value) => String(value).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+      const target = norm(cwd)
+      let best = null
+      for (const option of wallWorkspaces) {
+        if (!option || !option.path) continue
+        const base = norm(option.path)
+        if (target === base || target.startsWith(`${base}/`)) {
+          if (!best || base.length > norm(best.path).length) best = option
+        }
+      }
+      return best ? best.id : null
     }
 
     function useSessionCatalog() {
@@ -1420,6 +1939,12 @@ window.__ModuleLoader__.load({
           const sessions = getBridgeService('sessions')
           if (sessions && sessions.list && typeof sessions.list.subscribe === 'function') {
             unsubs.push(sessions.list.subscribe(update))
+          }
+        } catch { /* ignore */ }
+        try {
+          const workspacesSvc = getBridgeService('workspaces')
+          if (workspacesSvc && workspacesSvc.list && typeof workspacesSvc.list.subscribe === 'function') {
+            unsubs.push(workspacesSvc.list.subscribe(update))
           }
         } catch { /* ignore */ }
         try {
@@ -1452,9 +1977,18 @@ window.__ModuleLoader__.load({
 
     function formatTaskPrompt(task, { kids = [], workspaces = [], t, forExecute = false }) {
       const lines = []
-      if (forExecute) lines.push(t('handoffPromptHead'))
+      if (forExecute) {
+        if (task.recurrence) {
+          const space = task.recurrence.execSpace === 'new_session' ? t('recurExecNew') : t('recurExecCurrent')
+          lines.push(t('recurPromptHead', { cron: task.recurrence.cron, space }))
+        } else {
+          lines.push(t('handoffPromptHead'))
+        }
+      }
       const statusLabel = t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))
-      lines.push(`[${task.id}] ${task.title || t('titlePlaceholder')} (${statusLabel})`)
+      lines.push(task.recurrence
+        ? `[RECURRING] [${task.id}] ${task.title || t('titlePlaceholder')}`
+        : `[${task.id}] ${task.title || t('titlePlaceholder')} (${statusLabel})`)
       const meta = []
       if (task.workspaceId) {
         const ws = workspaces.find((w) => w.id === task.workspaceId)
@@ -1465,6 +1999,12 @@ window.__ModuleLoader__.load({
       const labelEntries = Object.entries(task.labels || {})
       if (labelEntries.length > 0) {
         meta.push(`${t('handoffLabelsLabel')}: ${labelEntries.map(([k, v]) => (v ? `${k}=${v}` : k)).join(', ')}`)
+      }
+      if (Array.isArray(task.blockedBy) && task.blockedBy.length > 0) {
+        meta.push(`${t('depsField')}: ${task.blockedBy.join(', ')}`)
+      }
+      if (task.recurrence) {
+        meta.push(formatRecurrenceBadge(task.recurrence, t))
       }
       if (meta.length > 0) lines.push(meta.join(' · '))
       if (task.note && task.note.trim()) {
@@ -1606,6 +2146,32 @@ window.__ModuleLoader__.load({
         }
       }
       return insertPromptToComposer(prompt, targetSid)
+    }
+
+    async function sendPromptToNewSession(prompt, workspaceId) {
+      const sessions = getBridgeService('sessions')
+      const uiWorkspace = getBridgeService('uiWorkspace')
+      let newSid = null
+      if (sessions && typeof sessions.create === 'function') {
+        try {
+          newSid = await sessions.create(workspaceId ? { workspaceId } : {})
+        } catch (error) {
+          console.warn('[todo-wall] sessions.create failed', error)
+        }
+      }
+      if (!newSid && uiWorkspace && typeof uiWorkspace.connectWorkspace === 'function' && workspaceId) {
+        try {
+          newSid = await uiWorkspace.connectWorkspace(workspaceId)
+        } catch (error) {
+          console.warn('[todo-wall] uiWorkspace.connectWorkspace failed', error)
+        }
+      }
+      if (!newSid) return { ok: false, reason: 'NEW_SESSION_UNAVAILABLE' }
+      try {
+        if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(newSid)
+      } catch { /* ignore */ }
+      const sent = await sendPromptToSession(prompt, newSid)
+      return { ...sent, sessionId: newSid }
     }
 
     // ---------------------------------------------------------------- 数据源
@@ -1952,6 +2518,11 @@ window.__ModuleLoader__.load({
           if (result.ok) void refresh()
           return result
         },
+        async triggerRecurrence(id, manual = false) {
+          const result = await post('/tasks/recur-run', { id, manual })
+          if (result.ok) void refresh()
+          return result
+        },
         async serveFile(path) {
           return get(`/file?path=${encodeURIComponent(path)}`)
         },
@@ -1960,6 +2531,171 @@ window.__ModuleLoader__.load({
 
     // 面板、侧栏计数与设置行共用一份快照：只开一个轮询。
     const WALL_STORE = createWallStore()
+
+    // 正在执行的循环任务跟踪器：从任务开始派发持续跟踪到目标 session 执行结束（row.running: true -> false），
+    // 供顶栏悬浮提示实时展示“正在执行循环任务，对应session”并支持点击直达对应会话。
+    const ACTIVE_RECUR_STORE = (() => {
+      let runs = []
+      const listeners = new Set()
+      let pollTimer = null
+      let unsubSessions = null
+
+      function notify() {
+        for (const fn of listeners) {
+          try { fn() } catch { /* ignore */ }
+        }
+      }
+
+      function stopWatch() {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+        if (unsubSessions) { try { unsubSessions() } catch { /* ignore */ } unsubSessions = null }
+      }
+
+      function reconcile() {
+        if (runs.length === 0) { stopWatch(); return }
+        const catalog = readSessionCatalog()
+        const now = Date.now()
+        let changed = false
+        const next = []
+        for (const run of runs) {
+          const row = catalog.byId ? catalog.byId[run.sessionId] : null
+          const isRunning = Boolean(row && row.running === true)
+          if (isRunning) {
+            if (!run.seenRunning) { run.seenRunning = true; changed = true }
+            if (now - run.startedAt < 30 * 60 * 1000) next.push(run)
+            else changed = true
+          } else if (run.seenRunning) {
+            // 曾观察到 session 进入运行态，现已结束 → 移除提示
+            changed = true
+          } else if (now - run.startedAt < 12000) {
+            // 等待 DSH sessions.list 同步 running=true 的宽容窗口（12s）
+            next.push(run)
+          } else {
+            changed = true
+          }
+        }
+        if (changed) {
+          runs = next
+          if (runs.length === 0) stopWatch()
+          notify()
+        }
+      }
+
+      function ensureWatch() {
+        if (typeof window === 'undefined') return
+        if (!pollTimer) pollTimer = setInterval(reconcile, 1500)
+        if (!unsubSessions) {
+          try {
+            const sessions = getBridgeService('sessions')
+            if (sessions && sessions.list && typeof sessions.list.subscribe === 'function') {
+              unsubSessions = sessions.list.subscribe(reconcile)
+            }
+          } catch { /* ignore */ }
+        }
+      }
+
+      return {
+        getSnapshot: () => runs,
+        subscribe(fn) {
+          listeners.add(fn)
+          return () => listeners.delete(fn)
+        },
+        start({ taskId, taskTitle, sessionId }) {
+          if (!sessionId) return
+          const catalog = readSessionCatalog()
+          const row = catalog.byId ? catalog.byId[sessionId] : null
+          const entry = {
+            key: `${taskId}:${sessionId}`,
+            taskId,
+            taskTitle: taskTitle || '',
+            sessionId,
+            startedAt: Date.now(),
+            seenRunning: Boolean(row && row.running === true),
+          }
+          runs = [entry, ...runs.filter((r) => r.sessionId !== sessionId)]
+          ensureWatch()
+          notify()
+        },
+      }
+    })()
+
+    /** 统一派发循环任务执行（手动/自动共用），并在派发成功后立即登记到 ACTIVE_RECUR_STORE 持续追踪至完成。 */
+    async function dispatchRecurringTask(task, opts = {}) {
+      const isAuto = opts.isAuto === true
+      const t = opts.t || translator
+      const snap = WALL_STORE.getSnapshot()
+      const execSpace = (task.recurrence && task.recurrence.execSpace) || 'current_session'
+      if (!isAuto && task.recurrence) {
+        await WALL_STORE.triggerRecurrence(task.id, true)
+      }
+      const kids = (snap.tasks || []).filter((x) => x.parentId === task.id)
+      const prompt = formatTaskPrompt(task, { kids, workspaces: snap.workspaces || [], t, forExecute: true })
+      if (execSpace === 'new_session') {
+        const res = await sendPromptToNewSession(prompt, task.workspaceId || opts.currentWorkspaceId || undefined)
+        if (res.ok && res.mode === 'sent' && res.sessionId) {
+          ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId })
+        }
+        return { ...res, execSpace }
+      }
+      const targetSid = task.sessionId || opts.currentSessionId || readSessionCatalog().mainSessionId
+      const res = await sendPromptToSession(prompt, targetSid)
+      if (res.ok && res.mode === 'sent' && (res.sessionId || targetSid)) {
+        ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId || targetSid })
+      }
+      return { ...res, execSpace }
+    }
+
+    // 单例周期自动触发扫描器：HeaderToggle 与 WallPanel 共用引用计数，即便右栏收起也能按点自动执行并弹出运行提示。
+    let recurScannerRefs = 0
+    let recurScannerTimer = null
+    let recurScannerBoot = null
+    let recurScannerBusy = false
+    function retainRecurScanner() {
+      if (typeof window === 'undefined') return () => {}
+      recurScannerRefs += 1
+      const scan = async () => {
+        if (recurScannerBusy) return
+        const snap = WALL_STORE.getSnapshot()
+        if (snap.phase !== 'ready' || !Array.isArray(snap.tasks)) return
+        const nowMs = Date.now()
+        const dueList = snap.tasks.filter((task) => {
+          if (!task.recurrence || !task.recurrence.autoRun || task.archived || isRecurrenceEnded(task)) return false
+          const anchor = task.planStartAt
+          if (!anchor) return false
+          const anchorMs = new Date(anchor).getTime()
+          if (Number.isNaN(anchorMs) || nowMs < anchorMs) return false
+          if (task.planEndAt) {
+            const endMs = new Date(task.planEndAt).getTime()
+            if (!Number.isNaN(endMs) && (anchorMs > endMs || nowMs > endMs + 5 * 60 * 1000)) return false
+          }
+          const lastMs = task.recurrence.lastRunAt ? new Date(task.recurrence.lastRunAt).getTime() : NaN
+          return Number.isNaN(lastMs) || lastMs < anchorMs
+        })
+        if (dueList.length === 0) return
+        recurScannerBusy = true
+        try {
+          for (const task of dueList) {
+            const res = await WALL_STORE.triggerRecurrence(task.id, false)
+            if (res.ok && res.data && res.data.triggered) {
+              await dispatchRecurringTask(task, { isAuto: true })
+            }
+          }
+        } finally {
+          recurScannerBusy = false
+        }
+      }
+      if (recurScannerRefs === 1) {
+        recurScannerTimer = setInterval(() => { void scan() }, 30000)
+        recurScannerBoot = setTimeout(() => { void scan() }, 4000)
+      }
+      return () => {
+        recurScannerRefs = Math.max(0, recurScannerRefs - 1)
+        if (recurScannerRefs === 0) {
+          if (recurScannerTimer) { clearInterval(recurScannerTimer); recurScannerTimer = null }
+          if (recurScannerBoot) { clearTimeout(recurScannerBoot); recurScannerBoot = null }
+        }
+      }
+    }
 
     // Ctrl+Z 通用撤销：在 store 层记录逆操作（编辑/删除/新建/整理/批量/导入）。
     const undoStack = []
@@ -1972,9 +2708,9 @@ window.__ModuleLoader__.load({
       const orig = { update: s.update, remove: s.remove, create: s.create, arrange: s.arrange, bulk: s.bulk, importWall: s.importWall, archive: s.archive, unarchive: s.unarchive, duplicate: s.duplicate, postpone: s.postpone }
       const snap = () => s.getSnapshot().tasks
       const inverse = (t) => ({
-        title: t.title, note: t.note, status: t.status, archived: t.archived === true, color: t.color,
-        workspaceId: t.workspaceId, sessionId: t.sessionId || null, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
-        x: t.x, y: t.y, attachments: t.attachments, labels: t.labels,
+        title: t.title, note: t.note, status: t.status, archived: t.archived === true, pinned: t.pinned === true, color: t.color,
+        workspaceId: t.workspaceId, sessionId: t.sessionId || null, parentId: t.parentId || null, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
+        x: t.x, y: t.y, attachments: t.attachments, labels: t.labels, blockedBy: t.blockedBy || [], recurrence: t.recurrence || null,
       })
       s.discardDraft = async (id) => orig.remove(id)
       s.update = async (id, patch) => {
@@ -2092,6 +2828,23 @@ window.__ModuleLoader__.load({
         'aria-hidden': true,
         style: { display: 'block' },
       }, h('path', { d: 'M8 3.2v9.6M3.2 8h9.6', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
+    }
+
+    function PinTackIcon({ size = 12, filled = false }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: filled ? 'currentColor' : 'none',
+        'aria-hidden': true,
+        style: { display: 'inline-block', verticalAlign: 'middle' },
+      },
+        h('path', {
+          d: 'M9.8 2.4l3.8 3.8-1.4 1.4-1.2-.4-2.4 2.4.6 2.1-1.1 1.1-2.5-2.5-3.1 3.1-.7-.7 3.1-3.1-2.5-2.5 1.1-1.1 2.1.6 2.4-2.4-.4-1.2 1.4-1.4z',
+          stroke: 'currentColor',
+          strokeWidth: 1.15,
+          strokeLinejoin: 'round',
+        }))
     }
 
     function CloseIcon() {
@@ -2327,7 +3080,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard, sideBadge, sideStatus, remotePulse, sessionLabel, onJumpSession }) {
+    function NoteCard({ task, t, canvasWidth, zoom = 1, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, unmetDepsCount = 0, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard, sideBadge, sideStatus, remotePulse, sessionLabel, onJumpSession, onToggleCheck }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -2371,9 +3124,9 @@ window.__ModuleLoader__.load({
       function handlePointerMove(event) {
         const drag = dragRef.current
         if (!drag || drag.pointerId !== event.pointerId) return
-        const dx = event.clientX - drag.startX
-        const dy = event.clientY - drag.startY
-        if (!drag.moved && Math.hypot(dx, dy) > 5) {
+        const dx = (event.clientX - drag.startX) / (zoom || 1)
+        const dy = (event.clientY - drag.startY) / (zoom || 1)
+        if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5) {
           drag.moved = true
           setDragging(true)
           onDragStart()
@@ -2388,15 +3141,16 @@ window.__ModuleLoader__.load({
         if (!drag || drag.pointerId !== event.pointerId) return
         dragRef.current = null
         if (drag.moved) {
-          const dx = event.clientX - drag.startX
-          const dy = event.clientY - drag.startY
+          const dx = (event.clientX - drag.startX) / (zoom || 1)
+          const dy = (event.clientY - drag.startY) / (zoom || 1)
           setDragging(false)
           onDragEnd()
           suppressClickRef.current = Date.now()
           const dropEl = document.elementFromPoint(event.clientX, event.clientY)
           const chip = dropEl && dropEl.closest ? dropEl.closest('.todo-chip[data-status]') : null
-          if (chip && onDropStatus) {
-            onDropStatus(task.id, chip.getAttribute('data-status'))
+          const dropTarget = chip ? chip.getAttribute('data-status') : null
+          if (!task.recurrence && dropTarget && dropTarget !== 'recurring' && onDropStatus) {
+            onDropStatus(task.id, dropTarget)
             setPosition({ x: clamp(task.x ?? 0), y: task.y ?? 0 })
           } else {
             onMove(task.id, clamp(drag.origX + dx), Math.max(8, drag.origY + dy))
@@ -2419,7 +3173,15 @@ window.__ModuleLoader__.load({
       }
 
       const when = timeText(task, t)
-      const quiet = task.status === 'done' || task.status === 'cancelled'
+      const recurEnded = isRecurrenceEnded(task)
+      const recurDesc = task.recurrence ? describeCron(legacyCronOf(task.recurrence), t) : ''
+      const whenLine = recurEnded
+        ? [t('recurEnded'), task.planEndAt ? t('recurEndAt', { when: formatWhen(task.planEndAt) }) : ''].filter(Boolean).join(' · ')
+        : [
+          when ? ((timeInvalid(task) ? t('timeInvalidShort') + '：' : '') + when) : '',
+          recurDesc,
+        ].filter(Boolean).join(' · ')
+      const quiet = task.recurrence ? recurEnded : (task.status === 'done' || task.status === 'cancelled')
       const bodyRef = React.useRef(null)
       const measureRef = React.useRef(null)
       const [truncText, setTruncText] = React.useState(task.note || '')
@@ -2477,14 +3239,14 @@ window.__ModuleLoader__.load({
         compute()
         window.addEventListener('resize', compute)
         return () => window.removeEventListener('resize', compute)
-      }, [task.note, task.sessionId, canvasWidth, suppressed])
+      }, [task.note, task.sessionId, task.recurrence, canvasWidth, suppressed])
 
       return h('article', {
         ref: nodeRef,
-        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (remotePulse ? ' remote-pulse' : '') + (selected ? ' selected' : '') + (noAnim ? ' noanim' : '') + (tourCard ? ' tour-card' : ''),
+        className: 'todo-note' + (task.pinned ? ' pinned' : '') + (task.recurrence ? ' recurring' + (recurEnded ? ' ended' : (task.recurrence.autoRun ? ' auto' : '')) : '') + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (remotePulse ? ' remote-pulse' : '') + (selected ? ' selected' : '') + (noAnim ? ' noanim' : '') + (tourCard ? ' tour-card' : ''),
         role: 'button',
         tabIndex: 0,
-        'aria-label': [task.title || t('titlePlaceholder'), t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
+        'aria-label': [task.title || t('titlePlaceholder'), task.recurrence ? formatRecurrenceBadge(task.recurrence, t) : t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
         style: {
           left: `${position.x}px`,
           top: `${position.y}px`,
@@ -2501,13 +3263,13 @@ window.__ModuleLoader__.load({
         onContextMenu: (event) => { if (onContextMenu) onContextMenu(event) },
         onClick: (event) => {
           if (Date.now() - suppressClickRef.current < 300) return
-          if (event.target.closest('.todo-tag')) return
+          if (event.target.closest('.todo-tag,.todo-note-session,.todo-md-cb')) return
           if ((event.ctrlKey || event.metaKey) && onToggleSelect) { onToggleSelect(task.id); return }
         },
         onDoubleClick: (event) => {
           event.stopPropagation()
           if (Date.now() - suppressClickRef.current < 300) return
-          if (event.target.closest('.todo-tag')) return
+          if (event.target.closest('.todo-tag,.todo-note-session,.todo-md-cb')) return
           onOpen()
         },
         onKeyDown: (event) => {
@@ -2517,7 +3279,7 @@ window.__ModuleLoader__.load({
           }
         },
       },
-        !task.archived ? h('span', {
+        (!task.archived && !task.recurrence) ? h('span', {
           className: 'todo-ribbon',
           'data-status': task.status,
           'aria-hidden': true,
@@ -2533,10 +3295,22 @@ window.__ModuleLoader__.load({
           onDoubleClick: (event) => event.stopPropagation(),
         }, h('i', { className: 'pin-cap' }), h('i', { className: 'pin-neck' }), h('i', { className: 'pin-base' }), h('i', { className: 'pin-needle' })) : null,
         cornerBadge ? h('span', { className: 'todo-note-badge' }, cornerBadge) : null,
-        h('h2', { className: 'todo-note-title', title: task.title || undefined }, highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
+        task.recurrence && !cornerBadge ? h('span', {
+          className: 'todo-recur-corner' + (recurEnded ? ' ended' : (task.recurrence.autoRun ? ' auto' : '')) + (((children && children.length > 0) || forcePin) ? ' shifted' : ''),
+          title: (recurEnded ? `${t('recurEnded')} · ` : '') + formatRecurrenceBadge(task.recurrence, t),
+          'aria-hidden': true,
+        }, recurEnded ? t('recurCornerEnded') : (task.recurrence.autoRun ? t('recurCornerAuto') : t('recurCornerLoop'))) : null,
+        h('h2', { className: 'todo-note-title', title: task.title || undefined },
+          task.pinned ? h('span', { className: 'todo-pinned-badge', title: t('pinnedBadge') }, h(PinTackIcon, { size: 11, filled: true })) : null,
+          highlightNodes(task.title || t('titlePlaceholder'), query, `nt-${task.id}`)),
         h('div', { ref: bodyRef, className: 'todo-note-body', title: task.note || undefined },
-          renderMarkdown(truncText, query, `nb-${task.id}`)),
-        (Object.keys(task.labels || {}).length > 0 || (lag && children && children.length > 0)) ? h('div', { className: 'todo-note-labels' },
+          renderMarkdown(truncText, query, `nb-${task.id}`, onToggleCheck ? (lineIdx) => onToggleCheck(task, lineIdx) : null)),
+        (Object.keys(task.labels || {}).length > 0 || (lag && children && children.length > 0) || unmetDepsCount > 0) ? h('div', { className: 'todo-note-labels' },
+          unmetDepsCount > 0 ? h('span', {
+            key: '__dep',
+            className: 'todo-label-chip dep',
+            title: t('depBlockedChip', { n: unmetDepsCount }),
+          }, `⏳ ${t('depBlockedChip', { n: unmetDepsCount })}`) : null,
           lag && children && children.length > 0 ? h('span', {
             key: '__lag',
             className: 'todo-label-chip lag',
@@ -2544,22 +3318,18 @@ window.__ModuleLoader__.load({
           }, t('childChip', { done: children.filter((c) => c.status === 'done' || c.status === 'cancelled').length, n: children.length })) : null,
           ...Object.entries(task.labels || {}).slice(0, 3).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k)),
           Object.keys(task.labels || {}).length > 3 ? h('span', { className: 'todo-label-chip' }, `+${Object.keys(task.labels || {}).length - 3}`) : null) : null,
-        task.sessionId ? h('button', {
-          type: 'button',
-          className: 'todo-note-session',
-          title: t('sessionJumpTip', { name: sessionLabel || task.sessionId }),
-          onClick: (event) => { event.stopPropagation(); if (onJumpSession) onJumpSession(task.sessionId) },
-          onDoubleClick: (event) => event.stopPropagation(),
-        }, `↗ ${sessionLabel || shortSessionId(task.sessionId)}`) : null,
-        (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
+        (whenLine || task.archived) ? h('div', {
+          className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : ''),
+          title: [when, task.recurrence ? formatRecurrenceBadge(task.recurrence, t) : ''].filter(Boolean).join(' · ') || undefined,
+        },
           task.archived
-            ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (when ? ' · ' + when : '')
-            : (timeInvalid(task) ? t('timeInvalidShort') + '：' : '') + when) : null)
+            ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (whenLine ? ' · ' + whenLine : '')
+            : whenLine) : null)
     }
 
     // ---------------------------------------------------------------- 原地编辑
 
-    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched, onOpenChild, currentSessionId, sessionsCatalog, onToComposer, onRunSession, onJumpSession }) {
+    function NoteEditor({ task, t, canvasWidth = 900, zoom = 1, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched, onOpenChild, currentSessionId, sessionsCatalog, onToComposer, onRunSession, onRunExecSpace, onJumpSession }) {
       const snapshotState = useSnapshot(store)
       // null = 查看/快捷改态；'title' / 'note' = 该文本字段进入编辑。
       const [textMode, setTextMode] = React.useState(initialTextMode || null)
@@ -2568,6 +3338,17 @@ window.__ModuleLoader__.load({
       const [showEnd, setShowEnd] = React.useState(Boolean(task.planEndAt))
       const [draftPath, setDraftPath] = React.useState('')
       const [pickingFile, setPickingFile] = React.useState(false)
+      const [draftChildTitle, setDraftChildTitle] = React.useState('')
+      const [showAddChild, setShowAddChild] = React.useState(false)
+      const [draftCron, setDraftCron] = React.useState(() => legacyCronOf(task.recurrence))
+      const savedCronRef = React.useRef(legacyCronOf(task.recurrence))
+      React.useEffect(() => {
+        const c = legacyCronOf(task.recurrence)
+        savedCronRef.current = c
+        setDraftCron(c)
+      }, [task.id, task.recurrence && task.recurrence.cron, task.recurrence && task.recurrence.freq])
+      const childInputRef = React.useRef(null)
+      const childrenDetailsRef = React.useRef(null)
       const [previewEntry, setPreviewEntry] = React.useState(null)
       const [error, setError] = React.useState(null)
       const [confirmDelete, setConfirmDelete] = React.useState(false)
@@ -2575,6 +3356,21 @@ window.__ModuleLoader__.load({
       const [maxH, setMaxH] = React.useState(null)
       const [labelRows, setLabelRows] = React.useState(() => Object.entries(task.labels || {}))
       const kids = (snapshotState.tasks || []).filter((x) => x.parentId === task.id)
+      React.useEffect(() => {
+        if (childrenDetailsRef.current && kids.length > 0) childrenDetailsRef.current.open = true
+      }, [task.id])
+      const parentTask = task.parentId ? (snapshotState.tasks || []).find((x) => x.id === task.parentId) : null
+      const ancestorIds = React.useMemo(() => {
+        const set = new Set([task.id])
+        let pid = task.parentId
+        while (pid && !set.has(pid)) {
+          set.add(pid)
+          const p = (snapshotState.tasks || []).find((x) => x.id === pid)
+          pid = p ? p.parentId : null
+        }
+        return set
+      }, [snapshotState.tasks, task.id, task.parentId])
+      const mountCandidates = (snapshotState.tasks || []).filter((x) => !x.archived && !x.parentId && !ancestorIds.has(x.id))
       const progRank = { planned: 0, active: 1, done: 2, cancelled: 2 }
       const kidLag = kids.length > 0 && progRank[task.status] < Math.max(...kids.map((c) => progRank[c.status]))
       React.useEffect(() => {
@@ -2604,13 +3400,44 @@ window.__ModuleLoader__.load({
       const viewBodyRef = React.useRef(null)
       const endRef = React.useRef(null)
       const draftRef = React.useRef(null)
-      draftRef.current = { mode: textMode, title, body, taskId: task.id, taskTitle: task.title, taskNote: task.note || '', onTouched }
+      draftRef.current = {
+        mode: textMode,
+        title,
+        body,
+        taskId: task.id,
+        taskTitle: task.title,
+        taskNote: task.note || '',
+        taskRecurrence: task.recurrence || null,
+        draftCron,
+        onTouched,
+      }
       useFocusTrap(cardRef)
 
-      // 收起 / 切换便签时把未提交的文本草稿落盘，避免丢字。
+      function flushCronDraft(d) {
+        if (!d || !d.taskRecurrence) return
+        const p = parseCron(d.draftCron)
+        if (!p || p.normalized === savedCronRef.current) return
+        savedCronRef.current = p.normalized
+        const nextAt = nextCronIso(p.normalized)
+        const fields = {
+          recurrence: {
+            cron: p.normalized,
+            execSpace: d.taskRecurrence.execSpace || 'current_session',
+            autoRun: Boolean(d.taskRecurrence.autoRun),
+            lastRunAt: d.taskRecurrence.lastRunAt || null,
+          },
+        }
+        if (nextAt) fields.planStartAt = nextAt
+        if (typeof d.onTouched === 'function') d.onTouched()
+        void store.update(d.taskId, fields)
+      }
+
+      // 收起 / 切换便签时把未提交的文本草稿与 Crontab 草稿落盘，避免丢改。
       React.useEffect(() => () => {
         const d = draftRef.current
-        if (!d || !d.mode) return
+        if (!d) return
+        flushCronDraft(d)
+        if (!d.mode) return
         if (d.mode === 'title') {
           const next = d.title.trim() || t('titlePlaceholder')
           if (next !== d.taskTitle) {
@@ -2633,11 +3460,12 @@ window.__ModuleLoader__.load({
         const onKey = (event) => {
           if (event.key !== 'Escape' || previewEntry) return
           commitText()
+          flushCronDraft(draftRef.current)
           onClose()
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-      }, [textMode, title, body, previewEntry])
+      }, [textMode, title, body, draftCron, previewEntry])
 
       React.useEffect(() => {
         if (textMode === 'title' && titleRef.current) {
@@ -2709,9 +3537,10 @@ window.__ModuleLoader__.load({
       function handlePointerMove(event) {
         const drag = dragRef.current
         if (!drag || drag.pointerId !== event.pointerId) return
-        const dx = event.clientX - drag.startX
-        const dy = event.clientY - drag.startY
-        if (!drag.moved && Math.hypot(dx, dy) > 5) {
+        const z = modal ? 1 : (zoom || 1)
+        const dx = (event.clientX - drag.startX) / z
+        const dy = (event.clientY - drag.startY) / z
+        if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5) {
           drag.moved = true
           setDragging(true)
           const node = cardRef.current
@@ -2729,8 +3558,9 @@ window.__ModuleLoader__.load({
         if (!drag.moved) return
         setDragging(false)
         suppressClickRef.current = Date.now()
-        const x = clampX(drag.origX + (event.clientX - drag.startX))
-        const y = Math.max(8, drag.origY + (event.clientY - drag.startY))
+        const z = modal ? 1 : (zoom || 1)
+        const x = clampX(drag.origX + (event.clientX - drag.startX) / z)
+        const y = Math.max(8, drag.origY + (event.clientY - drag.startY) / z)
         void store.update(task.id, { x, y })
       }
       function handlePointerCancel(event) {
@@ -2751,8 +3581,9 @@ window.__ModuleLoader__.load({
         const node = cardRef.current
         const canvas = node && node.parentElement
         if (!canvas) return null
+        const z = modal ? 1 : (zoom || 1)
         const r = canvas.getBoundingClientRect()
-        return { left: r.left + (task.x ?? 8), top: r.top + (task.y ?? 8), width: NOTE_W, height: NOTE_H }
+        return { left: r.left + (task.x ?? 8) * z, top: r.top + (task.y ?? 8) * z, width: NOTE_W * z, height: NOTE_H * z }
       }
       // 入场：从小卡矩形“长大”到展开卡（FLIP），观感是同一张纸。
       React.useEffect(() => {
@@ -2761,8 +3592,9 @@ window.__ModuleLoader__.load({
         const from = noteRect()
         const to = node.getBoundingClientRect()
         if (!from || !to.width || !to.height) return undefined
-        const dx = from.left - to.left
-        const dy = from.top - to.top
+        const z = zoom || 1
+        const dx = (from.left - to.left) / z
+        const dy = (from.top - to.top) / z
         node.style.transformOrigin = 'top left'
         node.style.transform = `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`
         node.style.opacity = '0.5'
@@ -2804,11 +3636,18 @@ window.__ModuleLoader__.load({
         node.style.height = `${Math.min(240, Math.max(88, node.scrollHeight))}px`
       }
 
-      /** 控件即改即存：纸色 / 时间 / 状态 / 工作区 / 附件。 */
+      /** 控件即改即存：纸色 / 时间 / 状态 / 工作区 / 附件 / 依赖 / 周期。 */
       async function patch(fields) {
         const result = await store.update(task.id, fields)
         if (!result.ok) setError(requestErrorText(t, result))
-        else if (typeof onTouched === 'function') onTouched()
+        else {
+          setError(null)
+          if (typeof onTouched === 'function') onTouched()
+          if (result.data && result.data.recurred && typeof onChanged === 'function') {
+            const nextWhen = result.data.task.planStartAt || result.data.task.planEndAt
+            onChanged(t('recurAdvanced', { when: nextWhen ? formatWhen(nextWhen) : '—' }))
+          }
+        }
         return result.ok
       }
 
@@ -2828,12 +3667,43 @@ window.__ModuleLoader__.load({
 
       function collapse() {
         commitText()
+        flushCronDraft(draftRef.current)
         onClose()
       }
 
       /** 空白区域 = 非控件、非文本展示区；点它收回小卡面。 */
       function isBlank(event) {
-        return !event.target.closest('button, input, textarea, select, summary, label, a, .todo-textview')
+        return !event.target.closest('button, input, textarea, select, summary, label, a, .todo-textview, .todo-md-cb')
+      }
+
+      async function addSubtask() {
+        const nextTitle = draftChildTitle.trim()
+        if (!nextTitle) return
+        setDraftChildTitle('')
+        const result = await store.create({
+          title: nextTitle,
+          note: '',
+          parentId: task.id,
+          status: task.status,
+          workspaceId: task.workspaceId || undefined,
+          sessionId: task.sessionId || currentSessionId || undefined,
+          color: task.color || 'cream',
+        })
+        if (!result.ok) setError(requestErrorText(t, result))
+        else if (typeof onTouched === 'function') onTouched()
+      }
+
+      async function mountSubtask(childId) {
+        if (!childId) return
+        const result = await store.update(childId, { parentId: task.id })
+        if (!result.ok) setError(requestErrorText(t, result))
+        else if (typeof onTouched === 'function') onTouched()
+      }
+
+      async function detachSubtask(childId) {
+        const result = await store.update(childId, { parentId: null })
+        if (!result.ok) setError(requestErrorText(t, result))
+        else if (typeof onTouched === 'function') onTouched()
       }
 
       async function remove() {
@@ -2936,7 +3806,7 @@ window.__ModuleLoader__.load({
 
       return h('div', {
         ref: cardRef,
-        className: 'todo-editor' + (dragging ? ' dragging' : '') + (closing ? ' closing' : ''),
+        className: 'todo-editor' + (task.recurrence ? ' recurring' + (isRecurrenceEnded(task) ? ' ended' : (task.recurrence.autoRun ? ' auto' : '')) : '') + (dragging ? ' dragging' : '') + (closing ? ' closing' : ''),
         role: 'dialog',
         'aria-label': t('edit'),
         style: modal
@@ -2954,12 +3824,33 @@ window.__ModuleLoader__.load({
       },
         h('button', {
           type: 'button',
+          className: 'todo-editor-pin',
+          title: task.pinned ? t('unpinNote') : t('pinNote'),
+          'aria-label': task.pinned ? t('unpinNote') : t('pinNote'),
+          'aria-pressed': task.pinned ? 'true' : 'false',
+          onClick: () => { void patch({ pinned: !task.pinned }) },
+        }, h(PinTackIcon, { size: 13, filled: Boolean(task.pinned) })),
+        h('button', {
+          type: 'button',
           className: 'todo-collapse',
           title: t('collapse'),
           'aria-label': t('collapse'),
           onClick: collapse,
         }, h(CollapseIcon)),
         h('div', { className: 'todo-editor-body' },
+        parentTask ? h('div', { className: 'todo-parent-bar' },
+          h('button', {
+            type: 'button',
+            className: 'todo-parent-jump',
+            title: parentTask.title,
+            onClick: () => { if (onOpenChild) onOpenChild(parentTask.id) },
+          }, `↳ ${t('parentBack', { title: parentTask.title || t('titlePlaceholder') })}`),
+          h('button', {
+            type: 'button',
+            className: 'todo-time-clear',
+            title: t('detachSubtaskTip'),
+            onClick: () => { void patch({ parentId: null }) },
+          }, t('detachSubtask'))) : null,
         textMode === 'title'
           ? h('input', {
             ref: titleRef,
@@ -3011,7 +3902,10 @@ window.__ModuleLoader__.load({
               setBody(task.note || '')
               setTextMode('note')
             },
-          }, task.note ? renderMarkdown(task.note, query, `eb-${task.id}`) : h('span', { className: 'todo-empty-hint' }, t('emptyBodyHint'))),
+          }, task.note ? renderMarkdown(task.note, query, `eb-${task.id}`, (lineIdx) => {
+            const next = toggleChecklistLine(task.note || '', lineIdx)
+            if (next !== (task.note || '')) void patch({ note: next })
+          }) : h('span', { className: 'todo-empty-hint' }, t('emptyBodyHint'))),
         h('div', { className: 'todo-editor-row' },
           h('span', { className: 'label' }, t('paperColor')),
           h('div', { className: 'todo-palette', role: 'group', 'aria-label': t('paperColor') },
@@ -3065,11 +3959,155 @@ window.__ModuleLoader__.load({
                     })
                   },
                 }, t('addEnd')))),
-        h('p', { className: 'todo-time-hint' }, t('timeOptionalHint')),
+        h('p', { className: 'todo-time-hint' }, task.recurrence ? t('recurTimeHint') : t('timeOptionalHint')),
         (task.planStartAt && task.planEndAt && new Date(task.planEndAt) < new Date(task.planStartAt))
           ? h('p', { className: 'todo-invalid' }, t('timeWarning'))
           : null,
-        h('div', { className: 'todo-status-row', role: 'group', 'aria-label': t('statusField') },
+        (() => {
+          const rec = task.recurrence || null
+          const linkedLabel = task.sessionId ? resolveSessionLabel(task.sessionId, sessionsCatalog) : ''
+          const parsedCron = parseCron(draftCron)
+          const updateRec = (changes) => {
+            if (!changes) {
+              savedCronRef.current = ''
+              setDraftCron('')
+              void patch({ recurrence: null })
+              return
+            }
+            const effectiveCron = (parsedCron && parsedCron.normalized) || (rec && rec.cron) || '0 9 * * *'
+            const next = {
+              cron: effectiveCron,
+              execSpace: (rec && rec.execSpace) || 'current_session',
+              autoRun: Boolean(rec && rec.autoRun),
+              lastRunAt: (rec && rec.lastRunAt) || null,
+              ...changes,
+            }
+            const cronChanged = next.cron !== savedCronRef.current
+            savedCronRef.current = next.cron
+            const fields = { recurrence: next }
+            if (cronChanged) {
+              const nextAt = nextCronIso(next.cron)
+              if (nextAt) {
+                const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+                fields.planStartAt = (!Number.isNaN(endMs) && new Date(nextAt).getTime() > endMs) ? null : nextAt
+              }
+            }
+            void patch(fields)
+          }
+          if (!rec) {
+            return h('div', { className: 'todo-field' },
+              h('button', {
+                type: 'button',
+                className: 'todo-add-end',
+                onClick: () => {
+                  const defCron = '0 9 * * *'
+                  savedCronRef.current = defCron
+                  setDraftCron(defCron)
+                  const nextAt = nextCronIso(defCron)
+                  const fields = { recurrence: { cron: defCron, execSpace: 'current_session', autoRun: false, lastRunAt: null } }
+                  if (!task.planStartAt && !task.planEndAt && nextAt) fields.planStartAt = nextAt
+                  void patch(fields)
+                },
+              }, t('addRecur')))
+          }
+          const previewNext = parsedCron
+            ? (parsedCron.normalized === rec.cron ? task.planStartAt : nextCronIso(parsedCron.normalized))
+            : null
+          const recurEnded = parsedCron && parsedCron.normalized === rec.cron && isRecurrenceEnded(task)
+          const commitCron = (notify = false) => {
+            const p = parseCron(draftCron)
+            if (!p) return
+            if (p.normalized !== savedCronRef.current) {
+              savedCronRef.current = p.normalized
+              setDraftCron(p.normalized)
+              const nextAt = nextCronIso(p.normalized)
+              const fields = {
+                recurrence: {
+                  cron: p.normalized,
+                  execSpace: rec.execSpace || 'current_session',
+                  autoRun: Boolean(rec.autoRun),
+                  lastRunAt: rec.lastRunAt || null,
+                },
+              }
+              if (nextAt) {
+                const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+                fields.planStartAt = (!Number.isNaN(endMs) && new Date(nextAt).getTime() > endMs) ? null : nextAt
+              }
+              void patch(fields).then((ok) => {
+                if (ok && notify && typeof onChanged === 'function') onChanged(t('saved'))
+              })
+            }
+          }
+          return h('div', { className: 'todo-field' },
+            h('div', { className: 'todo-field-head' },
+              h('span', null, t('recurField')),
+              h('button', {
+                type: 'button',
+                className: 'todo-time-clear',
+                onClick: () => updateRec(null),
+              }, t('clearTime'))),
+            h('div', { className: 'todo-recur-box' },
+              h('input', {
+                className: 'todo-recur-cron' + (!parsedCron ? ' bad' : ''),
+                value: draftCron,
+                maxLength: 80,
+                placeholder: t('recurCronPh'),
+                'aria-label': t('recurField'),
+                onChange: (event) => setDraftCron(event.target.value),
+                onBlur: () => commitCron(false),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    commitCron(true)
+                    event.currentTarget.blur()
+                  }
+                },
+              }),
+              h('p', { className: 'todo-recur-meta' + (!parsedCron ? ' bad' : '') },
+                parsedCron
+                  ? [
+                    recurEnded ? t('recurEnded') : (previewNext ? t('recurNext', { when: formatWhen(previewNext) }) : ''),
+                    describeCron(parsedCron.normalized, t),
+                    task.planEndAt ? t('recurEndAt', { when: formatWhen(task.planEndAt) }) : t('recurNoEnd'),
+                  ].filter(Boolean).join(' · ')
+                  : t('recurCronInvalid')),
+              h('div', { className: 'todo-recur-bar' },
+                h('div', { className: 'todo-exec-seg', role: 'group', 'aria-label': t('recurExecSpace') },
+                  h('button', {
+                    type: 'button',
+                    title: task.sessionId ? t('recurExecCurrentHint', { name: linkedLabel }) : t('recurExecCurrentUnset'),
+                    'aria-pressed': rec.execSpace !== 'new_session' ? 'true' : 'false',
+                    onClick: () => updateRec({ execSpace: 'current_session' }),
+                  }, t('recurExecCurrent')),
+                  h('button', {
+                    type: 'button',
+                    title: t('recurExecNewHint'),
+                    'aria-pressed': rec.execSpace === 'new_session' ? 'true' : 'false',
+                    onClick: () => updateRec({ execSpace: 'new_session' }),
+                  }, t('recurExecNew'))),
+                h('div', { className: 'todo-recur-right' },
+                  onRunExecSpace ? h('button', {
+                    type: 'button',
+                    className: 'todo-recur-run',
+                    title: `${t('recurRunNow')} (${rec.execSpace === 'new_session' ? t('recurExecNew') : t('recurExecCurrent')})`,
+                    onClick: () => {
+                      commitCron(false)
+                      const p = parseCron(draftCron)
+                      const nextTask = p
+                        ? { ...latestTask(), recurrence: { ...rec, cron: p.normalized } }
+                        : latestTask()
+                      void onRunExecSpace(nextTask)
+                    },
+                  }, t('recurRunNow')) : null,
+                  h('label', { className: 'todo-recur-check', title: t('recurAutoRunHint') },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: Boolean(rec.autoRun),
+                      onChange: (event) => updateRec({ autoRun: event.target.checked }),
+                    }),
+                    t('recurAutoRun'))))))
+        })(),
+        !task.recurrence ? h('div', { className: 'todo-status-row', role: 'group', 'aria-label': t('statusField') },
           ...STATUSES.map((value) => h('button', {
             key: value,
             type: 'button',
@@ -3077,24 +4115,75 @@ window.__ModuleLoader__.load({
             'data-status': value,
             'aria-pressed': task.status === value ? 'true' : 'false',
             onClick: () => { void patch({ status: value }) },
-          }, h('i', { className: 'dot' }), t('status' + value.charAt(0).toUpperCase() + value.slice(1))))),
-        kids.length > 0 ? h('details', { className: 'todo-details', open: true },
-          h('summary', null, `${t('childrenField')} · ${kids.filter((c) => c.status === 'done' || c.status === 'cancelled').length}/${kids.length}`),
-          h('div', { className: 'todo-children' },
+          }, h('i', { className: 'dot' }), t('status' + value.charAt(0).toUpperCase() + value.slice(1))))) : null,
+        h('details', { ref: childrenDetailsRef, className: 'todo-details' },
+          h('summary', { className: 'todo-details-head' },
+            h('span', null, kids.length > 0
+              ? `${t('childrenField')} · ${kids.filter((c) => c.status === 'done' || c.status === 'cancelled').length}/${kids.length}`
+              : t('childrenField')),
+            h('button', {
+              type: 'button',
+              className: 'todo-label-plus',
+              title: t('addSubtask'),
+              'aria-label': t('addSubtask'),
+              onClick: (event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                if (childrenDetailsRef.current) childrenDetailsRef.current.open = true
+                setShowAddChild(true)
+                requestAnimationFrame(() => { if (childInputRef.current) childInputRef.current.focus() })
+              },
+            }, h('svg', { width: 11, height: 11, viewBox: '0 0 11 11', fill: 'currentColor', 'aria-hidden': true },
+              h('rect', { x: 5, y: 1, width: 1, height: 9 }),
+              h('rect', { x: 1, y: 5, width: 9, height: 1 })))),
+          kids.length > 0 ? h('div', { className: 'todo-children' },
             ...kids.map((c) => {
               const cap = c.status.charAt(0).toUpperCase() + c.status.slice(1)
-              return h('button', {
-                key: c.id,
-                type: 'button',
-                className: 'todo-child-row',
-                'data-status': c.status,
-                title: `${t('status' + cap)} · ${c.title || t('titlePlaceholder')}`,
-                onClick: () => { if (onOpenChild) onOpenChild(c.id) },
+              return h('div', { key: c.id, className: 'todo-child-item' },
+                h('button', {
+                  type: 'button',
+                  className: 'todo-child-row',
+                  'data-status': c.status,
+                  title: `${t('status' + cap)} · ${c.title || t('titlePlaceholder')}`,
+                  onClick: () => { if (onOpenChild) onOpenChild(c.id) },
+                },
+                  h('span', { className: 'todo-child-tag' }, t('statusShort' + cap)),
+                  h('span', { className: 't' }, c.title || t('titlePlaceholder'))),
+                h('button', {
+                  type: 'button',
+                  className: 'todo-child-detach',
+                  title: t('detachSubtaskTip'),
+                  'aria-label': t('detachSubtask'),
+                  onClick: (event) => { event.stopPropagation(); void detachSubtask(c.id) },
+                }, '×'))
+            })) : null,
+          (showAddChild || kids.length === 0) ? h('div', { className: 'todo-child-add' },
+            h('input', {
+              ref: childInputRef,
+              value: draftChildTitle,
+              maxLength: 200,
+              placeholder: t('subtaskPh'),
+              'aria-label': t('addSubtask'),
+              onChange: (event) => setDraftChildTitle(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void addSubtask()
+                }
               },
-                h('span', { className: 'todo-child-tag' }, t('statusShort' + cap)),
-                h('span', { className: 't' }, c.title || t('titlePlaceholder')))
-            })),
-          kidLag ? h('p', { className: 'todo-setting-desc', style: { color: '#a4643c', margin: '6px 0 0' } }, t('childLag')) : null) : null,
+            }),
+            mountCandidates.length > 0 ? h('select', {
+              value: '',
+              'aria-label': t('mountSubtask'),
+              onChange: (event) => {
+                const picked = event.target.value
+                event.target.value = ''
+                if (picked) void mountSubtask(picked)
+              },
+            },
+              h('option', { value: '' }, t('mountSubtask')),
+              ...mountCandidates.slice(0, 30).map((cand) => h('option', { key: cand.id, value: cand.id }, cand.title || t('titlePlaceholder')))) : null) : null,
+          kidLag ? h('p', { className: 'todo-setting-desc', style: { color: '#a4643c', margin: '6px 0 0' } }, t('childLag')) : null),
         h('details', { ref: labelsDetailsRef, className: 'todo-details' },
           h('summary', { className: 'todo-details-head' },
             h('span', null, t('labelsField')),
@@ -3133,6 +4222,60 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'todo-mini danger', onClick: () => { const rows = labelRows.filter((_, j) => j !== i); setLabelRows(rows); commitLabels(rows) } }, t('labelRemove')))))),
         h('details', { className: 'todo-details' },
           h('summary', null, t('moreFields')),
+          (() => {
+            const allTasks = snapshotState.tasks || []
+            const depIds = Array.isArray(task.blockedBy) ? task.blockedBy : []
+            const depTasks = depIds.map((id) => allTasks.find((x) => x.id === id)).filter(Boolean)
+            const blockedMe = new Set([task.id])
+            let grew = true
+            while (grew) {
+              grew = false
+              for (const candidate of allTasks) {
+                if (Array.isArray(candidate.blockedBy) && candidate.blockedBy.some((bid) => blockedMe.has(bid)) && !blockedMe.has(candidate.id)) {
+                  blockedMe.add(candidate.id)
+                  grew = true
+                }
+              }
+            }
+            const depCandidates = allTasks.filter((x) => !x.archived && !blockedMe.has(x.id) && !depIds.includes(x.id))
+            return h('div', { className: 'todo-field', style: { marginBottom: '7px' } },
+              h('span', null, depIds.length > 0 ? `${t('depsField')} · ${depIds.length}` : t('depsField')),
+              depTasks.length > 0 ? h('div', { className: 'todo-children', style: { marginBottom: '4px' } },
+                ...depTasks.map((b) => {
+                  const cap = b.status.charAt(0).toUpperCase() + b.status.slice(1)
+                  return h('div', { key: b.id, className: 'todo-child-item' },
+                    h('button', {
+                      type: 'button',
+                      className: 'todo-child-row',
+                      'data-status': b.status,
+                      title: `${t('status' + cap)} · ${b.title || t('titlePlaceholder')}`,
+                      onClick: () => { if (onOpenChild) onOpenChild(b.id) },
+                    },
+                      h('span', { className: 'todo-child-tag' }, t('statusShort' + cap)),
+                      h('span', { className: 't' }, b.title || t('titlePlaceholder'))),
+                    h('button', {
+                      type: 'button',
+                      className: 'todo-child-detach',
+                      title: t('depRemove'),
+                      'aria-label': t('depRemove'),
+                      onClick: (event) => {
+                        event.stopPropagation()
+                        void patch({ blockedBy: depIds.filter((id) => id !== b.id) })
+                      },
+                    }, '×'))
+                })) : null,
+              depCandidates.length > 0 ? h('select', {
+                value: '',
+                'aria-label': t('depAddPh'),
+                onChange: (event) => {
+                  const picked = event.target.value
+                  event.target.value = ''
+                  if (picked) void patch({ blockedBy: depIds.concat(picked) })
+                },
+              },
+                h('option', { value: '' }, t('depAddPh')),
+                ...depCandidates.slice(0, 30).map((cand) => h('option', { key: cand.id, value: cand.id }, cand.title || t('titlePlaceholder')))) : null)
+          })(),
           h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
             h('span', null, t('workspaceField')),
             h('select', {
@@ -3205,7 +4348,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 设置弹层
 
-    function ContextMenu({ menu, task, t, store, workspaces, currentSessionId, sessionsCatalog, onClose, onOpen, onEditText, onCollapse, onDelete, onNotice, onToComposer, onRunSession, onRunLinkedSession, onJumpSession, onFilterSession }) {
+    function ContextMenu({ menu, task, tasks = [], t, store, workspaces, currentSessionId, sessionsCatalog, onClose, onOpen, onOpenTask, onEditText, onCollapse, onDelete, onNotice, onToComposer, onRunSession, onRunLinkedSession, onRunNewSession, onRunExecSpace, onJumpSession, onFilterSession }) {
       const [openSub, setOpenSub] = React.useState(null)
       const menuRef = React.useRef(null)
       React.useEffect(() => {
@@ -3227,8 +4370,13 @@ window.__ModuleLoader__.load({
       }, [])
       if (!task) return null
       async function patch(fields) {
-        await store.update(task.id, fields)
+        const result = await store.update(task.id, fields)
         onClose()
+        if (result && !result.ok && onNotice) onNotice({ kind: 'error', text: requestErrorText(t, result) })
+        else if (result && result.ok && result.data && result.data.recurred && onNotice) {
+          const nextWhen = result.data.task.planStartAt || result.data.task.planEndAt
+          onNotice({ kind: 'ok', text: t('recurAdvanced', { when: nextWhen ? formatWhen(nextWhen) : '—' }) })
+        }
       }
       async function copy(text) {
         try { await navigator.clipboard.writeText(text || '') } catch { /* 剪贴板不可用忽略 */ }
@@ -3342,6 +4490,95 @@ window.__ModuleLoader__.load({
           title: task.sessionId ? linkedName : t('ctxRunLinkedUnset'),
           onClick: (event) => { event.stopPropagation(); if (!task.sessionId) return; onClose(); if (onRunLinkedSession) onRunLinkedSession(task) },
         }, t('ctxRunLinkedSession')),
+        h('button', {
+          key: 'runNew',
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); onClose(); if (onRunNewSession) onRunNewSession(task) },
+        }, t('ctxRunNewSession')),
+        ...(task.recurrence ? [
+          h('div', { key: '__rsep', className: 'todo-ctx-sep', 'aria-hidden': true }),
+          h('button', {
+            key: 'runExecSpace',
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); onClose(); if (onRunExecSpace) onRunExecSpace(task) },
+          }, `${t('ctxRunExecSpace')} (${task.recurrence.execSpace === 'new_session' ? t('recurShortNew') : t('recurShortCurrent')})`),
+        ] : []),
+      ]
+      const depIds = Array.isArray(task.blockedBy) ? task.blockedBy : []
+      const blockedMe = new Set([task.id])
+      let depGrew = true
+      while (depGrew) {
+        depGrew = false
+        for (const itemTask of tasks) {
+          if (Array.isArray(itemTask.blockedBy) && itemTask.blockedBy.some((bid) => blockedMe.has(bid)) && !blockedMe.has(itemTask.id)) {
+            blockedMe.add(itemTask.id)
+            depGrew = true
+          }
+        }
+      }
+      const depCandidates = tasks.filter((itemTask) => !itemTask.archived && !blockedMe.has(itemTask.id) && !depIds.includes(itemTask.id))
+      const depsSub = [
+        ...depIds.map((bid) => {
+          const b = tasks.find((x) => x.id === bid)
+          if (!b) return null
+          return h('button', {
+            key: `rm-${bid}`,
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); void patch({ blockedBy: depIds.filter((id) => id !== bid) }) },
+          }, `× ${b.title || t('titlePlaceholder')}`)
+        }).filter(Boolean),
+        ...(depIds.length > 0 && depCandidates.length > 0 ? [h('div', { key: '__dsep', className: 'todo-ctx-sep', 'aria-hidden': true })] : []),
+        ...depCandidates.slice(0, 12).map((cand) => h('button', {
+          key: `add-${cand.id}`,
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); void patch({ blockedBy: depIds.concat(cand.id) }) },
+        }, `+ ${cand.title || t('titlePlaceholder')}`)),
+      ]
+      const descendantIds = new Set([task.id])
+      let grew = true
+      while (grew) {
+        grew = false
+        for (const itemTask of tasks) {
+          if (itemTask.parentId && descendantIds.has(itemTask.parentId) && !descendantIds.has(itemTask.id)) {
+            descendantIds.add(itemTask.id)
+            grew = true
+          }
+        }
+      }
+      const parentCandidates = tasks.filter((itemTask) => !itemTask.archived && !itemTask.parentId && !descendantIds.has(itemTask.id) && itemTask.id !== task.parentId)
+      const subtaskSub = [
+        ...(task.parentId ? [
+          h('button', {
+            key: '__openParent',
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); onClose(); if (onOpenTask) onOpenTask(task.parentId) },
+          }, t('ctxOpenParent')),
+          h('button', {
+            key: '__detach',
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); void patch({ parentId: null }) },
+          }, t('ctxDetachParent')),
+          ...(parentCandidates.length > 0 ? [h('div', { key: '__sep', className: 'todo-ctx-sep', 'aria-hidden': true })] : []),
+        ] : []),
+        ...parentCandidates.slice(0, 15).map((p) => h('button', {
+          key: p.id,
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); void patch({ parentId: p.id }) },
+        }, `↳ ${p.title || t('titlePlaceholder')}`)),
       ]
       return h('div', {
         className: 'todo-ctx-overlay',
@@ -3363,10 +4600,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('quickRun', t('ctxQuickRun'), null, quickRunSub),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
-          item('status', t('ctxStatus'), null, statusSub),
+          !task.recurrence ? item('status', t('ctxStatus'), null, statusSub) : null,
           item('color', t('ctxColor'), null, colorSub),
           item('workspace', t('ctxWorkspace'), null, workspaceSub),
           item('session', t('ctxSession'), null, sessionSub),
+          subtaskSub.length > 0 ? item('subtask', t('ctxSubtask'), null, subtaskSub) : null,
+          depsSub.length > 0 ? item('deps', t('ctxDeps'), null, depsSub) : null,
+          item('pin', task.pinned ? t('unpinNote') : t('pinNote'), () => { void patch({ pinned: !task.pinned }) }),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('copyTitle', t('ctxCopyTitle'), () => { void copy(task.title) }),
           item('copyBody', t('ctxCopyBody'), () => { void copy(task.note) }),
@@ -3876,18 +5116,23 @@ window.__ModuleLoader__.load({
     }
 
     function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, boardWidth, boardHeight, boardSeed, sessionsCatalog, onJumpSession, onRunSession }) {
-      const groups = STATUSES
-        .map((s) => {
-          const inStatus = tasks.filter((x) => x.status === s)
-          const ordered = []
-          for (const p of inStatus.filter((x) => !x.parentId)) {
-            ordered.push(p)
-            for (const c of inStatus.filter((x) => x.parentId === p.id)) ordered.push(c)
-          }
-          for (const c of inStatus.filter((x) => x.parentId && !inStatus.some((p) => p.id === x.parentId))) ordered.push(c)
-          return { status: s, items: ordered }
-        })
-        .filter((g) => g.items.length > 0)
+      const recurringItems = tasks.filter((x) => Boolean(x.recurrence))
+      const oneOffTasks = tasks.filter((x) => !x.recurrence)
+      const groups = [
+        ...(recurringItems.length > 0 ? [{ status: 'recurring', label: t('listGroupRecurring'), items: recurringItems }] : []),
+        ...STATUSES
+          .map((s) => {
+            const inStatus = oneOffTasks.filter((x) => x.status === s)
+            const ordered = []
+            for (const p of inStatus.filter((x) => !x.parentId)) {
+              ordered.push(p)
+              for (const c of inStatus.filter((x) => x.parentId === p.id)) ordered.push(c)
+            }
+            for (const c of inStatus.filter((x) => x.parentId && !inStatus.some((p) => p.id === x.parentId))) ordered.push(c)
+            return { status: s, label: t('status' + s.charAt(0).toUpperCase() + s.slice(1)), items: ordered }
+          })
+          .filter((g) => g.items.length > 0),
+      ]
       const allSelected = tasks.length > 0 && tasks.every((x) => selectedIds.includes(x.id))
       return h('div', { className: 'todo-listview todo-board-bg' },
         h(Flecks, { width: boardWidth, height: boardHeight, seed: boardSeed }),
@@ -3906,7 +5151,10 @@ window.__ModuleLoader__.load({
                 'aria-label': task.title,
               })),
               h('td', null,
-                h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) }, (task.parentId ? '↳ ' : '') + (task.title || t('titlePlaceholder'))),
+                h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) },
+                  task.pinned ? h('span', { className: 'todo-pinned-badge', title: t('pinnedBadge') }, h(PinTackIcon, { size: 11, filled: true })) : null,
+                  (task.parentId ? '↳ ' : '') + (task.title || t('titlePlaceholder'))),
+                task.recurrence ? h('span', { className: 'todo-label-chip recur', style: { marginLeft: 6, verticalAlign: 'middle' } }, formatRecurrenceBadge(task.recurrence, t)) : null,
                 task.sessionId ? h('button', {
                   type: 'button',
                   className: 'todo-list-session',
@@ -3915,11 +5163,29 @@ window.__ModuleLoader__.load({
                 }, `↗ ${resolveSessionLabel(task.sessionId, sessionsCatalog)}`) : null,
                 Object.keys(task.labels || {}).length > 0 ? h('span', { className: 'todo-note-labels', style: { display: 'inline-flex', marginLeft: 6, height: 14, verticalAlign: 'middle' } },
                   ...Object.entries(task.labels).slice(0, 2).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k))) : null),
-              h('td', null, h('select', {
-                value: task.status,
-                'aria-label': t('listStatus'),
-                onChange: (event) => { void store.update(task.id, { status: event.target.value }) },
-              }, ...STATUSES.map((s) => h('option', { key: s, value: s }, t('status' + s.charAt(0).toUpperCase() + s.slice(1)))))),
+              h('td', null, task.recurrence
+                ? (isRecurrenceEnded(task)
+                  ? h('span', { className: 'todo-label-chip', title: t('recurEnded') }, `${t('recurCornerEnded')} ${t('recurEnded')}`)
+                  : h('button', {
+                    type: 'button',
+                    className: 'todo-recur-run',
+                    title: t('recurAutoRunHint'),
+                    onClick: () => {
+                      void store.update(task.id, {
+                        recurrence: {
+                          cron: legacyCronOf(task.recurrence) || '0 9 * * *',
+                          execSpace: task.recurrence.execSpace || 'current_session',
+                          autoRun: !task.recurrence.autoRun,
+                          lastRunAt: task.recurrence.lastRunAt || null,
+                        },
+                      })
+                    },
+                  }, task.recurrence.autoRun ? t('recurCornerAuto') : t('recurCornerLoop')))
+                : h('select', {
+                  value: task.status,
+                  'aria-label': t('listStatus'),
+                  onChange: (event) => { void store.update(task.id, { status: event.target.value }) },
+                }, ...STATUSES.map((s) => h('option', { key: s, value: s }, t('status' + s.charAt(0).toUpperCase() + s.slice(1)))))),
               h('td', null, h('select', {
                 value: task.workspaceId || '',
                 'aria-label': t('listWorkspace'),
@@ -3939,7 +5205,7 @@ window.__ModuleLoader__.load({
                 }, '↗'),
                 h('button', { type: 'button', className: 'todo-mini danger', style: { height: '24px', padding: '0 6px', fontSize: '11px' }, onClick: () => onRemove(task.id) }, t('delete')))),
             ]
-            return h('tr', { key: task.id, className: (selectedIds.includes(task.id) ? 'selected' : '') + (task.parentId ? ' child' : '') }, ...cells)
+            return h('tr', { key: task.id, className: (selectedIds.includes(task.id) ? 'selected' : '') + (task.parentId ? ' child' : '') + (task.recurrence ? ' recurring' + (isRecurrenceEnded(task) ? ' ended' : (task.recurrence.autoRun ? ' auto' : '')) : '') }, ...cells)
           })
           const ths = ['', t('listTitle'), t('listStatus'), t('listWorkspace'), t('listEnd'), t('listActions')]
             .map((label, i) => h('th', { key: i }, label))
@@ -3947,7 +5213,7 @@ window.__ModuleLoader__.load({
           const cols = ['c-check', 'c-title', 'c-status', 'c-workspace', 'c-end', 'c-actions']
             .map((c) => h('col', { key: c, className: c }))
           return h('div', { key: g.status, className: 'todo-list-group' },
-            h('h3', null, t('status' + g.status.charAt(0).toUpperCase() + g.status.slice(1)), ` · ${g.items.length}`),
+            h('h3', null, g.label || t('status' + g.status.charAt(0).toUpperCase() + g.status.slice(1)), ` · ${g.items.length}`),
             h('table', { className: 'todo-list-table' },
               h('colgroup', null, ...cols),
               h('thead', null, h('tr', null, ...ths)),
@@ -3955,9 +5221,219 @@ window.__ModuleLoader__.load({
         })))
     }
 
+    // ---------------------------------------------------------------- 日程 / 排期视图
+
+    function ScheduleView({ t, store, tasks, allTasks, onOpenEdit, sessionsCatalog, onJumpSession, onRunSession, onRunExecSpace, onNotice, boardWidth, boardHeight, boardSeed }) {
+      const nowMs = Date.now()
+      const buckets = { overdue: [], today: [], week: [], later: [], unscheduled: [] }
+      for (const task of tasks) {
+        if (task.parentId) continue
+        const key = classifyScheduleBucket(task, nowMs)
+        buckets[key].push(task)
+      }
+      const sortSched = (a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
+        const ta = a.planEndAt || a.planStartAt ? new Date(a.planEndAt || a.planStartAt).getTime() : Infinity
+        const tb = b.planEndAt || b.planStartAt ? new Date(b.planEndAt || b.planStartAt).getTime() : Infinity
+        if (ta !== tb) return ta - tb
+        return compareStatusThenRecent(a, b)
+      }
+      for (const k of Object.keys(buckets)) buckets[k].sort(sortSched)
+
+      const sections = [
+        { key: 'overdue', label: t('schedOverdue'), always: buckets.overdue.length > 0 },
+        { key: 'today', label: t('schedToday'), always: true },
+        { key: 'week', label: t('schedWeek'), always: true },
+        { key: 'later', label: t('schedLater'), always: buckets.later.length > 0 },
+        { key: 'unscheduled', label: t('schedUnscheduled'), always: true },
+      ].filter((s) => s.always)
+
+      const unmetCountOf = (task) => (task.blockedBy || []).filter((bid) => {
+        const b = allTasks.find((x) => x.id === bid)
+        return b && b.status !== 'done' && b.status !== 'cancelled'
+      }).length
+
+      async function setToday(task) {
+        const d = new Date()
+        d.setHours(18, 0, 0, 0)
+        const r = await store.update(task.id, { planEndAt: d.toISOString() })
+        if (!r.ok && onNotice) onNotice({ kind: 'error', text: requestErrorText(t, r) })
+      }
+
+      async function changeStatus(task, status) {
+        const r = await store.update(task.id, { status })
+        if (!r.ok && onNotice) onNotice({ kind: 'error', text: requestErrorText(t, r) })
+        else if (r.ok && r.data && r.data.recurred && onNotice) {
+          const nextWhen = r.data.task.planStartAt || r.data.task.planEndAt
+          onNotice({ kind: 'ok', text: t('recurAdvanced', { when: nextWhen ? formatWhen(nextWhen) : '—' }) })
+        }
+      }
+
+      return h('div', { className: 'todo-listview todo-board-bg' },
+        h(Flecks, { width: boardWidth, height: boardHeight, seed: boardSeed }),
+        h('div', { className: 'todo-list-inner' },
+          ...sections.map((sec) => {
+            const list = buckets[sec.key]
+            return h('section', { key: sec.key, className: 'todo-sched-group' },
+              h('h3', { className: `todo-sched-head ${sec.key}` },
+                sec.label,
+                h('span', { className: 'n' }, `· ${list.length}`)),
+              list.length === 0
+                ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)', padding: '2px 2px 6px' } }, t('schedEmpty'))
+                : h('div', { className: 'todo-sched-list' },
+                  ...list.map((task) => {
+                    const recurEnded = isRecurrenceEnded(task)
+                    const quiet = task.archived || recurEnded || (!task.recurrence && (task.status === 'done' || task.status === 'cancelled'))
+                    const when = timeText(task, t)
+                    const unmet = unmetCountOf(task)
+                    return h('div', {
+                      key: task.id,
+                      className: 'todo-sched-row' + (quiet ? ' quiet' : '') + (task.recurrence ? ' recurring' + (recurEnded ? ' ended' : (task.recurrence.autoRun ? ' auto' : '')) : ''),
+                      style: { '--todo-paper': paperOf(task) },
+                    },
+                      h('div', { className: 'todo-sched-main' },
+                        h('div', { className: 'todo-sched-top' },
+                          h('button', {
+                            type: 'button',
+                            className: 'todo-sched-title',
+                            title: task.title,
+                            onClick: () => onOpenEdit(task.id),
+                          },
+                            task.pinned ? h('span', { className: 'todo-pinned-badge', title: t('pinnedBadge') }, h(PinTackIcon, { size: 11, filled: true })) : null,
+                            task.title || t('titlePlaceholder'))),
+                        h('div', { className: 'todo-sched-meta' },
+                          when ? h('span', { className: !task.recurrence && isOverdue(task) && !task.archived ? 'overdue' : undefined }, when) : null,
+                          unmet > 0 ? h('span', { className: 'todo-label-chip dep' }, `⏳ ${t('depBlockedChip', { n: unmet })}`) : null,
+                          task.recurrence ? h('span', { className: 'todo-label-chip recur' }, formatRecurrenceBadge(task.recurrence, t)) : null,
+                          task.sessionId ? h('button', {
+                            type: 'button',
+                            className: 'todo-list-session',
+                            style: { marginLeft: 0 },
+                            title: t('sessionJumpTip', { name: resolveSessionLabel(task.sessionId, sessionsCatalog) }),
+                            onClick: () => { if (onJumpSession) onJumpSession(task.sessionId) },
+                          }, `↗ ${resolveSessionLabel(task.sessionId, sessionsCatalog)}`) : null)),
+                      h('div', { className: 'todo-sched-actions' },
+                        task.recurrence
+                          ? (recurEnded
+                            ? h('span', { className: 'todo-label-chip', title: t('recurEnded') }, `${t('recurCornerEnded')} ${t('recurEnded')}`)
+                            : h('button', {
+                              type: 'button',
+                              className: 'todo-recur-run',
+                              title: t('recurAutoRunHint'),
+                              onClick: () => {
+                                void store.update(task.id, {
+                                  recurrence: {
+                                    cron: legacyCronOf(task.recurrence) || '0 9 * * *',
+                                    execSpace: task.recurrence.execSpace || 'current_session',
+                                    autoRun: !task.recurrence.autoRun,
+                                    lastRunAt: task.recurrence.lastRunAt || null,
+                                  },
+                                })
+                              },
+                            }, task.recurrence.autoRun ? t('recurCornerAuto') : t('recurCornerLoop')))
+                          : h('select', {
+                            value: task.status,
+                            'aria-label': t('listStatus'),
+                            onChange: (event) => { void changeStatus(task, event.target.value) },
+                          }, ...STATUSES.map((s) => h('option', { key: s, value: s }, t('status' + s.charAt(0).toUpperCase() + s.slice(1))))),
+                        sec.key === 'unscheduled'
+                          ? h('button', { type: 'button', className: 'todo-sched-btn', onClick: () => { void setToday(task) } }, t('schedSetToday'))
+                          : h('button', {
+                            type: 'button',
+                            className: 'todo-sched-btn',
+                            title: t('ctxPostpone1'),
+                            onClick: () => {
+                              void store.postpone(task.id, 1).then((r) => {
+                                if (r.ok && onNotice) onNotice({ kind: 'ok', text: t('postponed', { n: 1 }) })
+                              })
+                            },
+                          }, '+1d'),
+                        h('button', {
+                          type: 'button',
+                          className: 'todo-sched-btn',
+                          title: task.recurrence ? t('recurRunNow') : t('ctxRunSession'),
+                          onClick: () => {
+                            if (task.recurrence && onRunExecSpace) void onRunExecSpace(task)
+                            else if (onRunSession) void onRunSession(task)
+                          },
+                        }, '↗')))
+                  })))
+          })))
+    }
+
+    // ---------------------------------------------------------------- 便签间依赖连线层（SVG）
+
+    function DependencyLayer({ tasks, allTasks, displayPos, hoverCard, width, height }) {
+      const edges = []
+      const byId = new Map(allTasks.map((x) => [x.id, x]))
+      for (const target of tasks) {
+        if (!Array.isArray(target.blockedBy) || target.blockedBy.length === 0) continue
+        const toPos = displayPos[target.id]
+        if (!toPos) continue
+        for (const depId of target.blockedBy) {
+          const fromPos = displayPos[depId]
+          if (!fromPos) continue
+          const depTask = byId.get(depId)
+          const done = Boolean(depTask && (depTask.status === 'done' || depTask.status === 'cancelled'))
+          edges.push({ key: `${depId}->${target.id}`, fromId: depId, toId: target.id, from: fromPos, to: toPos, done })
+        }
+      }
+      if (edges.length === 0) return null
+      const hoverHasEdge = Boolean(hoverCard && edges.some((e) => e.fromId === hoverCard || e.toId === hoverCard))
+      const makeCurve = (from, to) => {
+        const fcx = from.x + NOTE_W / 2
+        const fcy = from.y + NOTE_H / 2
+        const tcx = to.x + NOTE_W / 2
+        const tcy = to.y + NOTE_H / 2
+        const dx = tcx - fcx
+        const dy = tcy - fcy
+        let x1, y1, x2, y2, cx1, cy1, cx2, cy2
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          const right = dx >= 0
+          x1 = right ? from.x + NOTE_W : from.x
+          y1 = fcy
+          x2 = right ? to.x : to.x + NOTE_W
+          y2 = tcy
+          const bend = Math.max(36, Math.min(120, Math.abs(x2 - x1) * 0.45))
+          cx1 = right ? x1 + bend : x1 - bend
+          cy1 = y1
+          cx2 = right ? x2 - bend : x2 + bend
+          cy2 = y2
+        } else {
+          const down = dy >= 0
+          x1 = fcx
+          y1 = down ? from.y + NOTE_H : from.y
+          x2 = tcx
+          y2 = down ? to.y : to.y + NOTE_H
+          const bend = Math.max(36, Math.min(120, Math.abs(y2 - y1) * 0.45))
+          cx1 = x1
+          cy1 = down ? y1 + bend : y1 - bend
+          cx2 = x2
+          cy2 = down ? y2 - bend : y2 + bend
+        }
+        return `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`
+      }
+      return h('svg', { className: 'todo-dep-svg', width, height, 'aria-hidden': true },
+        h('defs', null,
+          h('marker', { id: 'todo-dep-arrow-pending', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' },
+            h('path', { d: 'M 1 1.5 L 9 5 L 1 8.5 z', fill: '#c4783c' })),
+          h('marker', { id: 'todo-dep-arrow-done', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' },
+            h('path', { d: 'M 1 1.5 L 9 5 L 1 8.5 z', fill: '#5f8c60' }))),
+        ...edges.map((edge) => {
+          const connected = hoverCard && (edge.fromId === hoverCard || edge.toId === hoverCard)
+          const cls = `todo-dep-path ${edge.done ? 'done' : 'pending'}${connected ? ' hi' : (hoverHasEdge ? ' dim' : '')}`
+          return h('path', {
+            key: edge.key,
+            className: cls,
+            d: makeCurve(edge.from, edge.to),
+            markerEnd: edge.done ? 'url(#todo-dep-arrow-done)' : 'url(#todo-dep-arrow-pending)',
+          })
+        }))
+    }
+
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom, onPinCard, forcePin, isTour, tour, onCycleTour, remotePulseIds, getSessionLabel, onJumpSession }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, zoom = 1, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, getUnmetDeps, badgeBottom, onPinCard, forcePin, isTour, tour, onCycleTour, remotePulseIds, getSessionLabel, onJumpSession, onToggleCheck }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -4001,9 +5477,10 @@ window.__ModuleLoader__.load({
         }
         const move = (e) => {
           if (e.pointerId !== undefined && startId !== undefined && e.pointerId !== startId) return
-          d.dx = e.clientX - d.sx
-          d.dy = e.clientY - d.sy
-          if (!d.active && Math.hypot(d.dx, d.dy) > 4) {
+          const z = zoom || 1
+          d.dx = (e.clientX - d.sx) / z
+          d.dy = (e.clientY - d.sy) / z
+          if (!d.active && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4) {
             d.active = true
             try { ref.current.setPointerCapture(e.pointerId) } catch { /* 捕获失败不影响拖拽 */ }
           }
@@ -4096,11 +5573,14 @@ window.__ModuleLoader__.load({
             onPin: tourActive && onCycleTour ? () => onCycleTour(1) : onPinCard,
             forcePin: forcePin || tourActive,
             lag: getLag(shownTop),
+            unmetDepsCount: getUnmetDeps ? getUnmetDeps(shownTop) : 0,
+            zoom,
             onHover: onCardHover,
             removing: removingIds.includes(shownTop.id),
             remotePulse: Array.isArray(remotePulseIds) && remotePulseIds.includes(shownTop.id),
             sessionLabel: getSessionLabel ? getSessionLabel(shownTop.sessionId) : '',
             onJumpSession,
+            onToggleCheck,
             query,
             selected: selectedIds.includes(shownTop.id),
             onToggleSelect: () => onToggleSelect(shownTop.id),
@@ -4122,6 +5602,11 @@ window.__ModuleLoader__.load({
       const snapshot = useSnapshot(store)
       const sessionsCatalog = useSessionCatalog()
       const currentSessionId = sid || sessionsCatalog.mainSessionId || null
+      const currentWorkspaceId = resolveCurrentWorkspaceId(currentSessionId, sessionsCatalog, snapshot.workspaces || [])
+      const currentWorkspaceObj = currentWorkspaceId
+        ? (snapshot.workspaces || []).find((w) => w.id === currentWorkspaceId)
+        : null
+      const currentWorkspaceTitle = currentWorkspaceObj ? (currentWorkspaceObj.title || currentWorkspaceObj.path || currentWorkspaceId) : ''
       const [remotePulseIds, setRemotePulseIds] = React.useState([])
       const lastRemoteRevRef = React.useRef(0)
 
@@ -4156,9 +5641,34 @@ window.__ModuleLoader__.load({
       const [viewport, setViewport] = React.useState({ top: 0, height: 800 })
       const [fleckSeed] = React.useState(() => Date.now() % 100000)
       const [view, setView] = React.useState('wall')
+      const ZOOM_STEPS = [0.5, 0.65, 0.8, 0.9, 1, 1.15, 1.3, 1.5]
+      const [zoom, setZoom] = React.useState(() => {
+        try {
+          const saved = Number(sessionStorage.getItem('dsh-todo:zoom'))
+          if (Number.isFinite(saved) && saved >= 0.5 && saved <= 1.5) return saved
+        } catch { /* ignore */ }
+        return 1
+      })
+      React.useEffect(() => {
+        try { sessionStorage.setItem('dsh-todo:zoom', String(zoom)) } catch { /* ignore */ }
+      }, [zoom])
+      const stepZoom = React.useCallback((dir) => {
+        setZoom((prev) => {
+          if (dir > 0) {
+            const next = ZOOM_STEPS.find((s) => s > prev + 0.001)
+            return next || ZOOM_STEPS[ZOOM_STEPS.length - 1]
+          }
+          const rev = ZOOM_STEPS.slice().reverse().find((s) => s < prev - 0.001)
+          return rev || ZOOM_STEPS[0]
+        })
+      }, [])
       const [selectedIds, setSelectedIds] = React.useState([])
       const [showArchived, setShowArchived] = React.useState(false)
+      const [onlyCurrentWorkspace, setOnlyCurrentWorkspace] = React.useState(true)
       const [onlyCurrentSession, setOnlyCurrentSession] = React.useState(false)
+      React.useEffect(() => {
+        if (currentSessionId) setOnlyCurrentWorkspace(true)
+      }, [currentSessionId])
       const [stackMode, setStackMode] = React.useState(false)
       const [pileIndex, setPileIndex] = React.useState({})
       const [groupMode, setGroupMode] = React.useState('key')
@@ -4221,6 +5731,20 @@ window.__ModuleLoader__.load({
         }
       }, [view])
 
+      // Ctrl/⌘ + 滚轮缩放画布（仅墙视图生效）。
+      React.useEffect(() => {
+        if (view !== 'wall') return undefined
+        const node = scrollRef.current
+        if (!node) return undefined
+        const onWheel = (event) => {
+          if (!(event.ctrlKey || event.metaKey)) return
+          event.preventDefault()
+          stepZoom(event.deltaY < 0 ? 1 : -1)
+        }
+        node.addEventListener('wheel', onWheel, { passive: false })
+        return () => node.removeEventListener('wheel', onWheel)
+      }, [view, stepZoom])
+
       React.useEffect(() => {
         if (!notice) return undefined
         const handle = setTimeout(() => setNotice(null), 3000)
@@ -4243,8 +5767,13 @@ window.__ModuleLoader__.load({
       const parsed = parseQuery(query)
       const freeText = parsed.text
       const inArchiveScope = (task) => (showArchived ? task.archived === true : task.archived !== true)
+      const inWorkspaceScope = (task) => (!onlyCurrentWorkspace || !currentWorkspaceId || task.workspaceId === currentWorkspaceId)
       const matchWorkspace = (task) => {
+        if (!inWorkspaceScope(task)) return false
         if (!parsed.workspace) return true
+        if (parsed.workspace === 'current' || parsed.workspace === '本工作区') {
+          return Boolean(currentWorkspaceId) && task.workspaceId === currentWorkspaceId
+        }
         if (!task.workspaceId) return false
         if (task.workspaceId.toLowerCase() === parsed.workspace) return true
         const ws = (snapshot.workspaces || []).find((w) => w.id === task.workspaceId)
@@ -4262,8 +5791,18 @@ window.__ModuleLoader__.load({
         return label ? label.toLowerCase().includes(parsed.session) : false
       }
       const byFilter = tasks.filter((task) => {
-        if (filter !== 'all' && task.status !== filter) return false
-        if (parsed.status && task.status !== parsed.status) return false
+        if (filter === 'recurring') {
+          if (!task.recurrence) return false
+        } else if (filter !== 'all') {
+          if (task.recurrence || task.status !== filter) return false
+        }
+        if (parsed.status) {
+          if (parsed.status === 'recurring' || parsed.status === '循环') {
+            if (!task.recurrence) return false
+          } else if (task.recurrence || task.status !== parsed.status) {
+            return false
+          }
+        }
         if (!inArchiveScope(task)) return false
         if (!matchWorkspace(task)) return false
         if (!matchSession(task)) return false
@@ -4289,15 +5828,21 @@ window.__ModuleLoader__.load({
       })
       const visibleIds = new Set(byFilter.map((task) => task.id))
       const inSessionScope = (task) => (!onlyCurrentSession || !currentSessionId || task.sessionId === currentSessionId)
-      const archivedCount = tasks.filter((task) => task.archived === true && inSessionScope(task)).length
+      const archivedCount = tasks.filter((task) => task.archived === true && inWorkspaceScope(task) && inSessionScope(task)).length
+      const currentWorkspaceCount = currentWorkspaceId
+        ? tasks.filter((task) => inArchiveScope(task) && inSessionScope(task) && !task.parentId && task.workspaceId === currentWorkspaceId).length
+        : 0
       const currentSessionCount = currentSessionId
-        ? tasks.filter((task) => inArchiveScope(task) && !task.parentId && task.sessionId === currentSessionId).length
+        ? tasks.filter((task) => inArchiveScope(task) && inWorkspaceScope(task) && !task.parentId && task.sessionId === currentSessionId).length
         : 0
 
-      const scopeTasks = tasks.filter((task) => inArchiveScope(task) && inSessionScope(task) && !task.parentId)
-      const counts = { all: scopeTasks.length }
+      const scopeTasks = tasks.filter((task) => inArchiveScope(task) && inWorkspaceScope(task) && inSessionScope(task) && !task.parentId)
+      const counts = { all: scopeTasks.length, recurring: 0 }
       for (const status of STATUSES) counts[status] = 0
-      for (const task of scopeTasks) counts[task.status] += 1
+      for (const task of scopeTasks) {
+        if (task.recurrence) counts.recurring += 1
+        else counts[task.status] += 1
+      }
 
       const canvasRef = React.useRef(null)
       const [canvasWidth, setCanvasWidth] = React.useState(900)
@@ -4326,7 +5871,7 @@ window.__ModuleLoader__.load({
         : String(left.updatedAt || '').localeCompare(String(right.updatedAt || '')))
       const displayPos = {}
       for (const task of filteredSorted) displayPos[task.id] = { x: task.x ?? 24, y: task.y ?? 24 }
-      const inViewport = (y) => y + NOTE_H >= viewport.top - 240 && y <= viewport.top + viewport.height + 240
+      const inViewport = (y) => y + NOTE_H >= (viewport.top / zoom) - 240 && y <= ((viewport.top + viewport.height) / zoom) + 240
       const sortedVisible = filteredSorted.filter((task) => inViewport(displayPos[task.id].y))
       const wallAll = filteredSorted.filter((x) => !x.parentId)
       const wallSorted = sortedVisible.filter((x) => !x.parentId)
@@ -4391,6 +5936,10 @@ window.__ModuleLoader__.load({
         const k = childrenOf(task.id)
         return k.length > 0 && progRank[task.status] < Math.max(...k.map((c) => progRank[c.status]))
       }
+      const unmetDepsOf = (task) => (task.blockedBy || []).filter((bid) => {
+        const b = tasks.find((x) => x.id === bid)
+        return b && b.status !== 'done' && b.status !== 'cancelled'
+      }).length
       const tourKids = tour ? childrenOf(tour.parentId) : []
       function cycleTour(dir) {
         setTour((prev) => (prev && tourKids.length ? { ...prev, index: (prev.index + dir + tourKids.length + 1) % (tourKids.length + 1) } : prev))
@@ -4442,22 +5991,26 @@ window.__ModuleLoader__.load({
         const width = canvasWidth
         const candidates = []
         for (let row = 0; row < 40; row += 1) {
-          for (let col = 0; col * (NOTE_W + GAP) + 24 + NOTE_W < width - 12; col += 1) {
+          for (let col = 0; col === 0 || col * (NOTE_W + GAP) + 24 + NOTE_W < width - 12; col += 1) {
             candidates.push({ x: 24 + col * (NOTE_W + GAP), y: 24 + row * (NOTE_H + GAP) })
           }
         }
-        const free = candidates.find((spot) => tasks.every((task) => (
+        const activePeers = wallSorted
+        const free = candidates.find((spot) => activePeers.every((task) => (
           Math.abs((task.x ?? 0) - spot.x) > NOTE_W * 0.7 || Math.abs((task.y ?? 0) - spot.y) > NOTE_H * 0.7
         )))
         if (free) return free
-        return { x: 24, y: 24 + tasks.length * 20 }
+        return { x: 24, y: 24 + activePeers.length * 20 }
       }
 
       async function createNote(coord) {
         if (busy || editingId !== null) return
         setBusy(true)
         const spot = coord || findSpot()
-        const result = await store.create({ title: t('titlePlaceholder'), note: '', x: spot.x, y: spot.y, color: 'cream' })
+        const payload = { title: t('titlePlaceholder'), note: '', x: spot.x, y: spot.y, color: 'cream' }
+        if (currentWorkspaceId) payload.workspaceId = currentWorkspaceId
+        if (currentSessionId) payload.sessionId = currentSessionId
+        const result = await store.create(payload)
         setBusy(false)
         if (!result.ok) {
           setNotice({ kind: 'error', text: requestErrorText(t, result) })
@@ -4478,8 +6031,14 @@ window.__ModuleLoader__.load({
       }
       async function dropStatus(id, status) {
         const result = await store.update(id, { status })
-        if (result.ok) setNotice({ kind: 'ok', text: t('dropStatus', { status: t('status' + status.charAt(0).toUpperCase() + status.slice(1)) }) })
-        else setNotice({ kind: 'error', text: requestErrorText(t, result) })
+        if (result.ok) {
+          if (result.data && result.data.recurred) {
+            const nextWhen = result.data.task.planStartAt || result.data.task.planEndAt
+            setNotice({ kind: 'ok', text: t('recurAdvanced', { when: nextWhen ? formatWhen(nextWhen) : '—' }) })
+          } else {
+            setNotice({ kind: 'ok', text: t('dropStatus', { status: t('status' + status.charAt(0).toUpperCase() + status.slice(1)) }) })
+          }
+        } else setNotice({ kind: 'error', text: requestErrorText(t, result) })
       }
       function openEditFromList(id) {
         // 列表内就地编辑（模态卡），不跳回墙视图。
@@ -4493,26 +6052,30 @@ window.__ModuleLoader__.load({
         scrollRef.current.scrollTo({ top: Math.max(0, (first.y ?? 0) - 40), behavior: 'smooth' })
       }
       function canvasDoubleClick(event) {
-        if (event.target.closest('.todo-note') || event.target.closest('.todo-editor')) return
+        if (event.target.closest('.todo-note') || event.target.closest('.todo-editor') || event.target.closest('.todo-zoom-pill')) return
         const canvas = canvasRef.current
         if (!canvas) return
         const rect = canvas.getBoundingClientRect()
-        const x = Math.max(8, Math.min(event.clientX - rect.left, Math.max(8, canvasWidth - NOTE_W - 8)))
-        const y = Math.max(8, event.clientY - rect.top)
+        const z = zoom || 1
+        const boardW = Math.max(canvasWidth, Math.round(canvasWidth / z))
+        const x = Math.max(8, Math.min((event.clientX - rect.left) / z, Math.max(8, boardW - NOTE_W - 8)))
+        const y = Math.max(8, (event.clientY - rect.top) / z)
         void createNote({ x, y })
       }
 
       /** 墙面空白右键：新建 / 粘贴为便签 / 整理。 */
       function blankContextMenu(event) {
-        if (event.target.closest('.todo-note') || event.target.closest('.todo-editor')) return
+        if (event.target.closest('.todo-note') || event.target.closest('.todo-editor') || event.target.closest('.todo-zoom-pill')) return
         event.preventDefault()
         const canvas = canvasRef.current
         let coord = null
         if (canvas) {
           const rect = canvas.getBoundingClientRect()
+          const z = zoom || 1
+          const boardW = Math.max(canvasWidth, Math.round(canvasWidth / z))
           coord = {
-            x: Math.max(8, Math.min(event.clientX - rect.left, Math.max(8, canvasWidth - NOTE_W - 8))),
-            y: Math.max(8, event.clientY - rect.top),
+            x: Math.max(8, Math.min((event.clientX - rect.left) / z, Math.max(8, boardW - NOTE_W - 8))),
+            y: Math.max(8, (event.clientY - rect.top) / z),
           }
         }
         setBlankMenu({ x: event.clientX, y: event.clientY, coord })
@@ -4529,7 +6092,10 @@ window.__ModuleLoader__.load({
         const note = lines.slice(1).join('\n').trim()
         setBusy(true)
         const spot = coord || findSpot()
-        const result = await store.create({ title, note, x: spot.x, y: spot.y, color: 'cream' })
+        const payload = { title, note, x: spot.x, y: spot.y, color: 'cream' }
+        if (currentWorkspaceId) payload.workspaceId = currentWorkspaceId
+        if (currentSessionId) payload.sessionId = currentSessionId
+        const result = await store.create(payload)
         setBusy(false)
         if (!result.ok) { setNotice({ kind: 'error', text: requestErrorText(t, result) }); return }
         draftRef.current = result.data.task.id
@@ -4570,6 +6136,15 @@ window.__ModuleLoader__.load({
             const run = undoStack.pop()
             if (run) void Promise.resolve(run()).then(() => setNotice({ kind: 'ok', text: t('undoDone') }))
             return
+          }
+          if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === '=' || event.key === '+')) {
+            event.preventDefault(); stepZoom(1); return
+          }
+          if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === '-') {
+            event.preventDefault(); stepZoom(-1); return
+          }
+          if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === '0') {
+            event.preventDefault(); setZoom(1); return
           }
           if (event.ctrlKey || event.metaKey || event.altKey) return
           const st = keyStateRef.current
@@ -4695,6 +6270,13 @@ window.__ModuleLoader__.load({
         if (!res.ok) setNotice({ kind: 'error', text: t('sessionJumpFail') })
       }
 
+      async function handleToggleCheck(task, lineIdx) {
+        const nextNote = toggleChecklistLine(task.note || '', lineIdx)
+        if (nextNote === (task.note || '')) return
+        const result = await store.update(task.id, { note: nextNote })
+        if (!result.ok) setNotice({ kind: 'error', text: requestErrorText(t, result) })
+      }
+
       async function handleToComposer(task) {
         const prompt = formatTaskPrompt(task, { kids: childrenOf(task.id), workspaces: snapshot.workspaces || [], t, forExecute: false })
         const res = await insertPromptToComposer(prompt, currentSessionId)
@@ -4711,6 +6293,9 @@ window.__ModuleLoader__.load({
         const res = await sendPromptToSession(prompt, currentSessionId)
         if (res.ok) {
           if (!task.sessionId && res.sessionId) void store.update(task.id, { sessionId: res.sessionId })
+          if (task.recurrence && res.mode === 'sent' && (res.sessionId || currentSessionId)) {
+            ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId || currentSessionId })
+          }
           setNotice({
             kind: 'ok',
             text: res.mode === 'sent'
@@ -4732,6 +6317,9 @@ window.__ModuleLoader__.load({
         const prompt = formatTaskPrompt(task, { kids: childrenOf(task.id), workspaces: snapshot.workspaces || [], t, forExecute: true })
         const res = await sendPromptToSession(prompt, task.sessionId)
         if (res.ok) {
+          if (task.recurrence && res.mode === 'sent') {
+            ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId || task.sessionId })
+          }
           const name = sessionLabelOf(task.sessionId)
           setNotice({
             kind: 'ok',
@@ -4746,11 +6334,61 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleRunNewSession(task) {
+        const prompt = formatTaskPrompt(task, { kids: childrenOf(task.id), workspaces: snapshot.workspaces || [], t, forExecute: true })
+        const res = await sendPromptToNewSession(prompt, task.workspaceId || currentWorkspaceId || undefined)
+        if (res.ok) {
+          if (task.recurrence && res.mode === 'sent' && res.sessionId) {
+            ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId })
+          }
+          setNotice({
+            kind: 'ok',
+            text: res.mode === 'sent'
+              ? t('sentToNewSession')
+              : res.mode === 'composer'
+                ? t('sentToComposer')
+                : t('sentToComposerCopied'),
+          })
+        } else {
+          setNotice({ kind: 'error', text: res.reason === 'NEW_SESSION_UNAVAILABLE' ? t('newSessionFail') : t('sendFailed') })
+        }
+      }
+
+      async function handleRunExecSpace(task, isAuto = false) {
+        const res = await dispatchRecurringTask(task, { isAuto, currentSessionId, currentWorkspaceId, t })
+        if (res.ok) {
+          if (res.execSpace === 'new_session') {
+            setNotice({ kind: 'ok', text: isAuto ? t('recurAutoFired', { title: task.title }) : t('sentToNewSession') })
+          } else {
+            const name = sessionLabelOf(res.sessionId || task.sessionId || currentSessionId)
+            setNotice({
+              kind: 'ok',
+              text: isAuto
+                ? t('recurAutoFired', { title: task.title })
+                : (task.sessionId ? t('sentToLinkedSession', { name }) : t('sentToSession')),
+            })
+          }
+        } else {
+          setNotice({
+            kind: 'error',
+            text: res.reason === 'NEW_SESSION_UNAVAILABLE'
+              ? t('newSessionFail')
+              : res.reason === 'NO_SESSION'
+                ? t('sessionNotFound')
+                : t('sendFailed'),
+          })
+        }
+      }
+
+      // 挂载共享周期任务定时自动触发器（与 HeaderToggle 共用单例引用计数）。
+      React.useEffect(() => retainRecurScanner(), [])
+
       const editing = editingId ? tasks.find((task) => task.id === editingId) : null
 
       const chips = [
         { status: 'all', label: t('filterAll') },
         ...STATUSES.map((status) => ({ status, label: t('status' + status.charAt(0).toUpperCase() + status.slice(1)) })),
+        { status: 'recurring', label: t('filterRecurring') },
       ]
 
       const topbar = h('div', { className: 'todo-topbar' },
@@ -4785,6 +6423,13 @@ window.__ModuleLoader__.load({
               chip.label,
               h('span', { className: 'n' }, String(counts[chip.status] || 0)))),
             h('span', { className: 'todo-chip-sep', 'aria-hidden': true }),
+            currentWorkspaceId ? h('button', {
+              type: 'button',
+              className: 'todo-chip',
+              'aria-pressed': onlyCurrentWorkspace ? 'true' : 'false',
+              title: (onlyCurrentWorkspace ? t('workspaceAllTip') : t('workspaceOnlyTip', { name: currentWorkspaceTitle })) + ` (${currentWorkspaceCount})`,
+              onClick: () => setOnlyCurrentWorkspace(!onlyCurrentWorkspace),
+            }, t('workspaceOnly'), h('span', { className: 'n' }, String(currentWorkspaceCount))) : null,
             currentSessionId ? h('button', {
               type: 'button',
               className: 'todo-chip',
@@ -4799,25 +6444,6 @@ window.__ModuleLoader__.load({
               title: (showArchived ? t('archiveBackTip') : t('archiveViewTip')) + ` (${archivedCount})`,
               onClick: () => setShowArchived(!showArchived),
             }, t('archive'), h('span', { className: 'n' }, String(archivedCount)))),
-          h('div', { className: 'todo-viewtoggle', role: 'group', 'aria-label': t('viewToggle') },
-            h('button', { type: 'button', 'aria-pressed': view === 'wall' ? 'true' : 'false', onClick: () => setView('wall') }, t('viewWall')),
-            h('button', { type: 'button', 'aria-pressed': view === 'list' ? 'true' : 'false', onClick: () => setView('list') }, t('viewList'))),
-          h('button', {
-            type: 'button',
-            className: 'todo-boxbtn',
-            'aria-pressed': stackMode ? 'true' : 'false',
-            title: stackMode ? t('stackScatterTip') : t('stackGroupTip'),
-            onClick: () => setStackMode(!stackMode),
-          }, stackMode ? t('stackGroup') : t('stackScatter')),
-          stackMode ? h('select', {
-            className: 'todo-groupselect',
-            value: groupMode,
-            'aria-label': t('groupBy'),
-            title: t('groupBy'),
-            onChange: (event) => setGroupMode(event.target.value),
-          },
-            h('option', { value: 'key' }, t('groupByKey')),
-            h('option', { value: 'kv' }, t('groupByKeyValue'))) : null,
           h('button', {
             type: 'button',
             className: 'todo-btn ghost icon',
@@ -4830,23 +6456,47 @@ window.__ModuleLoader__.load({
             },
           }, h(MoreIcon))))
 
-      const wall = h('div', {
-        ref: scrollRef,
-        className: 'todo-scroll todo-board-bg',
-        // 点空白墙面（非便签、非展开卡）收回小卡面；未提交文本由 NoteEditor 卸载时落盘。
-        onClick: (event) => {
-          if (editingId === null) return
-          if (event.target.closest('.todo-editor') || event.target.closest('.todo-note')) return
-          collapseEditor()
+      const maxCardRight = Math.max(
+        canvasWidth,
+        Math.round(canvasWidth / (zoom || 1)),
+        ...filteredSorted.map((task) => (displayPos[task.id].x ?? 24) + NOTE_W + 48),
+        ...pileGroups.map((g) => (g.anchor.x ?? 24) + NOTE_W + 64),
+      )
+      const boardH = Math.max(canvasHeight, Math.round(viewport.height / (zoom || 1)))
+
+      const wall = h('div', { className: 'todo-wall-wrap' },
+        h('div', {
+          ref: scrollRef,
+          className: 'todo-scroll todo-board-bg',
+          // 点空白墙面（非便签、非展开卡）收回小卡面；未提交文本由 NoteEditor 卸载时落盘。
+          onClick: (event) => {
+            if (editingId === null) return
+            if (event.target.closest('.todo-editor') || event.target.closest('.todo-note') || event.target.closest('.todo-zoom-pill')) return
+            collapseEditor()
+          },
         },
-      },
-        h('div', { ref: canvasRef, className: 'todo-canvas', style: { minHeight: `${canvasHeight}px` }, onDoubleClick: canvasDoubleClick, onContextMenu: blankContextMenu },
-          h(Flecks, { width: canvasWidth, height: Math.max(canvasHeight, viewport.height), seed: fleckSeed }),
-          ...looseCards.map((task) => (tour && tour.parentId === task.id && childrenOf(task.id).length > 0 ? h(NoteCard, {
+          h('div', {
+            className: 'todo-canvas-sizer',
+            style: zoom === 1 ? undefined : { width: `${Math.ceil(maxCardRight * zoom)}px`, height: `${Math.ceil(boardH * zoom)}px` },
+          },
+            h('div', {
+              ref: canvasRef,
+              className: 'todo-canvas',
+              style: {
+                minHeight: `${boardH}px`,
+                ...(zoom === 1 ? {} : { width: `${maxCardRight}px`, transform: `scale(${zoom})`, transformOrigin: '0 0' }),
+              },
+              onDoubleClick: canvasDoubleClick,
+              onContextMenu: blankContextMenu,
+            },
+              h(Flecks, { width: maxCardRight, height: boardH, seed: fleckSeed }),
+              !stackMode ? h(DependencyLayer, { tasks: wallAll, allTasks: tasks, displayPos, hoverCard, width: maxCardRight, height: boardH }) : null,
+              ...looseCards.map((task) => (tour && tour.parentId === task.id && childrenOf(task.id).length > 0 ? h(NoteCard, {
             key: `tourcard-${task.id}`,
             task: { ...tourItem(task), x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: false },
             t,
-            canvasWidth,
+            canvasWidth: maxCardRight,
+            zoom,
             draggingEnabled: false,
             noAnim: true,
             tourCard: true,
@@ -4857,11 +6507,13 @@ window.__ModuleLoader__.load({
             children: childrenOf(tourItem(task).id),
             onPin: () => cycleTour(1),
             lag: lagOf(tourItem(task)),
+            unmetDepsCount: unmetDepsOf(tourItem(task)),
             onHover: setHoverCard,
             removing: removingIds.includes(tourItem(task).id),
             remotePulse: remotePulseIds.includes(tourItem(task).id),
             sessionLabel: sessionLabelOf(tourItem(task).sessionId),
             onJumpSession: handleJumpSession,
+            onToggleCheck: handleToggleCheck,
             query: freeText,
             selected: selectedIds.includes(tourItem(task).id),
             onToggleSelect: toggleSelect,
@@ -4876,12 +6528,14 @@ window.__ModuleLoader__.load({
             key: task.id,
             task: { ...task, x: displayPos[task.id].x, y: displayPos[task.id].y, hidden: !visibleIds.has(task.id) },
             t,
-            canvasWidth,
+            canvasWidth: maxCardRight,
+            zoom,
             draggingEnabled: editingId === null,
             suppressed: editingId === task.id,
             children: childrenOf(task.id),
             onPin: (id) => setTour({ parentId: id, index: 1 }),
             lag: lagOf(task),
+            unmetDepsCount: unmetDepsOf(task),
             onHover: setHoverCard,
             onCardHover: setHoverCard,
             getChildren: childrenOf,
@@ -4890,6 +6544,7 @@ window.__ModuleLoader__.load({
             remotePulse: remotePulseIds.includes(task.id),
             sessionLabel: sessionLabelOf(task.sessionId),
             onJumpSession: handleJumpSession,
+            onToggleCheck: handleToggleCheck,
             query: freeText,
             selected: selectedIds.includes(task.id),
             onToggleSelect: toggleSelect,
@@ -4910,7 +6565,8 @@ window.__ModuleLoader__.load({
             index: pileIndex[g.key] || 0,
             onCycle: (dir) => setPileIndex((prev) => ({ ...prev, [g.key]: ((prev[g.key] || 0) + dir + g.items.length) % g.items.length })),
             t,
-            canvasWidth,
+            canvasWidth: maxCardRight,
+            zoom,
             query: freeText,
             selectedIds,
             onToggleSelect: toggleSelect,
@@ -4918,12 +6574,14 @@ window.__ModuleLoader__.load({
             remotePulseIds,
             getSessionLabel: sessionLabelOf,
             onJumpSession: handleJumpSession,
+            onToggleCheck: handleToggleCheck,
             editingId,
             onOpen: (id) => { setClosing(false); setEditingId(id) },
             onContextMenu: (event, id) => openCtx(event, id, false),
             anchor: g.anchor,
             getChildren: childrenOf,
             getLag: lagOf,
+            getUnmetDeps: unmetDepsOf,
             onCardHover: setHoverCard,
             onPinCard: (id) => setTour({ parentId: id, index: 1 }),
             tour,
@@ -4945,7 +6603,8 @@ window.__ModuleLoader__.load({
               return p ? { ...editing, x: p.x - 12, y: p.y } : editing
             })(),
             t,
-            canvasWidth,
+            canvasWidth: maxCardRight,
+            zoom,
             store,
             closing,
             query: freeText,
@@ -4962,6 +6621,7 @@ window.__ModuleLoader__.load({
             sessionsCatalog,
             onToComposer: handleToComposer,
             onRunSession: handleRunSession,
+            onRunExecSpace: handleRunExecSpace,
             onJumpSession: handleJumpSession,
           }) : null,
           (snapshot.phase === 'ready' && byFilter.length === 0) || (snapshot.phase === 'ready' && tasks.length === 0)
@@ -4979,7 +6639,18 @@ window.__ModuleLoader__.load({
                 style: { marginTop: '10px', pointerEvents: 'auto' },
                 onClick: () => { void store.refresh() },
               }, t('retry')))
-            : null))
+            : null))),
+        h('div', { className: 'todo-zoom-pill', role: 'group', 'aria-label': t('zoomReset') },
+          h('button', { type: 'button', title: t('zoomOut'), 'aria-label': t('zoomOut'), disabled: zoom <= ZOOM_STEPS[0], onClick: () => stepZoom(-1) },
+            h('svg', { width: 11, height: 11, viewBox: '0 0 11 11', fill: 'currentColor', 'aria-hidden': true },
+              h('rect', { x: 1, y: 5, width: 9, height: 1 }))),
+          h('span', { className: 'todo-zoom-sep', 'aria-hidden': true }),
+          h('button', { type: 'button', title: t('zoomReset'), onClick: () => setZoom(1) }, `${Math.round(zoom * 100)}%`),
+          h('span', { className: 'todo-zoom-sep', 'aria-hidden': true }),
+          h('button', { type: 'button', title: t('zoomIn'), 'aria-label': t('zoomIn'), disabled: zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1], onClick: () => stepZoom(1) },
+            h('svg', { width: 11, height: 11, viewBox: '0 0 11 11', fill: 'currentColor', 'aria-hidden': true },
+              h('rect', { x: 5, y: 1, width: 1, height: 9 }),
+              h('rect', { x: 1, y: 5, width: 9, height: 1 })))))
 
       const statusbar = h('div', { className: 'todo-statusbar' },
         h('span', { className: 'todo-status-hint' }, t('wallHint')),
@@ -5032,8 +6703,22 @@ window.__ModuleLoader__.load({
           boardWidth: canvasWidth,
           boardHeight: Math.max(canvasHeight, viewport.height),
           boardSeed: fleckSeed,
+        }) : view === 'schedule' ? h(ScheduleView, {
+          t,
+          store,
+          tasks: byFilter,
+          allTasks: tasks,
+          onOpenEdit: openEditFromList,
+          sessionsCatalog,
+          onJumpSession: handleJumpSession,
+          onRunSession: handleRunSession,
+          onRunExecSpace: handleRunExecSpace,
+          onNotice: setNotice,
+          boardWidth: canvasWidth,
+          boardHeight: Math.max(canvasHeight, viewport.height),
+          boardSeed: fleckSeed,
         }) : wall,
-        view === 'list' && editing ? h('div', {
+        (view === 'list' || view === 'schedule') && editing ? h('div', {
           className: 'todo-overlay',
           role: 'presentation',
           onClick: () => collapseEditor(),
@@ -5071,6 +6756,7 @@ window.__ModuleLoader__.load({
               sessionsCatalog,
               onToComposer: handleToComposer,
               onRunSession: handleRunSession,
+              onRunExecSpace: handleRunExecSpace,
               onJumpSession: handleJumpSession,
             }))) : null,
         statusbar,
@@ -5080,6 +6766,7 @@ window.__ModuleLoader__.load({
         ctxMenu ? h(ContextMenu, {
           menu: ctxMenu,
           task: tasks.find((item) => item.id === ctxMenu.taskId) || null,
+          tasks,
           t,
           store,
           workspaces: snapshot.workspaces || [],
@@ -5088,10 +6775,13 @@ window.__ModuleLoader__.load({
           onToComposer: handleToComposer,
           onRunSession: handleRunSession,
           onRunLinkedSession: handleRunLinkedSession,
+          onRunNewSession: handleRunNewSession,
+          onRunExecSpace: handleRunExecSpace,
           onJumpSession: handleJumpSession,
           onFilterSession: (sessionId) => { setOnlyCurrentSession(false); setQuery(`session:${sessionId}`) },
           onClose: () => setCtxMenu(null),
           onOpen: () => { const id = ctxMenu.taskId; setCtxMenu(null); setClosing(false); setEditingId(id) },
+          onOpenTask: (id) => { setClosing(false); setEditingId(id) },
           onEditText: ctxEditText,
           onCollapse: () => { setCtxMenu(null); collapseEditor() },
           onDelete: (id) => { setCtxMenu(null); removeNote(id) },
@@ -5120,9 +6810,29 @@ window.__ModuleLoader__.load({
           h('div', {
             className: 'todo-ctx',
             role: 'menu',
-            style: { left: `${Math.max(8, moreMenu.x - 190)}px`, top: `${moreMenu.y}px` },
+            style: { left: `${Math.max(8, moreMenu.x - 200)}px`, top: `${moreMenu.y}px`, minWidth: '196px' },
             onClick: (event) => event.stopPropagation(),
           },
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitemradio', 'aria-checked': view === 'wall' ? 'true' : 'false', onClick: () => { setMoreMenu(null); setView('wall') } },
+              h('span', { className: 'todo-ctx-check', 'aria-hidden': true }, view === 'wall' ? '✓' : ''),
+              t('menuViewWall')),
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitemradio', 'aria-checked': view === 'list' ? 'true' : 'false', onClick: () => { setMoreMenu(null); setView('list') } },
+              h('span', { className: 'todo-ctx-check', 'aria-hidden': true }, view === 'list' ? '✓' : ''),
+              t('menuViewList')),
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitemradio', 'aria-checked': view === 'schedule' ? 'true' : 'false', onClick: () => { setMoreMenu(null); setView('schedule') } },
+              h('span', { className: 'todo-ctx-check', 'aria-hidden': true }, view === 'schedule' ? '✓' : ''),
+              t('menuViewSchedule')),
+            h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitemradio', 'aria-checked': !stackMode ? 'true' : 'false', onClick: () => { setMoreMenu(null); setView('wall'); setStackMode(false) } },
+              h('span', { className: 'todo-ctx-check', 'aria-hidden': true }, !stackMode ? '✓' : ''),
+              t('menuLayoutScatter')),
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitemradio', 'aria-checked': (stackMode && groupMode === 'key') ? 'true' : 'false', onClick: () => { setMoreMenu(null); setView('wall'); setStackMode(true); setGroupMode('key') } },
+              h('span', { className: 'todo-ctx-check', 'aria-hidden': true }, (stackMode && groupMode === 'key') ? '✓' : ''),
+              t('menuLayoutKey')),
+            h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitemradio', 'aria-checked': (stackMode && groupMode === 'kv') ? 'true' : 'false', onClick: () => { setMoreMenu(null); setView('wall'); setStackMode(true); setGroupMode('kv') } },
+              h('span', { className: 'todo-ctx-check', 'aria-hidden': true }, (stackMode && groupMode === 'kv') ? '✓' : ''),
+              t('menuLayoutKv')),
+            h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); void arrange() } },
               t('arrange'), h('span', { className: 'arrow' }, 'R')),
             h('button', { type: 'button', className: 'todo-ctx-item', role: 'menuitem', onClick: () => { setMoreMenu(null); setLabelsOpen(true) } }, t('labelSettings')),
@@ -5144,6 +6854,21 @@ window.__ModuleLoader__.load({
       const bubbleRef = React.useRef(null)
       const hideTimerRef = React.useRef(null)
       const [bubble, setBubble] = React.useState(null)
+      const activeRuns = React.useSyncExternalStore(ACTIVE_RECUR_STORE.subscribe, ACTIVE_RECUR_STORE.getSnapshot, ACTIVE_RECUR_STORE.getSnapshot)
+      const activeRun = activeRuns.length > 0 ? activeRuns[0] : null
+      const sessionsCatalog = useSessionCatalog()
+      const [runPos, setRunPos] = React.useState(null)
+
+      // 即便右栏便签墙未展开，也由顶栏入口保持单例自动循环扫描器运行。
+      React.useEffect(() => retainRecurScanner(), [])
+
+      React.useEffect(() => {
+        if (!activeRun) { setRunPos(null); return undefined }
+        const syncPos = () => { setRunPos(anchor()) }
+        syncPos()
+        window.addEventListener('resize', syncPos)
+        return () => window.removeEventListener('resize', syncPos)
+      }, [activeRun && activeRun.sessionId])
 
       function showBubble(payload, ms) {
         if (hideTimerRef.current) clearTimeout(hideTimerRef.current)
@@ -5164,6 +6889,7 @@ window.__ModuleLoader__.load({
         let tries = 0
         if (bootBubbleDone) return undefined
         const attempt = () => {
+          if (ACTIVE_RECUR_STORE.getSnapshot().length > 0) return
           const snap = WALL_STORE.getSnapshot()
           if (snap.phase !== 'ready' || !(snap.pending > 0)) {
             tries += 1
@@ -5179,7 +6905,7 @@ window.__ModuleLoader__.load({
         return () => { clearTimeout(timer); if (hideTimerRef.current) clearTimeout(hideTimerRef.current) }
       }, [])
 
-      // 到期提醒：只看待完成且设了 planEndAt 的卡；阈值/时长/复检间隔读 config.remind。
+      // 到期提醒：只看一次性待完成且设了 planEndAt 的卡（排除循环卡）；阈值/时长/复检间隔读 config.remind。
       React.useEffect(() => {
         let first = null
         let interval = null
@@ -5188,7 +6914,7 @@ window.__ModuleLoader__.load({
           if (snap.phase !== 'ready') return
           const cfg = { enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5, ...(snap.config.remind || {}) }
           if (cfg.enabled === false) return
-          if (bubbleRef.current) return // 不与启动气泡 / 已有提醒同屏
+          if (bubbleRef.current || ACTIVE_RECUR_STORE.getSnapshot().length > 0) return // 不与启动气泡 / 运行中循环提示同屏
           const lead = Math.max(1, Number(cfg.leadMinutes) || 60) * 60000
           const reRemind = Math.max(1, Number(cfg.reRemindHours) || 1) * 3600000
           const now = Date.now()
@@ -5196,6 +6922,7 @@ window.__ModuleLoader__.load({
           let overdue = 0
           const keys = []
           for (const task of snap.tasks) {
+            if (task.recurrence) continue
             if (!task.planEndAt) continue
             if (task.archived) continue
             if (task.parentId) continue
@@ -5230,7 +6957,7 @@ window.__ModuleLoader__.load({
       }, [remindKey])
 
       React.useEffect(() => {
-        if (!bubble) return undefined
+        if (!bubble || activeRun) return undefined
         const onKey = (event) => { if (event.key === 'Escape') setBubble(null) }
         const onDown = (event) => {
           if (bubbleRef.current && bubbleRef.current.contains(event.target)) return
@@ -5254,7 +6981,7 @@ window.__ModuleLoader__.load({
           document.removeEventListener('pointerdown', onDown, true)
           window.removeEventListener('resize', onResize)
         }
-      }, [bubble])
+      }, [bubble, activeRun])
 
       function open() {
         setBubble(null)
@@ -5275,15 +7002,32 @@ window.__ModuleLoader__.load({
               : t('dueSoon', { n: bubble.soon, lead: leadLabel(bubble.leadMin || 60) }))
           : t('bubblePending', { n: bubble.n })
 
-      const bubbleNode = bubble ? h('div', {
-        ref: bubbleRef,
-        className: 'todo-bubble' + (bubble.kind === 'due' && bubble.overdue > 0 ? ' overdue' : ''),
-        role: 'status',
-        style: { left: `${bubble.left}px`, top: `${bubble.top}px` },
-      },
-        h('span', { className: 'todo-bubble-arrow', 'aria-hidden': true }),
-        h('span', null, bubbleText),
-        h('button', { type: 'button', className: 'todo-bubble-view', onClick: open }, t('bubbleView'))) : null
+      const runningSessionLabel = activeRun ? resolveSessionLabel(activeRun.sessionId, sessionsCatalog) : ''
+      const bubbleNode = (activeRun && runPos)
+        ? h('div', {
+          ref: bubbleRef,
+          className: 'todo-bubble running',
+          role: 'status',
+          style: { left: `${runPos.left}px`, top: `${runPos.top}px` },
+        },
+          h('span', { className: 'todo-bubble-arrow', 'aria-hidden': true }),
+          h('span', { className: 'todo-bubble-live', 'aria-hidden': true }),
+          h('span', null, t('recurRunningPrefix')),
+          h('button', {
+            type: 'button',
+            className: 'todo-bubble-view',
+            title: t('recurRunningTip', { title: activeRun.taskTitle || t('titlePlaceholder'), name: runningSessionLabel }),
+            onClick: () => { openSessionById(activeRun.sessionId) },
+          }, t('recurRunningLink')))
+        : (bubble ? h('div', {
+          ref: bubbleRef,
+          className: 'todo-bubble' + (bubble.kind === 'due' && bubble.overdue > 0 ? ' overdue' : ''),
+          role: 'status',
+          style: { left: `${bubble.left}px`, top: `${bubble.top}px` },
+        },
+          h('span', { className: 'todo-bubble-arrow', 'aria-hidden': true }),
+          h('span', null, bubbleText),
+          h('button', { type: 'button', className: 'todo-bubble-view', onClick: open }, t('bubbleView'))) : null)
 
       return h(React.Fragment, null,
         h('button', {
@@ -5396,13 +7140,14 @@ window.__ModuleLoader__.load({
       ctx.effect(() => () => {
         DSH_BRIDGE.ctx = null
         DSH_BRIDGE.sessions = null
+        DSH_BRIDGE.workspaces = null
         DSH_BRIDGE.conversation = null
         DSH_BRIDGE.uiWorkspace = null
         DSH_BRIDGE.uiSession = null
         DSH_BRIDGE.layout = null
       }, 'todo-wall: bridge cleanup')
       if (typeof ctx.inject === 'function') {
-        for (const svc of ['sessions', 'conversation', 'uiWorkspace', 'uiSession', 'layout']) {
+        for (const svc of ['sessions', 'workspaces', 'conversation', 'uiWorkspace', 'uiSession', 'layout']) {
           try {
             ctx.inject([svc], (scope) => {
               scope.effect(() => {
