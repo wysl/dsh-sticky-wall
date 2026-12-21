@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.7
+
+### 🐛 问题修复
+- 修复多机同步客户端在偶发拉取超时或长连接断开后，即使后续 `pull()` 与 SSE 均正常同步到最新便签状态，界面仍永久卡在「同步离线」的问题：`pull()` 拉取成功与 SSE 收到任意数据帧/心跳时均自动恢复在线状态，并在 SSE 未连时立刻触发重连；前端 `syncPull` 同步即时刷新状态栏。
+- 修复 Node 默认 5 分钟 `requestTimeout` 及内置 `fetch` `bodyTimeout` 导致同步 SSE 长连接每隔数分钟被动断开的问题：服务端显式关闭 `requestTimeout` 与 `/sync/events` 超时并开启 TCP `keepAlive`，客户端 SSE 改用原生 `node:http` / `node:https` 长连接。
+
 ## v0.3.6
 
 ### ✨ 新增功能

@@ -2646,7 +2646,10 @@ window.__ModuleLoader__.load({
         },
         async syncPull() {
           const result = await post('/sync/pull', {})
-          if (result.ok) void refresh()
+          if (result.ok) {
+            if (result.data && result.data.syncStatus) emit({ syncStatus: result.data.syncStatus })
+            void refresh()
+          }
           return result
         },
         async syncUploadLocal() {

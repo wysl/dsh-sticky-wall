@@ -9,7 +9,8 @@
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { createServer, request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { networkInterfaces } from 'node:os'
 import { dirname } from 'node:path'
 
@@ -356,6 +357,13 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
 
     if (path === '/sync/events') {
       if (method !== 'GET') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return }
+      if (typeof req.setTimeout === 'function') req.setTimeout(0)
+      if (typeof res.setTimeout === 'function') res.setTimeout(0)
+      if (req.socket) {
+        if (typeof req.socket.setTimeout === 'function') req.socket.setTimeout(0)
+        if (typeof req.socket.setKeepAlive === 'function') req.socket.setKeepAlive(true, 15_000)
+        if (typeof req.socket.setNoDelay === 'function') req.socket.setNoDelay(true)
+      }
       res.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
@@ -440,6 +448,9 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
       const srv = createServer((req, res) => {
         void handleRequest(req, res)
       })
+      // 禁用 Node 默认 5 分钟 requestTimeout，防止长连接 SSE 被定时断开
+      srv.requestTimeout = 0
+      srv.headersTimeout = 60_000
       srv.on('error', (err) => {
         lastError = String((err && err.message) || err)
         if (log) log(`sync server error: ${lastError}`)
@@ -485,8 +496,9 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
   let mirror = { tasks: [], trash: [], labelDefs: {}, workspaces: [], rev: 0, lastSyncAt: null }
   let active = false
   let connected = false
+  let streamLive = false
   let lastError = null
-  let streamAbort = null
+  let streamReq = null
   let reconnectTimer = null
   let retryDelayMs = 1000
   let pulling = null
@@ -559,9 +571,15 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
           rev: Number.isFinite(body.data.rev) ? body.data.rev : mirror.rev + 1,
           lastSyncAt: new Date().toISOString(),
         }
+        connected = true
         lastError = null
+        retryDelayMs = 1000
         persistCache()
         if (onMirrorUpdate) onMirrorUpdate(reason)
+        if (active && !streamLive) {
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
+          void connectStream()
+        }
         return { ok: true, rev: mirror.rev, taskCount: mirror.tasks.length }
       } catch (err) {
         lastError = err && err.name === 'AbortError'
@@ -593,57 +611,92 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
     if (typeof reconnectTimer.unref === 'function') reconnectTimer.unref()
   }
 
-  async function connectStream() {
+  function connectStream() {
     if (!active) return
     const cfg = getConfig() || {}
     if (!cfg.serverUrl || !cfg.token) {
       connected = false
+      streamLive = false
       lastError = 'Sync serverUrl or token is missing'
       return
     }
-    if (streamAbort) {
-      try { streamAbort.abort() } catch { /* ignore */ }
+    if (streamReq) {
+      try { streamReq.destroy() } catch { /* ignore */ }
+      streamReq = null
     }
-    const ac = new AbortController()
-    streamAbort = ac
+    streamLive = false
+    let parsedUrl
     try {
-      const res = await fetch(`${cfg.serverUrl}/sync/events`, {
-        method: 'GET',
-        headers: {
-          authorization: `Bearer ${cfg.token}`,
-          accept: 'text/event-stream',
-        },
-        signal: ac.signal,
-      })
-      if (res.status === 401 || res.status === 403) {
-        connected = false
-        lastError = 'Authentication failed: invalid sync token'
-        if (onMirrorUpdate) onMirrorUpdate('sync-status')
-        scheduleReconnect()
+      parsedUrl = new URL(`${cfg.serverUrl}/sync/events`)
+    } catch {
+      connected = false
+      lastError = 'Invalid sync serverUrl'
+      return
+    }
+    const requester = parsedUrl.protocol === 'https:' ? httpsRequest : httpRequest
+    let settled = false
+    const onDisconnect = (errMsg = null) => {
+      if (settled) return
+      settled = true
+      if (streamReq === req) streamReq = null
+      streamLive = false
+      if (!active) return
+      connected = false
+      if (errMsg) {
+        lastError = errMsg
+        if (log) log(`sync client SSE error: ${lastError}`)
+      }
+      if (onMirrorUpdate) onMirrorUpdate('sync-status')
+      scheduleReconnect()
+    }
+    const req = requester(parsedUrl, {
+      method: 'GET',
+      headers: {
+        authorization: `Bearer ${cfg.token}`,
+        accept: 'text/event-stream',
+        'cache-control': 'no-cache',
+        connection: 'keep-alive',
+      },
+    }, (res) => {
+      if (!active || streamReq !== req) {
+        try { res.destroy() } catch { /* ignore */ }
         return
       }
-      if (!res.ok || !res.body) {
-        connected = false
-        lastError = `SSE HTTP ${res.status}`
-        if (onMirrorUpdate) onMirrorUpdate('sync-status')
-        scheduleReconnect()
+      const statusCode = res.statusCode || 0
+      if (statusCode === 401 || statusCode === 403) {
+        try { res.resume() } catch { /* ignore */ }
+        onDisconnect('Authentication failed: invalid sync token')
         return
       }
+      if (statusCode < 200 || statusCode >= 300) {
+        try { res.resume() } catch { /* ignore */ }
+        onDisconnect(`SSE HTTP ${statusCode}`)
+        return
+      }
+      streamLive = true
       connected = true
       lastError = null
       retryDelayMs = 1000
+      if (typeof res.setTimeout === 'function') res.setTimeout(0)
+      if (res.socket) {
+        if (typeof res.socket.setTimeout === 'function') res.socket.setTimeout(0)
+        if (typeof res.socket.setKeepAlive === 'function') res.socket.setKeepAlive(true, 15_000)
+      }
       // 连上 SSE 后立刻拉一次全量快照，补齐断线期间可能错过的变更
-      await pull('sync')
+      void pull('sync')
 
-      const reader = res.body.getReader()
-      const decoder = new TextDecoder()
+      res.setEncoding('utf8')
       let buffer = ''
       let eventName = ''
       let dataLines = []
-      while (active && !ac.signal.aborted) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
+      res.on('data', (chunk) => {
+        if (!active || streamReq !== req) return
+        if (!connected) {
+          connected = true
+          lastError = null
+          if (onMirrorUpdate) onMirrorUpdate('sync-status')
+        }
+        buffer += chunk
         const lines = buffer.split(/\r?\n/)
         buffer = lines.pop() || ''
         for (const line of lines) {
@@ -666,17 +719,19 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
             dataLines.push(line.slice(5).trim())
           }
         }
-      }
-    } catch (err) {
-      if (!active || ac.signal.aborted) return
-      lastError = String((err && err.message) || err)
-      if (log) log(`sync client SSE error: ${lastError}`)
-    }
-    if (active && streamAbort === ac) {
-      connected = false
-      if (onMirrorUpdate) onMirrorUpdate('sync-status')
-      scheduleReconnect()
-    }
+      })
+      res.on('end', () => onDisconnect(null))
+      res.on('close', () => onDisconnect(null))
+      res.on('error', (err) => onDisconnect(String((err && err.message) || err)))
+    })
+    streamReq = req
+    if (typeof req.setTimeout === 'function') req.setTimeout(0)
+    req.on('socket', (socket) => {
+      if (typeof socket.setTimeout === 'function') socket.setTimeout(0)
+      if (typeof socket.setKeepAlive === 'function') socket.setKeepAlive(true, 15_000)
+    })
+    req.on('error', (err) => onDisconnect(String((err && err.message) || err)))
+    req.end()
   }
 
   async function forwardOp(op, payload) {
@@ -738,10 +793,11 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
   function stop() {
     active = false
     connected = false
+    streamLive = false
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
-    if (streamAbort) {
-      try { streamAbort.abort() } catch { /* ignore */ }
-      streamAbort = null
+    if (streamReq) {
+      try { streamReq.destroy() } catch { /* ignore */ }
+      streamReq = null
     }
   }
 
