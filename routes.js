@@ -69,6 +69,14 @@ async function readJsonBody(request) {
 export function registerRoutes(webServer, service) {
   if (!webServer || typeof webServer.register !== 'function') throw new Error('The webServer service is unavailable.')
   const disposers = []
+  const activeStreams = new Set()
+
+  function closeAllStreams() {
+    for (const close of [...activeStreams]) {
+      try { close(true) } catch { /* 关闭 SSE 流不能抛错 */ }
+    }
+    activeStreams.clear()
+  }
 
   function route(path, methods, handle) {
     const handler = async function (request, response) {
@@ -118,6 +126,7 @@ export function registerRoutes(webServer, service) {
     route('/tasks/arrange', ['POST'], ({ body }) => service.arrange(body))
     route('/tasks/delete', ['POST'], ({ body }) => service.remove(body))
     route('/open', ['POST'], ({ body }) => service.open(body))
+    route('/pick-file', ['POST'], ({ body }) => service.pickFile(body))
     route('/export', ['GET'], () => service.exportWall())
     route('/import', ['POST'], ({ body }) => service.importWall(body))
     route('/tasks/restore', ['POST'], ({ body }) => service.restore(body))
@@ -131,8 +140,62 @@ export function registerRoutes(webServer, service) {
     route('/stats', ['GET'], () => service.stats())
     route('/labels', ['GET'], () => service.labels())
     route('/file', ['GET'], ({ url }) => service.serveFile(url.searchParams.get('path')))
+    // 实时事件推送（SSE）：Agent / 面板 / 外部改墙时立即通知前端刷新。
+    disposers.push(webServer.register({
+      kind: 'exact',
+      path: `${PREFIX}/events`,
+      auth: 'required',
+      handler(request, response) {
+        const method = String(request.method || 'GET').toUpperCase()
+        if (method !== 'GET') {
+          sendJson(response, 405, { ok: false, error: `Unsupported request method: ${method}` })
+          return
+        }
+        response.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+        })
+        if (typeof response.flushHeaders === 'function') response.flushHeaders()
+        let closed = false
+        const writeFrame = (chunk) => {
+          if (closed || response.writableEnded || response.destroyed) return
+          try {
+            response.write(chunk)
+          } catch {
+            cleanup(false)
+          }
+        }
+        const unsubscribe = typeof service.subscribe === 'function'
+          ? service.subscribe((event) => {
+            writeFrame(`event: change\ndata: ${JSON.stringify(event)}\n\n`)
+          })
+          : () => {}
+        const ping = setInterval(() => {
+          writeFrame(': ping\n\n')
+        }, 25000)
+        if (typeof ping.unref === 'function') ping.unref()
+        const cleanup = (endResponse = false) => {
+          if (closed) return
+          closed = true
+          clearInterval(ping)
+          try { unsubscribe() } catch { /* 撤销不能抛错 */ }
+          activeStreams.delete(cleanup)
+          if (endResponse && !response.writableEnded && !response.destroyed) {
+            try { response.end() } catch { /* 已经结束 */ }
+          }
+        }
+        activeStreams.add(cleanup)
+        if (typeof request.on === 'function') request.on('close', () => cleanup(false))
+        if (typeof response.on === 'function') response.on('close', () => cleanup(false))
+        const initialRev = typeof service.rev === 'function' ? service.rev() : 0
+        writeFrame(`event: ready\ndata: ${JSON.stringify({ rev: initialRev })}\n\n`)
+      },
+    }))
   } catch (error) {
     // 部分注册失败不能泄漏已经注册上的路由。
+    closeAllStreams()
     for (const dispose of disposers.splice(0)) {
       try {
         if (typeof dispose === 'function') dispose()
@@ -142,6 +205,7 @@ export function registerRoutes(webServer, service) {
   }
 
   return function disposeRoutes() {
+    closeAllStreams()
     for (const dispose of disposers.splice(0)) {
       try {
         if (typeof dispose === 'function') dispose()

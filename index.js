@@ -19,7 +19,7 @@ import { registerRoutes } from './routes.js'
 export const name = '@wysl/dsh-sticky-wall'
 export const inject = ['tools']
 
-let PLUGIN_VERSION = '0.3.1'
+let PLUGIN_VERSION = '0.3.2'
 try {
   const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
   if (pkg && typeof pkg.version === 'string' && pkg.version) PLUGIN_VERSION = pkg.version
@@ -199,6 +199,10 @@ function normalizeAttachment(input) {
     throw userError('attachment must be a path string or an object with name and path')
   }
   if (!path) throw userError('attachment path must not be empty')
+  if ((path.startsWith('"') && path.endsWith('"')) || (path.startsWith("'") && path.endsWith("'"))) {
+    path = path.slice(1, -1).trim()
+  }
+  if (!path) throw userError('attachment path must not be empty')
   if (path.length > 1000) throw userError('attachment path is longer than 1000 characters')
   const kind = /^https?:\/\//i.test(path) ? 'link' : 'file'
   if (!name) name = kind === 'link' ? (lastSegment(path) || path) : basename(path)
@@ -372,6 +376,7 @@ function createStore(ctx) {
           note: typeof task.note === 'string' ? task.note : '',
           status: STATUSES.indexOf(task.status) >= 0 ? task.status : 'planned',
           workspaceId: typeof task.workspaceId === 'string' ? task.workspaceId : null,
+          sessionId: typeof task.sessionId === 'string' && task.sessionId !== '' ? task.sessionId : null,
           planStartAt: typeof task.planStartAt === 'string' ? task.planStartAt : null,
           planEndAt: typeof task.planEndAt === 'string' ? task.planEndAt : null,
           attachments: Array.isArray(task.attachments)
@@ -439,9 +444,13 @@ function createStore(ctx) {
       tasksStamp = fileStamp(TASKS_FILE)
       trashStamp = fileStamp(TRASH_FILE)
     },
-    /** 文件被外部改过才重载；没改就用内存数据，不反复读盘。 */
+    /** 文件被外部改过才重载；没改就用内存数据，不反复读盘。返回是否发生了重载。 */
     refresh() {
-      if (fileStamp(TASKS_FILE) !== tasksStamp || fileStamp(TRASH_FILE) !== trashStamp) store.load()
+      if (fileStamp(TASKS_FILE) !== tasksStamp || fileStamp(TRASH_FILE) !== trashStamp) {
+        store.load()
+        return true
+      }
+      return false
     },
     read() {
       return clone(store.items)
@@ -471,6 +480,7 @@ function buildTask(input = {}, overrides = {}) {
     note: textField(input.note, 'note', MAX_NOTE) ?? '',
     status: input.status === undefined || input.status === null ? 'planned' : statusField(input.status),
     workspaceId: textField(input.workspaceId, 'workspaceId', 200) ?? null,
+    sessionId: textField(input.sessionId, 'sessionId', 200) ?? null,
     planStartAt: isoField(input.planStartAt, 'planStartAt'),
     planEndAt: isoField(input.planEndAt, 'planEndAt'),
     attachments: normalizeAttachments(input.attachments),
@@ -486,6 +496,61 @@ function buildTask(input = {}, overrides = {}) {
 }
 
 function createOperations(ctx, store, configRef, syncTools, wdRef) {
+  // 变更版本号与实时订阅：Agent / 面板写操作立刻广播，外部直写文件在有订阅者时自动检测并推送。
+  let rev = 1
+  let currentSource = 'panel'
+  const changeListeners = new Set()
+  let externalWatchTimer = null
+
+  function emitChange(reason, ids = [], source = currentSource) {
+    rev += 1
+    const event = {
+      rev,
+      reason,
+      source,
+      ids: Array.isArray(ids) ? ids.filter((id) => typeof id === 'string' && id !== '') : [],
+      at: nowIso(),
+    }
+    for (const listener of [...changeListeners]) {
+      try { listener(event) } catch { /* 单个订阅者异常不影响其他订阅者 */ }
+    }
+  }
+
+  function runWithSource(source, fn) {
+    const prev = currentSource
+    currentSource = source
+    try {
+      return fn()
+    } finally {
+      currentSource = prev
+    }
+  }
+
+  function syncExternal() {
+    if (store.refresh()) emitChange('external', [], 'external')
+  }
+
+  function subscribe(listener) {
+    if (typeof listener !== 'function') return () => {}
+    changeListeners.add(listener)
+    if (changeListeners.size === 1 && externalWatchTimer === null) {
+      externalWatchTimer = setInterval(() => {
+        try { syncExternal() } catch { /* 外部探测失败不中断订阅 */ }
+      }, 2000)
+      if (typeof externalWatchTimer.unref === 'function') externalWatchTimer.unref()
+    }
+    let active = true
+    return () => {
+      if (!active) return
+      active = false
+      changeListeners.delete(listener)
+      if (changeListeners.size === 0 && externalWatchTimer !== null) {
+        clearInterval(externalWatchTimer)
+        externalWatchTimer = null
+      }
+    }
+  }
+
   /** 父→子级联：父状态改变时所有后代跟随同一状态（带环检测防死递归）。 */
   function cascadeStatus(task, now, visited = new Set()) {
     visited.add(task.id)
@@ -549,6 +614,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   function describe(task, verbose = false) {
     const parts = [task.archived ? `${task.status} -> archived` : task.status]
     if (task.workspaceId) parts.push(`workspace ${resolveWorkspace(task.workspaceId)}`)
+    if (task.sessionId) parts.push(`session ${task.sessionId}`)
     const start = task.planStartAt ? `start ${shortWhen(task.planStartAt)}` : ''
     const end = task.planEndAt ? `end ${shortWhen(task.planEndAt)}` : ''
     if (start || end) parts.push([start, end].filter(Boolean).join(' -> '))
@@ -557,7 +623,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     if (labelEntries.length > 0) parts.push(`labels ${labelEntries.slice(0, 4).map(([k, v]) => `${k}=${v}`).join(', ')}${labelEntries.length > 4 ? ', …' : ''}`)
     const children = store.items.filter((item) => item.parentId === task.id).length
     if (children > 0) parts.push(`${children} subtask(s)`)
-    if (!task.workspaceId && !start && !end && task.attachments.length === 0 && children === 0) {
+    if (!task.workspaceId && !task.sessionId && !start && !end && task.attachments.length === 0 && children === 0) {
       parts.push('plain note, no optional fields')
     }
     if (task.note) parts.push('has body text')
@@ -609,6 +675,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     }
     const query = typeof options.query === 'string' ? options.query.trim().toLowerCase() : ''
     const workspace = typeof options.workspace === 'string' ? options.workspace.trim().toLowerCase() : ''
+    const session = typeof options.session === 'string' ? options.session.trim().toLowerCase() : ''
     const workspaces = workspaceOptions(ctx)
     const matchWorkspace = (task) => {
       if (!workspace) return true
@@ -617,6 +684,11 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const found = workspaces.find((item) => item.id === task.workspaceId)
       return found ? found.title.toLowerCase().includes(workspace) : false
     }
+    const matchSession = (task) => {
+      if (!session) return true
+      if (!task.sessionId) return false
+      return task.sessionId.toLowerCase().includes(session)
+    }
     const limit = Number.isFinite(options.limit) ? Math.max(1, Math.min(50, Math.floor(options.limit))) : 20
     const offset = Number.isFinite(options.offset) ? Math.max(0, Math.floor(options.offset)) : 0
     const filtered = store.items
@@ -624,6 +696,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       .filter((task) => (archivedMode === 'include' ? true : archivedMode === 'only' ? task.archived === true : task.archived !== true))
       .filter(matchLabel)
       .filter(matchWorkspace)
+      .filter(matchSession)
       .filter((task) => !query || task.title.toLowerCase().includes(query) || task.note.toLowerCase().includes(query))
       .sort((left, right) => {
         // 先按状态分组（规划中→进行中→已完成→已撤销），组内最近改过的在前。
@@ -640,6 +713,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const tasks = store.read()
       return {
         version: PLUGIN_VERSION,
+        rev,
         tasks,
         config: snapshotConfig(),
         statuses: STATUSES.slice(),
@@ -674,6 +748,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         configRef.current = { ...configRef.current, labelDefs: normalizeLabelDefs(body.labelDefs) }
         writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
       }
+      if (has(body, 'llmTools') || has(body, 'remind') || has(body, 'labelDefs')) emitChange('config')
       return { ...snapshotConfig(), configFile: CONFIG_FILE }
     },
 
@@ -712,6 +787,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       store.items.push(task)
       if (task.parentId && task.status === 'planned') floorParentPlanned(task, nowIso())
       store.persist()
+      emitChange('create', [task.id])
       return { task: clone(task), warning: timeWarning(task) }
     },
 
@@ -732,6 +808,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (has(patch, 'x')) task.x = positionField(patch.x, 'x') ?? task.x
       if (has(patch, 'y')) task.y = positionField(patch.y, 'y') ?? task.y
       if (has(patch, 'workspaceId')) task.workspaceId = textField(patch.workspaceId, 'workspaceId', 200) ?? null
+      if (has(patch, 'sessionId')) task.sessionId = textField(patch.sessionId, 'sessionId', 200) ?? null
       if (has(patch, 'planStartAt')) task.planStartAt = isoField(patch.planStartAt, 'planStartAt')
       if (has(patch, 'planEndAt')) task.planEndAt = isoField(patch.planEndAt, 'planEndAt')
 
@@ -739,6 +816,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       for (const field of stringList(patch.clear, 'clear')) {
         if (field === 'note') task.note = ''
         else if (field === 'workspaceId') task.workspaceId = null
+        else if (field === 'sessionId') task.sessionId = null
         else if (field === 'planStartAt') task.planStartAt = null
         else if (field === 'planEndAt') task.planEndAt = null
         else if (field === 'attachments') task.attachments = []
@@ -768,6 +846,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       task.updatedAt = now
       store.items[index] = task
       store.persist()
+      emitChange('update', [task.id])
       return { task: clone(task), warning: timeWarning(task) }
     },
 
@@ -802,6 +881,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         update.task.updatedAt = now
       }
       store.persist()
+      emitChange('arrange', updates.map((u) => u.task.id))
       return { count: updates.length }
     },
 
@@ -824,6 +904,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       store.trash.unshift({ task: removed, deletedAt: nowIso() })
       if (store.trash.length > TRASH_MAX) store.trash.length = TRASH_MAX
       store.persistTrash()
+      emitChange('remove', [id])
       return { id, title: removed.title, detached }
     },
 
@@ -840,6 +921,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       placeNewTask(task)
       store.persist()
       store.persistTrash()
+      emitChange('restore', [task.id])
       return { task: clone(task) }
     },
 
@@ -851,6 +933,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const count = store.trash.length
       store.trash = []
       store.persistTrash()
+      if (count > 0) emitChange('emptyTrash')
       return { count }
     },
 
@@ -870,6 +953,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         count += 1
       }
       store.persist()
+      if (count > 0) emitChange('archive', ids)
       return { count }
     },
 
@@ -888,6 +972,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         count += 1
       }
       store.persist()
+      if (count > 0) emitChange('unarchive', ids)
       return { count }
     },
 
@@ -957,6 +1042,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
       }
       store.persist()
+      emitChange('import')
       return { mode, added, skipped, total: store.items.length }
     },
 
@@ -1021,6 +1107,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       copy.y = (source.y ?? 24) + 24
       store.items.push(copy)
       store.persist()
+      emitChange('duplicate', [copy.id])
       return { task: clone(copy) }
     },
 
@@ -1035,6 +1122,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       task.planEndAt = new Date(from + days * 86400000).toISOString()
       task.updatedAt = nowIso()
       store.persist()
+      emitChange('postpone', [task.id])
       return { task: clone(task), days }
     },
 
@@ -1058,9 +1146,9 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         return { format: fmt, text: lines.join('\n') }
       }
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const rows = [['id', 'title', 'status', 'archived', 'workspaceId', 'planStartAt', 'planEndAt', 'note'].join(',')]
+      const rows = [['id', 'title', 'status', 'archived', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'note'].join(',')]
       for (const t of data.tasks) {
-        rows.push([t.id, t.title, t.status, t.archived, t.workspaceId, t.planStartAt, t.planEndAt, t.note].map(esc).join(','))
+        rows.push([t.id, t.title, t.status, t.archived, t.workspaceId, t.sessionId, t.planStartAt, t.planEndAt, t.note].map(esc).join(','))
       }
       return { format: fmt, text: rows.join('\n') }
     },
@@ -1078,6 +1166,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const hasLabels = has(patch, 'labels')
       const hasColor = has(patch, 'color')
       const hasWorkspace = has(patch, 'workspaceId')
+      const hasSession = has(patch, 'sessionId')
       const hasStart = has(patch, 'planStartAt')
       const hasEnd = has(patch, 'planEndAt')
 
@@ -1087,6 +1176,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const nextLabels = hasLabels ? normalizeLabels(patch.labels) : undefined
       const nextColor = hasColor ? colorField(patch.color) : undefined
       const nextWorkspace = hasWorkspace ? (textField(patch.workspaceId, 'workspaceId', 200) ?? null) : undefined
+      const nextSession = hasSession ? (textField(patch.sessionId, 'sessionId', 200) ?? null) : undefined
       const nextStart = hasStart ? isoField(patch.planStartAt, 'planStartAt') : undefined
       const nextEnd = hasEnd ? isoField(patch.planEndAt, 'planEndAt') : undefined
 
@@ -1105,12 +1195,14 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         if (hasLabels) task.labels = { ...nextLabels }
         if (hasColor) task.color = nextColor
         if (hasWorkspace) task.workspaceId = nextWorkspace
+        if (hasSession) task.sessionId = nextSession
         if (hasStart) task.planStartAt = nextStart
         if (hasEnd) task.planEndAt = nextEnd
         task.updatedAt = now
         updated.push(id)
       }
       store.persist()
+      if (updated.length > 0) emitChange('bulkUpdate', updated)
       return { updated: updated.length, failed }
     },
 
@@ -1150,6 +1242,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (store.items.length + entries.length > MAX_TASKS) throw userError(`the wall cannot hold more than ${MAX_TASKS} notes`, 409, 'WALL_FULL')
 
       const inheritWorkspace = body.inheritWorkspace !== false
+      const inheritSession = body.inheritSession !== false
       const promoteParent = body.markParentActive === true && parent.status !== 'done' && parent.status !== 'cancelled'
       const defaultStatus = body.status === undefined || body.status === null
         ? (promoteParent ? 'active' : parent.status)
@@ -1164,6 +1257,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
           note: source.note ?? body.note,
           status: source.status ?? defaultStatus,
           workspaceId: source.workspaceId ?? (inheritWorkspace ? parent.workspaceId : undefined),
+          sessionId: source.sessionId ?? (inheritSession ? parent.sessionId : undefined),
           planStartAt: source.planStartAt,
           planEndAt: source.planEndAt,
           parentId: parent.id,
@@ -1183,6 +1277,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const plannedChild = created.find((c) => c.status === 'planned')
       if (plannedChild) floorParentPlanned(plannedChild, now)
       store.persist()
+      emitChange('split', [parent.id, ...created.map((t) => t.id)])
       return { parent: clone(parent), created: created.map(clone), warning: timeWarning(parent) }
     },
 
@@ -1228,6 +1323,93 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       }
       return { opened: true, path: target }
     },
+
+    /** 调起系统原生文件选择器，返回用户选中的本地绝对路径列表（取消时返回空数组）。 */
+    pickFile(body = {}) {
+      if (!isPlainObject(body)) throw userError('pickFile payload must be an object')
+      let initialDir = ''
+      if (typeof body.workspaceId === 'string' && body.workspaceId.trim() !== '') {
+        const ws = workspaceOptions(ctx).find((item) => item.id === body.workspaceId.trim())
+        if (ws && ws.path && existsSync(ws.path)) initialDir = ws.path
+      }
+      const platform = process.platform
+      return new Promise((resolvePromise, rejectPromise) => {
+        let cmd
+        let args
+        let env = { ...process.env }
+        if (platform === 'win32') {
+          cmd = 'powershell.exe'
+          env.DSH_PICK_DIR = initialDir
+          args = [
+            '-NoProfile',
+            '-NonInteractive',
+            '-STA',
+            '-WindowStyle', 'Hidden',
+            '-Command',
+            [
+              '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+              'Add-Type -AssemblyName System.Windows.Forms',
+              '$dlg = New-Object System.Windows.Forms.OpenFileDialog',
+              '$dlg.Multiselect = $true',
+              'if ($env:DSH_PICK_DIR -and (Test-Path -LiteralPath $env:DSH_PICK_DIR)) { $dlg.InitialDirectory = $env:DSH_PICK_DIR }',
+              '$owner = New-Object System.Windows.Forms.Form',
+              '$owner.TopMost = $true',
+              '$owner.StartPosition = "Manual"',
+              '$owner.Location = New-Object System.Drawing.Point(-32000, -32000)',
+              '$owner.Size = New-Object System.Drawing.Size(1, 1)',
+              '$owner.ShowInTaskbar = $false',
+              '$res = $dlg.ShowDialog($owner)',
+              '$owner.Dispose()',
+              'if ($res -eq [System.Windows.Forms.DialogResult]::OK) { foreach ($f in $dlg.FileNames) { [Console]::WriteLine($f) } }',
+            ].join('; '),
+          ]
+        } else if (platform === 'darwin') {
+          cmd = 'osascript'
+          args = [
+            '-e',
+            'try',
+            '-e', 'set picked to choose file with multiple selections allowed',
+            '-e', 'set out to ""',
+            '-e', 'repeat with f in picked',
+            '-e', 'set out to out & POSIX path of f & linefeed',
+            '-e', 'end repeat',
+            '-e', 'return out',
+            '-e', 'on error number -128',
+            '-e', 'return ""',
+            '-e', 'end try',
+          ]
+        } else {
+          cmd = 'zenity'
+          args = ['--file-selection', '--multiple', '--separator=\n']
+          if (initialDir) args.push(`--filename=${initialDir.replace(/\/?$/, '/')}`)
+        }
+        let child
+        try {
+          child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env })
+        } catch (error) {
+          rejectPromise(userError(`cannot open file picker: ${String((error && error.message) || error)}`, 500, 'PICK_FAILED'))
+          return
+        }
+        let stdout = ''
+        let stderr = ''
+        child.stdout.setEncoding('utf8')
+        child.stdout.on('data', (chunk) => { stdout += chunk })
+        child.stderr.setEncoding('utf8')
+        child.stderr.on('data', (chunk) => { stderr += chunk })
+        child.on('error', (error) => {
+          rejectPromise(userError(`cannot open file picker: ${String((error && error.message) || error)}`, 500, 'PICK_FAILED'))
+        })
+        child.on('close', (code) => {
+          // Linux zenity 取消返回 exit 1 且无错误输出；正常取消按空列表返回。
+          const paths = stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '' && line.length <= 1000)
+          if (paths.length > 0 || code === 0 || (platform !== 'win32' && code === 1 && !stderr.trim())) {
+            resolvePromise({ paths: paths.slice(0, MAX_ATTACHMENTS) })
+          } else {
+            rejectPromise(userError(`file picker failed: ${stderr.trim() || `exit ${code}`}`, 500, 'PICK_FAILED'))
+          }
+        })
+      })
+    },
   }
 
   // 每次读写前先看 tasks.json / trash.json 是否被外部改过（手改、别的进程写入），
@@ -1235,10 +1417,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'stats', 'exportText', 'labels', 'open', 'serveFile']) {
     const operation = operations[key]
     operations[key] = (...args) => {
-      store.refresh()
+      syncExternal()
       return operation(...args)
     }
   }
+  operations.subscribe = subscribe
+  operations.rev = () => rev
 
   /** 工具结果文本：只读列表，方便模型直接引用 id。 */
   function renderList(result, verbose = false) {
@@ -1280,7 +1464,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return found ? found.title : id
   }
 
-  return { operations, renderList, defaultWorkspaceId, workspaceTitle }
+  return { operations, renderList, defaultWorkspaceId, workspaceTitle, runWithSource }
 }
 
 function toolOutput() {
@@ -1299,7 +1483,8 @@ function toolOutput() {
  * 十八个 LLM 工具。它们只在设置 llmTools === true 时注册。
  * 参数与面板操作完全同义：面板与工具调用同一套 operations。
  */
-function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle) {
+function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle, runWithSource = (_source, fn) => fn()) {
+  const asAgent = (fn) => runWithSource('agent', fn)
   return [
     {
       name: 'todo_list',
@@ -1310,7 +1495,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         + 'Archived notes are excluded by default; set archived to "only" to list the archive or "include" to mix '
         + '(archived rows are marked "<status> -> archived"). '
         + 'Use offset to page through more than limit notes. '
-        + 'A note may have no workspace, no start or end time and no attachment: those fields are optional, '
+        + 'A note may have no workspace, no linked session, no start or end time and no attachment: those fields are optional, '
         + 'and such a note is a plain sticky note.',
       parameters: {
         status: {
@@ -1321,6 +1506,10 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         workspace: {
           type: 'string',
           description: 'Only notes linked to this workspace, by id or by a case-insensitive part of its title. Omit to list every note.',
+        },
+        session: {
+          type: 'string',
+          description: 'Only notes linked to this session id (case-insensitive substring match). Omit to list every note.',
         },
         query: {
           type: 'string',
@@ -1353,6 +1542,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         const result = operations.list({
           status: args.status,
           workspace: args.workspace,
+          session: args.session,
           query: args.query,
           limit: args.limit,
           offset: args.offset,
@@ -1365,9 +1555,10 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
     {
       name: 'todo_create',
       description: 'Create a new note on the user\'s sticky-note wall (todo list). Only title is required; '
-        + 'workspace, planned start / expected end time and document attachments are optional — leave them out '
+        + 'workspace, linked session, planned start / expected end time and document attachments are optional — leave them out '
         + 'and the note is a plain sticky note. When workspaceId is omitted the note is linked automatically to '
         + 'the current session\'s workspace (matched by working directory against registered workspaces). '
+        + 'When sessionId is omitted the note is linked automatically to the current session id (pass "" to leave unlinked). '
         + 'Status defaults to planned. The note is placed on the wall '
         + 'automatically; position and paper color are managed by the panel. Use this instead of editing '
         + 'the storage file directly.',
@@ -1385,7 +1576,11 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         },
         workspaceId: {
           type: 'string',
-          description: 'Optional workspace id to link. Omit for a plain note.',
+          description: 'Optional workspace id to link. Omit to auto-link current workspace.',
+        },
+        sessionId: {
+          type: 'string',
+          description: 'Optional session id to link. Omit to auto-link current session; pass "" to leave unlinked.',
         },
         planStartAt: {
           type: 'string',
@@ -1411,18 +1606,24 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         if (workspaceId === undefined || workspaceId === null || workspaceId === '') {
           workspaceId = (await defaultWorkspaceId(exec)) || undefined
         }
-        const result = operations.create({
+        let sessionId = args.sessionId
+        if (sessionId === undefined && exec && exec.agent && typeof exec.agent.id === 'string' && exec.agent.id.trim() !== '') {
+          sessionId = exec.agent.id.trim()
+        }
+        const result = asAgent(() => operations.create({
           title: args.title,
           note: args.note,
           status: args.status,
           workspaceId,
+          sessionId,
           planStartAt: args.planStartAt,
           planEndAt: args.planEndAt,
           attachments: args.attachments,
           labels: args.labels,
-        })
+        }))
         const lines = [`Created [${result.task.id}] ${result.task.title} — ${result.task.status}`]
         if (result.task.workspaceId) lines.push(`workspace ${workspaceTitle(result.task.workspaceId)}`)
+        if (result.task.sessionId) lines.push(`session ${result.task.sessionId}`)
         if (result.warning) lines.push(`warning: ${result.warning}`)
         return { text: lines.join('\n') }
       },
@@ -1430,7 +1631,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
     {
       name: 'todo_update',
       description: 'Change one note on the user\'s sticky-note wall: its title, body text, status, linked workspace, '
-        + 'planned start or expected end time, its document attachments and K/V labels. Every field is optional and an empty value '
+        + 'linked session, planned start or expected end time, its document attachments and K/V labels. Every field is optional and an empty value '
         + 'is valid — passing clear removes a field and turns the note back into a plain sticky note. '
         + 'Status is limited to planned, active, done and cancelled.',
       parameters: {
@@ -1450,6 +1651,10 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
           type: 'string',
           description: 'Workspace id to link. Omit to keep the current link; use clear with "workspaceId" to unlink.',
         },
+        sessionId: {
+          type: 'string',
+          description: 'Session id to link. Omit to keep the current link; use clear with "sessionId" to unlink.',
+        },
         planStartAt: {
           type: 'string',
           description: 'Planned start, ISO date-time such as 2026-11-25T09:00:00+08:00. Use clear with "planStartAt" to remove it.',
@@ -1461,7 +1666,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         clear: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional fields to remove: note, workspaceId, planStartAt, planEndAt, attachments.',
+          description: 'Optional fields to remove: note, workspaceId, sessionId, planStartAt, planEndAt, attachments.',
         },
         addAttachments: {
           type: 'array',
@@ -1481,13 +1686,13 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['title', 'note', 'status', 'workspaceId', 'planStartAt', 'planEndAt', 'labels']) {
+        for (const field of ['title', 'note', 'status', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'labels']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
         for (const field of ['clear', 'addAttachments', 'removeAttachments']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
-        const result = operations.update({ id: args.id, patch })
+        const result = asAgent(() => operations.update({ id: args.id, patch }))
         const lines = [`Updated [${result.task.id}] ${result.task.title} — ${result.task.status}`]
         if (result.warning) lines.push(`warning: ${result.warning}`)
         if (result.task.parentId) lines.push(`subtask of ${result.task.parentId}`)
@@ -1497,7 +1702,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
     {
       name: 'todo_split',
       description: 'Break one note on the user\'s sticky-note wall into several subtask notes that keep the parent link. '
-        + 'Subtasks inherit the parent\'s status and linked workspace by default; the parent note is '
+        + 'Subtasks inherit the parent\'s status, linked workspace and linked session by default; the parent note is '
         + 'left unchanged unless markParentActive is true (or a subtask is created as planned, which floors ancestors to planned). '
         + 'Use todo_update afterwards to add times or attachments to a subtask.',
       parameters: {
@@ -1528,14 +1733,14 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.split({
+        const result = asAgent(() => operations.split({
           id: args.id,
           subtasks: args.subtasks,
           note: args.note,
           status: args.status,
           markParentActive: args.markParentActive,
           inheritWorkspace: args.inheritWorkspace,
-        })
+        }))
         const lines = [`Split [${result.parent.id}] ${result.parent.title} into ${result.created.length} note(s):`]
         for (const task of result.created) {
           lines.push(`- [${task.id}] ${task.title} — ${task.status} · parent ${task.parentId}`)
@@ -1557,7 +1762,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.remove({ id: args.id })
+        const result = asAgent(() => operations.remove({ id: args.id }))
         const lines = [`Deleted [${result.id}] ${result.title} (moved to trash)`]
         if (result.detached > 0) lines.push(`detached ${result.detached} subtask(s)`)
         return { text: lines.join('\n') }
@@ -1576,14 +1781,14 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.restore({ id: args.id })
+        const result = asAgent(() => operations.restore({ id: args.id }))
         return { text: `Restored [${result.task.id}] ${result.task.title} — ${result.task.status}` }
       },
     },
     {
       name: 'todo_bulk_update',
       description: 'Apply the same patch to many notes at once (up to 50): status, paper color, linked workspace, '
-        + 'planned start / expected end. Useful for bulk-completing or re-scheduling a group. Returns updated count '
+        + 'linked session, planned start / expected end. Useful for bulk-completing or re-scheduling a group. Returns updated count '
         + 'and any ids not found.',
       parameters: {
         ids: {
@@ -1595,6 +1800,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         status: { type: 'string', enum: ['planned', 'active', 'done', 'cancelled'], description: 'New status for all listed notes.' },
         color: { type: 'string', enum: ['cream', 'lemon', 'mint', 'sky', 'rose', 'lilac', 'peach', 'kraft', 'gray', 'tea', 'fog'], description: 'New paper color for all listed notes.' },
         workspaceId: { type: 'string', description: 'Workspace id to link for all listed notes; empty string unlinks.' },
+        sessionId: { type: 'string', description: 'Session id to link for all listed notes; empty string unlinks.' },
         planStartAt: { type: 'string', description: 'Planned start ISO date-time for all listed notes; empty string clears.' },
         planEndAt: { type: 'string', description: 'Expected end ISO date-time for all listed notes; empty string clears.' },
         labels: { type: 'object', description: 'Replace the K/V label map for all listed notes; {} clears.' },
@@ -1602,10 +1808,10 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['status', 'color', 'workspaceId', 'planStartAt', 'planEndAt', 'labels']) {
+        for (const field of ['status', 'color', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'labels']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
-        const result = operations.bulkUpdate({ ids: args.ids, patch })
+        const result = asAgent(() => operations.bulkUpdate({ ids: args.ids, patch }))
         const lines = [`Bulk updated ${result.updated} note(s)`]
         if (result.failed.length > 0) lines.push(`not found: ${result.failed.join(', ')}`)
         return { text: lines.join('\n') }
@@ -1620,7 +1826,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.arrangeGrid({ columns: args.columns })
+        const result = asAgent(() => operations.arrangeGrid({ columns: args.columns }))
         return { text: `Arranged ${result.count} note(s) into a grid` }
       },
     },
@@ -1634,7 +1840,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.archive({ ids: args.ids })
+        const result = asAgent(() => operations.archive({ ids: args.ids }))
         return { text: `Archived ${result.count} note(s)` }
       },
     },
@@ -1646,7 +1852,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.unarchive({ ids: args.ids })
+        const result = asAgent(() => operations.unarchive({ ids: args.ids }))
         return { text: `Unarchived ${result.count} note(s)` }
       },
     },
@@ -1670,7 +1876,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       output: toolOutput(),
       async execute(args) {
         if (args.confirm !== true) throw userError('emptying the trash requires confirm:true', 400, 'CONFIRM_REQUIRED')
-        const result = operations.emptyTrash()
+        const result = asAgent(() => operations.emptyTrash())
         return { text: `Emptied trash (${result.count} note(s) permanently deleted)` }
       },
     },
@@ -1709,7 +1915,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
         }
         if (!Array.isArray(tasks)) throw userError('tasks array (or JSON content) required', 400, 'IMPORT_INVALID')
         if (args.mode === 'replace' && args.confirm !== true) throw userError('replace import requires confirm:true', 400, 'CONFIRM_REQUIRED')
-        const result = operations.importWall({ mode: args.mode, tasks, labelDefs })
+        const result = asAgent(() => operations.importWall({ mode: args.mode, tasks, labelDefs }))
         return { text: `Imported: added ${result.added}, skipped ${result.skipped}, total ${result.total}` }
       },
     },
@@ -1724,13 +1930,13 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
     },
     {
       name: 'todo_duplicate',
-      description: 'Duplicate a note (title suffixed, attachments/times/workspace copied, placed offset, not archived).',
+      description: 'Duplicate a note (title suffixed, attachments/times/workspace/session copied, placed offset, not archived).',
       parameters: {
         id: { type: 'string', required: true, description: 'Task id from todo_list.' },
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.duplicate({ id: args.id })
+        const result = asAgent(() => operations.duplicate({ id: args.id }))
         return { text: `Duplicated as [${result.task.id}] ${result.task.title}` }
       },
     },
@@ -1743,7 +1949,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle)
       },
       output: toolOutput(),
       async execute(args) {
-        const result = operations.postpone({ id: args.id, days: args.days })
+        const result = asAgent(() => operations.postpone({ id: args.id, days: args.days }))
         return { text: `Postponed [${result.task.id}] by ${result.days} day(s) to ${result.task.planEndAt}` }
       },
     },
@@ -1888,7 +2094,7 @@ export function apply(ctx, rawConfig = {}) {
   const built = createOperations(ctx, store, configRef, syncTools, wdRef)
   operations = built.operations
   renderList = built.renderList
-  tools = createTools(operations, renderList, built.defaultWorkspaceId, built.workspaceTitle)
+  tools = createTools(operations, renderList, built.defaultWorkspaceId, built.workspaceTitle, built.runWithSource)
 
   ctx.effect(() => {
     syncTools(configRef.current.llmTools)
@@ -1914,6 +2120,7 @@ export function apply(ctx, rawConfig = {}) {
         arrange: (body) => operations.arrange(body),
         remove: (body) => operations.remove(body),
         open: (body) => operations.open(body),
+        pickFile: (body) => operations.pickFile(body),
         exportWall: () => operations.exportWall(),
         importWall: (body) => operations.importWall(body),
         restore: (body) => operations.restore(body),
@@ -1927,6 +2134,8 @@ export function apply(ctx, rawConfig = {}) {
         stats: () => operations.stats(),
         labels: () => operations.labels(),
         serveFile: (path) => operations.serveFile(path),
+        rev: () => operations.rev(),
+        subscribe: (listener) => operations.subscribe(listener),
       })
       webCtx.effect(() => disposeRoutes, 'dsh-todo: panel routes')
       log(ctx, 'panel routes registered')

@@ -32,8 +32,9 @@ const documentStub = {
   contains: () => false,
 }
 const stateData = {
-  version: '0.2.0',
-  tasks: [{ id: 't1', title: '冒烟', note: '', status: 'planned', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }, { id: 't2', title: '子任务', note: '', status: 'active', workspaceId: null, planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 300, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
+  version: '0.3.2',
+  rev: 1,
+  tasks: [{ id: 't1', title: '冒烟', note: '', status: 'planned', workspaceId: null, sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], parentId: null, color: 'cream', x: 24, y: 24, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }, { id: 't2', title: '子任务', note: '', status: 'active', workspaceId: null, sessionId: 'ses_smoke_1', planStartAt: null, planEndAt: null, attachments: [], labels: {}, parentId: 't1', color: 'cream', x: 24, y: 300, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
   config: { llmTools: true, remind: { enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 } },
   statuses: ['planned', 'active', 'done', 'cancelled'],
   pending: 1,
@@ -69,11 +70,33 @@ vm.runInContext(src, sandbox, { filename: 'client.js' })
 if (!mod) { console.error('FAIL: module not loaded'); process.exit(1) }
 
 const regs = {}
+const mockSessions = {
+  list: {
+    getSnapshot: () => ({ ids: ['ses_smoke_1'], byId: { ses_smoke_1: { id: 'ses_smoke_1', displayTitle: '冒烟会话', retainedBy: { mainView: 1 } } } }),
+    subscribe: () => () => {},
+  },
+  scope: () => null,
+  binding: () => null,
+}
 const ctx = {
   locale: null,
-  get: () => undefined,
+  get: (name) => (name === 'sessions' ? mockSessions : undefined),
   effect: (fn) => { try { const d = fn(); return typeof d === 'function' ? d : () => {} } catch (e) { console.error('EFFECT THROW:', e && e.stack || e); return () => {} } },
-  inject: (names, cb) => { cb({ effect: ctx.effect, shortcuts: null, workingDirectory: null, sidebarRight: { openTab: () => {} }, sidebarRightTabs: { register: () => () => {} } }) },
+  inject: (names, cb) => {
+    const scope = {
+      effect: ctx.effect,
+      shortcuts: null,
+      workingDirectory: null,
+      sidebarRight: { openTab: () => {} },
+      sidebarRightTabs: { register: () => () => {} },
+      sessions: mockSessions,
+      conversation: null,
+      uiWorkspace: { openSession: () => {} },
+      uiSession: null,
+      layout: null,
+    }
+    cb(scope)
+  },
   slots: {
     inject: (name, factory) => factory(),
     register: (opts, Comp) => { regs[(opts.name || '') + '|' + (opts.key || opts.id || '')] = Comp; return () => {} },
@@ -84,7 +107,8 @@ const paneKey = Object.keys(regs).find((k) => k.startsWith('sidebar.right.pane.t
 if (!paneKey) { console.error('FAIL: pane body not registered', Object.keys(regs)); process.exit(1) }
 const PaneBody = regs[paneKey]
 try {
-  const html = ReactDOMServer.renderToString(React.createElement(PaneBody))
+  const html = ReactDOMServer.renderToString(React.createElement(PaneBody, { sid: 'ses_smoke_1' }))
+  if (!html.includes('todo-live-dot')) { console.error('FAIL: live sync indicator missing'); process.exit(1) }
   console.log('RENDER_OK length=', html.length)
 } catch (e) {
   console.error('RENDER THROW:', e && e.stack || e)

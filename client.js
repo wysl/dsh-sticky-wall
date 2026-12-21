@@ -41,6 +41,7 @@ window.__ModuleLoader__.load({
     const NOTE_H = 260
     const GAP = 20
     const POLL_MS = 5000
+    const SSE_POLL_MS = 30000
     const ERROR_POLL_MS = 30000
     const LOADING_POLL_MS = 1500
 
@@ -74,6 +75,12 @@ window.__ModuleLoader__.load({
         ctxStatus: '状态',
         ctxColor: '纸色',
         ctxWorkspace: '关联工作区',
+        ctxSession: '关联会话',
+        ctxLinkCurrentSession: '绑定当前会话',
+        ctxJumpSession: '跳转到关联会话 ↗',
+        ctxFilterSession: '只看此会话的便签',
+        ctxToComposer: '发送到输入框',
+        ctxRunSession: '交给当前会话执行',
         ctxUnlink: '不关联',
         ctxCopyTitle: '复制标题',
         ctxCopyBody: '复制正文',
@@ -120,7 +127,7 @@ window.__ModuleLoader__.load({
         bulkLabels: '批量标签',
         bulkLabelApply: '设为该标签',
         bulkLabelClear: '清空标签',
-        labelsHint: '可从「标签设定」的预置键值中选择，也可自定义填写；自定义标签只属于本卡，不会自动进入预置注册表。值支持路径式所属关系（如 平台/客户端api）：搜索 label:键=平台/ 前缀匹配；组合可按仅按键 / 按键值分堆。',
+        labelsHint: '可从 ⋯ 创建预设键值对',
         groupByKey: '仅按键',
         groupByKeyValue: '按键值',
         ctxPostpone1: '延期 1 天',
@@ -154,8 +161,8 @@ window.__ModuleLoader__.load({
         listWorkspace: '工作区',
         listEnd: '结束',
         listActions: '操作',
-        searchHint: '搜索（支持 status: / workspace: / label:）',
-        searchTip: 'status: / workspace: / label:键=值\nlabel:键=平台/ → 前缀匹配\n其余文字搜标题/正文/标签',
+        searchHint: '搜索（支持 status: / workspace: / session: / label:）',
+        searchTip: 'status: / workspace: / session: / label:键=值\nlabel:键=平台/ → 前缀匹配\n其余文字搜标题/正文/标签',
         remindTitle: '到期提醒',
         remindDesc: '对设了预计结束且仍待完成的便签，在临近 / 到期时弹悬浮提醒。',
         remindEnabled: '启用提醒',
@@ -193,6 +200,10 @@ window.__ModuleLoader__.load({
         statusActive: '进行中',
         statusDone: '已完成',
         statusCancelled: '已撤销',
+        statusShortPlanned: '规划',
+        statusShortActive: '进行',
+        statusShortDone: '完成',
+        statusShortCancelled: '撤销',
         titleField: '标题',
         titlePlaceholder: '标题',
         noteField: '正文',
@@ -202,12 +213,41 @@ window.__ModuleLoader__.load({
         planStartField: '开始',
         planEndField: '结束',
         workspaceField: '关联工作区',
+        sessionField: '关联会话',
+        sessionUnlinked: '不关联会话',
+        sessionCurrentTag: '当前',
+        sessionBindCurrent: '绑定当前会话',
+        sessionOpen: '打开会话 ↗',
+        sessionOnly: '本会话',
+        sessionOnlyTip: '只看关联到当前会话的便签',
+        sessionAllTip: '恢复显示全部会话的便签',
+        sessionJumpTip: '点击跳转到关联会话：{name}',
+        sessionJumpFail: '当前宿主环境不支持直接切换会话，已复制会话 ID。',
+        sessionNotFound: '当前没有活动的会话。',
+        toComposer: '填到输入框',
+        runInSession: '交给当前会话',
+        sentToComposer: '已填入当前会话输入框。',
+        sentToComposerCopied: '当前 DSH 版本不支持直填输入框，已复制到剪贴板。',
+        sentToSession: '已发送给当前会话执行。',
+        sendFailed: '发送到会话失败，请稍后重试。',
+        handoffPromptHead: '请处理以下便签任务：',
+        handoffStatusLabel: '状态',
+        handoffWorkspaceLabel: '工作区',
+        handoffTimeLabel: '时间',
+        handoffLabelsLabel: '标签',
+        handoffSubtasksLabel: '子任务',
+        handoffAttachmentsLabel: '附件',
+        liveOn: '实时同步已连接',
+        liveOff: '轮询同步中',
+        agentUpdated: 'Agent 已同步更新便签墙。',
         attachmentsField: '文档附件',
-        attachmentPlaceholder: '文档路径或链接',
+        attachmentPlaceholder: '粘贴路径或链接，回车添加',
         addAttachment: '添加附件',
-        attachmentHint: '可留空；路径不存在也能先记下。',
+        pickLocalFile: '选择本地文件',
+        pickingFile: '正在选择…',
+        attachmentHint: '可留空；可选择本地文件，或粘贴路径/链接后回车。',
         missingFile: '文件不存在',
-        moreFields: '更多字段（工作区、附件）',
+        moreFields: '更多字段（工作区、会话、附件）',
         startsAt: '开始',
         endsAt: '截止',
         timeInvalidShort: '时间异常',
@@ -303,6 +343,12 @@ window.__ModuleLoader__.load({
         ctxStatus: 'Status',
         ctxColor: 'Paper color',
         ctxWorkspace: 'Link workspace',
+        ctxSession: 'Link session',
+        ctxLinkCurrentSession: 'Link current session',
+        ctxJumpSession: 'Open linked session ↗',
+        ctxFilterSession: 'Filter notes in this session',
+        ctxToComposer: 'Send to composer',
+        ctxRunSession: 'Hand off to current session',
         ctxUnlink: 'Unlink',
         ctxCopyTitle: 'Copy title',
         ctxCopyBody: 'Copy body',
@@ -349,7 +395,7 @@ window.__ModuleLoader__.load({
         bulkLabels: 'Bulk labels',
         bulkLabelApply: 'set label',
         bulkLabelClear: 'clear labels',
-        labelsHint: 'Pick presets from Label settings or type custom pairs; custom labels stay on this note and never enter the preset registry. Values support hierarchical paths (e.g. platform/client-api): search label:key=platform/ for prefix match; stack grouping offers by-key / by-key=value.',
+        labelsHint: 'Create preset key-value pairs from ⋯',
         groupByKey: 'By key',
         groupByKeyValue: 'By key=value',
         ctxPostpone1: 'Postpone 1 day',
@@ -383,8 +429,8 @@ window.__ModuleLoader__.load({
         listWorkspace: 'Workspace',
         listEnd: 'Due',
         listActions: 'Actions',
-        searchHint: 'Search (status: / workspace: / label: supported)',
-        searchTip: 'status: / workspace: / label:key=value\nlabel:key=platform/ → prefix\nPlain text: title/body/labels',
+        searchHint: 'Search (status: / workspace: / session: / label:)',
+        searchTip: 'status: / workspace: / session: / label:key=value\nlabel:key=platform/ → prefix\nPlain text: title/body/labels',
         remindTitle: 'Due reminders',
         remindDesc: 'Floating reminders for pending notes with an expected end, when near / past due.',
         remindEnabled: 'Enable reminders',
@@ -422,6 +468,10 @@ window.__ModuleLoader__.load({
         statusActive: 'In progress',
         statusDone: 'Done',
         statusCancelled: 'Cancelled',
+        statusShortPlanned: 'Plan',
+        statusShortActive: 'Doing',
+        statusShortDone: 'Done',
+        statusShortCancelled: 'Void',
         titleField: 'Title',
         titlePlaceholder: 'Title',
         noteField: 'Body',
@@ -431,12 +481,41 @@ window.__ModuleLoader__.load({
         planStartField: 'Starts',
         planEndField: 'Ends',
         workspaceField: 'Linked workspace',
+        sessionField: 'Linked session',
+        sessionUnlinked: 'No session',
+        sessionCurrentTag: 'current',
+        sessionBindCurrent: 'Link current',
+        sessionOpen: 'Open session ↗',
+        sessionOnly: 'This chat',
+        sessionOnlyTip: 'Show only notes linked to the current session',
+        sessionAllTip: 'Show notes from all sessions',
+        sessionJumpTip: 'Jump to linked session: {name}',
+        sessionJumpFail: 'Direct session switching is unavailable here; session ID copied.',
+        sessionNotFound: 'No active session is available.',
+        toComposer: 'To input',
+        runInSession: 'Send to chat',
+        sentToComposer: 'Inserted into the current session composer.',
+        sentToComposerCopied: 'Direct composer insertion is unavailable here; copied to clipboard.',
+        sentToSession: 'Sent to the current session.',
+        sendFailed: 'Failed to send to the session. Try again.',
+        handoffPromptHead: 'Please work on this sticky-wall task:',
+        handoffStatusLabel: 'Status',
+        handoffWorkspaceLabel: 'Workspace',
+        handoffTimeLabel: 'Schedule',
+        handoffLabelsLabel: 'Labels',
+        handoffSubtasksLabel: 'Subtasks',
+        handoffAttachmentsLabel: 'Attachments',
+        liveOn: 'Live sync connected',
+        liveOff: 'Polling sync',
+        agentUpdated: 'Agent updated the sticky wall.',
         attachmentsField: 'Document attachments',
-        attachmentPlaceholder: 'Document path or link',
+        attachmentPlaceholder: 'Paste path or URL, press Enter',
         addAttachment: 'Add',
-        attachmentHint: 'Optional. A path that does not exist yet is still kept.',
+        pickLocalFile: 'Choose local file',
+        pickingFile: 'Choosing…',
+        attachmentHint: 'Optional. Choose local files, or paste a path/URL and press Enter.',
         missingFile: 'File not found',
-        moreFields: 'More fields (workspace, attachments)',
+        moreFields: 'More fields (workspace, session, attachments)',
         startsAt: 'Starts',
         endsAt: 'Ends',
         timeInvalidShort: 'Invalid time',
@@ -583,6 +662,9 @@ window.__ModuleLoader__.load({
       .todo-statusbar .sep{width:1px;height:12px;background:var(--dsw-alias-border-l1)}
       .todo-statusbar .spacer{flex:1}
       .todo-statusbar .state{font-variant-numeric:tabular-nums;white-space:nowrap}
+      .todo-live-dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+      .todo-live-dot i{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
+      .todo-live-dot.on i{background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-success-primary) 24%, transparent)}
       .todo-btn.todo-toggle{height:24px;font-size:12px;padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
       .todo-toggle .dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
       .todo-toggle[data-on="true"] .dot{background:var(--dsw-alias-state-success-primary)}
@@ -596,6 +678,16 @@ window.__ModuleLoader__.load({
       .todo-note:hover{margin-top:-2px;box-shadow:var(--dsw-elevation-prominent)}
       .todo-note.removing{animation:todo-note-out .16s ease forwards;pointer-events:none}
       .todo-note.pulse .todo-tag .dot{animation:todo-dot-pulse .35s ease}
+      .todo-note.remote-pulse{box-shadow:0 0 0 2px var(--dsw-alias-state-business-primary),var(--dsw-elevation-prominent)}
+      .todo-note-session{flex:none;align-self:flex-start;max-width:100%;margin-top:4px;padding:1px 7px;border:1px solid rgba(47,93,116,.28);border-radius:999px;background:rgba(47,93,116,.08);color:#264e63;font:inherit;font-size:10.5px;line-height:15px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .todo-note-session:hover{background:rgba(47,93,116,.16);border-color:rgba(47,93,116,.5)}
+      .todo-session-actions{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+      .todo-mini.primary{color:#264e63;border-color:rgba(47,93,116,.3);background:rgba(47,93,116,.08);font-weight:600}
+      .todo-mini.primary:hover:not(:disabled){background:rgba(47,93,116,.16)}
+      .todo-mini:disabled{opacity:.45;cursor:not-allowed}
+      .todo-list-actions{display:inline-flex;align-items:center;gap:4px}
+      .todo-list-session{display:inline-flex;align-items:center;margin-left:6px;padding:0 6px;height:18px;border:1px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:10.5px;cursor:pointer;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+      .todo-list-session:hover{color:var(--dsw-alias-state-business-primary);border-color:var(--dsw-alias-state-business-primary)}
       .todo-note.quiet{filter:saturate(.55);border-color:color-mix(in srgb, var(--todo-paper, var(--todo-paper-cream)) 45%, #7a621f);box-shadow:none}
       .todo-note.quiet:hover,.todo-note.quiet:focus-visible{box-shadow:var(--dsw-elevation-panel)}
       .todo-note.arranging{transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1),box-shadow .16s,opacity .2s}
@@ -628,14 +720,16 @@ window.__ModuleLoader__.load({
       .todo-tour-head{display:flex;align-items:center;gap:8px;width:min(440px,calc(100vw - 48px));color:var(--dsw-alias-label-secondary);font-size:12px}
       .todo-tour-head .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .todo-children{display:flex;flex-direction:column;gap:4px}
-      .todo-child-row{display:flex;align-items:center;gap:6px;border:0;background:none;padding:3px 4px;border-radius:6px;cursor:pointer;color:var(--todo-ink-soft);font:inherit;font-size:12px;text-align:left}
+      .todo-child-row{display:flex;align-items:center;gap:7px;border:0;background:none;padding:3px 5px;border-radius:6px;cursor:pointer;color:var(--todo-ink-soft);font:inherit;font-size:12px;text-align:left}
       .todo-child-row:hover{background:rgba(120,100,60,.12)}
-      .todo-child-row .dot{flex:none;width:7px;height:7px;border-radius:50%;background:#8b8476}
-      .todo-child-row .dot[data-status="active"]{background:#3d7e9c}
-      .todo-child-row .dot[data-status="done"]{background:#578a5d}
-      .todo-child-row .dot[data-status="cancelled"]{background:#a7a196}
-      .todo-child-row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .todo-child-row .s{flex:none;color:var(--todo-ink-faint);font-size:11px}
+      .todo-child-tag{flex:none;box-sizing:border-box;min-width:34px;padding:0 5px;border-radius:4px;font-size:10.5px;line-height:17px;font-weight:600;text-align:center;color:#fdf6d9;background:#6f6858;box-shadow:0 1px 2px rgba(0,0,0,.16);letter-spacing:.3px}
+      .todo-child-row[data-status="active"] .todo-child-tag{background:#2f5d74}
+      .todo-child-row[data-status="done"] .todo-child-tag{background:#3f6b45}
+      .todo-child-row[data-status="cancelled"] .todo-child-tag{background:#7a746a;text-decoration:line-through}
+      .todo-child-row .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-child-row[data-status="active"] .t{color:var(--todo-ink);font-weight:600}
+      .todo-child-row[data-status="done"] .t{opacity:.82}
+      .todo-child-row[data-status="cancelled"] .t{color:var(--todo-ink-faint);text-decoration:line-through}
       .todo-labelrows{display:flex;flex-direction:column;gap:6px}
       .todo-labelrow{display:flex;gap:6px;align-items:center}
       .todo-labelrow input{box-sizing:border-box;height:28px;padding:0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;min-width:0;color-scheme:light}
@@ -700,6 +794,10 @@ window.__ModuleLoader__.load({
       .todo-status-btn[data-status="cancelled"]{text-decoration:line-through}
       .todo-details{border-top:1px solid rgba(120,100,60,.16);padding-top:7px}
       .todo-details summary{cursor:pointer;font-size:11px;color:var(--todo-ink-faint);list-style:none}
+      .todo-details summary.todo-details-head{display:flex;align-items:center;gap:4px}
+      .todo-details:not([open]) .todo-label-plus{display:none}
+      .todo-label-plus{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--todo-ink-faint);cursor:pointer;transition:background-color .12s,color .12s}
+      .todo-label-plus:hover{background:rgba(120,100,60,.12);color:var(--todo-ink)}
       .todo-details summary::-webkit-details-marker{display:none}
       .todo-details[open] summary{margin-bottom:7px}
       .todo-attach-list{display:flex;flex-direction:column;gap:4px;margin:0 0 6px;padding:0;list-style:none}
@@ -835,7 +933,7 @@ window.__ModuleLoader__.load({
       .todo-list-table col.c-status{width:110px}
       .todo-list-table col.c-workspace{width:150px}
       .todo-list-table col.c-end{width:120px}
-      .todo-list-table col.c-actions{width:70px}
+      .todo-list-table col.c-actions{width:118px}
       .todo-list-table th{text-align:left;padding:4px 8px;color:var(--dsw-alias-label-tertiary);font-weight:500;border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap}
       .todo-list-table td{padding:5px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);vertical-align:middle}
       .todo-list-table tr.selected td{background:var(--dsw-alias-interactive-bg-hover)}
@@ -1055,16 +1153,18 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 查询语法 / 模板 / 导入导出
 
-    /** 解析 status:<v> / workspace:<v> token，剩余为自由文本。 */
+    /** 解析 status:<v> / workspace:<v> / session:<v> / label:<v> token，剩余为自由文本。 */
     function parseQuery(raw) {
-      const out = { status: null, workspace: null, label: null, text: '' }
+      const out = { status: null, workspace: null, session: null, label: null, text: '' }
       const rest = []
       for (const token of String(raw || '').trim().split(/\s+/)) {
         if (!token) continue
-        const m = /^(status|workspace|label):(.*)$/i.exec(token)
+        const m = /^(status|workspace|session|label):(.*)$/i.exec(token)
         if (m && m[2]) {
-          if (m[1].toLowerCase() === 'status') out.status = m[2].toLowerCase()
-          else if (m[1].toLowerCase() === 'workspace') out.workspace = m[2].toLowerCase()
+          const key = m[1].toLowerCase()
+          if (key === 'status') out.status = m[2].toLowerCase()
+          else if (key === 'workspace') out.workspace = m[2].toLowerCase()
+          else if (key === 'session') out.session = m[2].toLowerCase()
           else out.label = m[2].trim()
         } else rest.push(token)
       }
@@ -1081,7 +1181,7 @@ window.__ModuleLoader__.load({
       return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
     }
     function exportCsv(tasks) {
-      const head = ['id', 'title', 'note', 'status', 'archived', 'color', 'workspaceId', 'planStartAt', 'planEndAt', 'parentId', 'labels']
+      const head = ['id', 'title', 'note', 'status', 'archived', 'color', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'parentId', 'labels']
       const lines = [head.join(',')]
       for (const task of tasks) {
         const vals = head.map((key) => {
@@ -1148,6 +1248,7 @@ window.__ModuleLoader__.load({
           archived: row.archived === 'true',
           color: row.color || 'cream',
           workspaceId: row.workspaceId || null,
+          sessionId: row.sessionId || null,
           planStartAt: row.planStartAt || null,
           planEndAt: row.planEndAt || null,
           parentId: row.parentId || null,
@@ -1165,6 +1266,7 @@ window.__ModuleLoader__.load({
         if (task.planStartAt) meta.push(`start ${task.planStartAt}`)
         if (task.planEndAt) meta.push(`due ${task.planEndAt}`)
         if (task.workspaceId) meta.push(`workspace ${task.workspaceId}`)
+        if (task.sessionId) meta.push(`session ${task.sessionId}`)
         if (meta.length) lines.push(`  - meta: ${meta.join(' · ')}`)
         if (task.note) for (const nl of task.note.split('\n')) lines.push(`  ${nl}`)
         lines.push('')
@@ -1192,9 +1294,11 @@ window.__ModuleLoader__.load({
             const due = /due (\S+)/.exec(body)
             const start = /start (\S+)/.exec(body)
             const ws = /workspace (\S+)/.exec(body)
+            const ses = /session (\S+)/.exec(body)
             if (due) current.planEndAt = due[1]
             if (start) current.planStartAt = start[1]
             if (ws) current.workspaceId = ws[1]
+            if (ses) current.sessionId = ses[1]
           } else {
             current.note += (current.note ? '\n' : '') + body
           }
@@ -1244,11 +1348,248 @@ window.__ModuleLoader__.load({
       return String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
     }
 
+    // ---------------------------------------------------------------- DSH 会话桥接（可选服务，向下兼容 0.2.x）
+
+    const DSH_BRIDGE = {
+      ctx: null,
+      sessions: null,
+      conversation: null,
+      uiWorkspace: null,
+      uiSession: null,
+      layout: null,
+    }
+
+    function getBridgeService(name) {
+      if (DSH_BRIDGE[name]) return DSH_BRIDGE[name]
+      try {
+        const ctx = DSH_BRIDGE.ctx
+        return ctx && typeof ctx.get === 'function' ? (ctx.get(name) || null) : null
+      } catch {
+        return null
+      }
+    }
+
+    function readSessionCatalog() {
+      const sessions = getBridgeService('sessions')
+      const uiSession = getBridgeService('uiSession')
+      const listState = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function'
+        ? sessions.list.getSnapshot()
+        : null
+      const ids = Array.isArray(listState && listState.ids) ? listState.ids : []
+      const byId = (listState && listState.byId && typeof listState.byId === 'object') ? listState.byId : {}
+      const items = ids
+        .map((id) => byId[id])
+        .filter((row) => row && typeof row.id === 'string')
+        .map((row) => ({
+          id: row.id,
+          title: row.title || '',
+          displayTitle: row.displayTitle || row.title || row.id,
+          updatedAt: row.updatedAt || 0,
+          running: row.running === true,
+        }))
+      let mainSessionId = null
+      try {
+        const cur = uiSession && uiSession.adapter && uiSession.adapter.current
+          && typeof uiSession.adapter.current.getSnapshot === 'function'
+          ? uiSession.adapter.current.getSnapshot()
+          : null
+        if (cur && typeof cur.key === 'string' && cur.key) mainSessionId = cur.key
+      } catch { /* ignore */ }
+      if (!mainSessionId) {
+        const mainRow = Object.values(byId).find((row) => row && row.retainedBy && row.retainedBy.mainView > 0)
+        if (mainRow && typeof mainRow.id === 'string') mainSessionId = mainRow.id
+      }
+      return { items, byId, mainSessionId }
+    }
+
+    function useSessionCatalog() {
+      const [catalog, setCatalog] = React.useState(() => readSessionCatalog())
+      React.useEffect(() => {
+        const unsubs = []
+        const update = () => setCatalog(readSessionCatalog())
+        try {
+          const sessions = getBridgeService('sessions')
+          if (sessions && sessions.list && typeof sessions.list.subscribe === 'function') {
+            unsubs.push(sessions.list.subscribe(update))
+          }
+        } catch { /* ignore */ }
+        try {
+          const uiSession = getBridgeService('uiSession')
+          if (uiSession && uiSession.adapter && uiSession.adapter.current && typeof uiSession.adapter.current.subscribe === 'function') {
+            unsubs.push(uiSession.adapter.current.subscribe(update))
+          }
+        } catch { /* ignore */ }
+        update()
+        return () => {
+          for (const off of unsubs) {
+            try { if (typeof off === 'function') off() } catch { /* ignore */ }
+          }
+        }
+      }, [])
+      return catalog
+    }
+
+    function shortSessionId(id) {
+      const s = String(id || '')
+      return s.length > 16 ? `${s.slice(0, 12)}…` : s
+    }
+
+    function resolveSessionLabel(sessionId, catalog) {
+      if (!sessionId) return ''
+      const row = catalog && catalog.byId ? catalog.byId[sessionId] : null
+      if (row && (row.displayTitle || row.title)) return row.displayTitle || row.title
+      return shortSessionId(sessionId)
+    }
+
+    function formatTaskPrompt(task, { kids = [], workspaces = [], t, forExecute = false }) {
+      const lines = []
+      if (forExecute) lines.push(t('handoffPromptHead'))
+      const statusLabel = t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1))
+      lines.push(`[${task.id}] ${task.title || t('titlePlaceholder')} (${statusLabel})`)
+      const meta = []
+      if (task.workspaceId) {
+        const ws = workspaces.find((w) => w.id === task.workspaceId)
+        meta.push(`${t('handoffWorkspaceLabel')}: ${ws ? (ws.title || ws.path || ws.id) : task.workspaceId}`)
+      }
+      const when = timeText(task, t)
+      if (when) meta.push(`${t('handoffTimeLabel')}: ${when}`)
+      const labelEntries = Object.entries(task.labels || {})
+      if (labelEntries.length > 0) {
+        meta.push(`${t('handoffLabelsLabel')}: ${labelEntries.map(([k, v]) => (v ? `${k}=${v}` : k)).join(', ')}`)
+      }
+      if (meta.length > 0) lines.push(meta.join(' · '))
+      if (task.note && task.note.trim()) {
+        lines.push('')
+        lines.push(task.note.trim())
+      }
+      if (kids.length > 0) {
+        lines.push('')
+        lines.push(`${t('handoffSubtasksLabel')}:`)
+        for (const c of kids) {
+          const mark = c.status === 'done' ? '[x]' : c.status === 'cancelled' ? '[-]' : '[ ]'
+          lines.push(`- ${mark} [${c.id}] ${c.title}`)
+        }
+      }
+      if (Array.isArray(task.attachments) && task.attachments.length > 0) {
+        lines.push('')
+        lines.push(`${t('handoffAttachmentsLabel')}:`)
+        for (const att of task.attachments) {
+          lines.push(`- ${att.name && att.name !== att.path ? `${att.name}: ` : ''}${att.path}`)
+        }
+      }
+      return lines.join('\n')
+    }
+
+    function openSessionById(sessionId) {
+      if (!sessionId) return { ok: false, reason: 'NO_SESSION' }
+      try {
+        const uiWorkspace = getBridgeService('uiWorkspace')
+        if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
+          uiWorkspace.openSession(sessionId)
+          return { ok: true }
+        }
+      } catch (error) {
+        console.warn('[todo-wall] uiWorkspace.openSession failed', error)
+      }
+      try {
+        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          void navigator.clipboard.writeText(sessionId)
+        }
+      } catch { /* ignore */ }
+      return { ok: false, reason: 'UNAVAILABLE' }
+    }
+
+    async function insertPromptToComposer(prompt, sessionId) {
+      const sessions = getBridgeService('sessions')
+      const conversation = getBridgeService('conversation')
+      const layout = getBridgeService('layout')
+      const targetSid = sessionId || readSessionCatalog().mainSessionId
+      if (targetSid && sessions && conversation && conversation.input && typeof conversation.input.for === 'function') {
+        try {
+          const actx = typeof sessions.scope === 'function' ? sessions.scope(targetSid) : null
+          if (actx) {
+            const input = conversation.input.for(actx)
+            if (input && typeof input.setDraft === 'function') {
+              const snap = input.state && typeof input.state.getSnapshot === 'function' ? input.state.getSnapshot() : null
+              const existing = (snap && typeof snap.draft === 'string') ? snap.draft : ''
+              const next = existing.trim() ? `${existing.trimEnd()}\n\n${prompt}` : prompt
+              input.setDraft(next)
+              if (typeof input.focus === 'function') input.focus()
+              try {
+                if (layout && layout.panelInfo && typeof layout.panelInfo.getSnapshot === 'function'
+                  && layout.panelInfo.getSnapshot()?.activePanelId !== null
+                  && typeof layout.selectPanel === 'function') {
+                  layout.selectPanel(null)
+                }
+              } catch { /* ignore */ }
+              return { ok: true, mode: 'composer', sessionId: targetSid }
+            }
+          }
+        } catch (error) {
+          console.warn('[todo-wall] conversation.input.setDraft failed, falling back to clipboard', error)
+        }
+      }
+      try {
+        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(prompt)
+          return { ok: true, mode: 'clipboard', sessionId: targetSid || null }
+        }
+      } catch { /* ignore */ }
+      return { ok: false, reason: targetSid ? 'UNAVAILABLE' : 'NO_SESSION' }
+    }
+
+    async function sendPromptToSession(prompt, sessionId) {
+      const sessions = getBridgeService('sessions')
+      const layout = getBridgeService('layout')
+      const targetSid = sessionId || readSessionCatalog().mainSessionId
+      if (!targetSid) return { ok: false, reason: 'NO_SESSION' }
+      const revealConversation = () => {
+        try {
+          if (layout && layout.panelInfo && typeof layout.panelInfo.getSnapshot === 'function'
+            && layout.panelInfo.getSnapshot()?.activePanelId !== null
+            && typeof layout.selectPanel === 'function') {
+            layout.selectPanel(null)
+          }
+        } catch { /* ignore */ }
+      }
+      if (sessions && typeof sessions.scope === 'function') {
+        try {
+          const scoped = sessions.scope(targetSid)
+          const scopedConv = scoped && (typeof scoped.get === 'function' ? scoped.get('conversation') : scoped.conversation)
+          if (scopedConv && typeof scopedConv.send === 'function') {
+            await scopedConv.send(prompt)
+            revealConversation()
+            return { ok: true, mode: 'sent', sessionId: targetSid }
+          }
+        } catch (error) {
+          console.warn('[todo-wall] scoped conversation.send failed', error)
+        }
+      }
+      if (sessions && typeof sessions.binding === 'function') {
+        try {
+          const binding = sessions.binding(targetSid)
+          if (binding && binding.session && typeof binding.session.prompt === 'function') {
+            const res = await binding.session.prompt([{ type: 'text', text: prompt }], 'queue')
+            if (!res || res.ok !== false) {
+              revealConversation()
+              return { ok: true, mode: 'sent', sessionId: targetSid }
+            }
+          }
+        } catch (error) {
+          console.warn('[todo-wall] session.prompt failed', error)
+        }
+      }
+      return insertPromptToComposer(prompt, targetSid)
+    }
+
     // ---------------------------------------------------------------- 数据源
 
     function createWallStore() {
       let snapshot = {
         phase: 'loading',
+        rev: 0,
+        live: false,
+        lastRemoteEvent: null,
         tasks: [],
         config: { llmTools: false },
         workspaces: [],
@@ -1259,6 +1600,8 @@ window.__ModuleLoader__.load({
       }
       const listeners = new Set()
       let timer = null
+      let eventSource = null
+      let visHandler = null
       let inflight = false
       let queued = false
       let stopped = false
@@ -1277,7 +1620,7 @@ window.__ModuleLoader__.load({
       }
 
       function nextDelay() {
-        if (snapshot.phase === 'ready') return POLL_MS
+        if (snapshot.phase === 'ready') return snapshot.live ? SSE_POLL_MS : POLL_MS
         if (snapshot.phase === 'error') return ERROR_POLL_MS
         return LOADING_POLL_MS
       }
@@ -1308,6 +1651,7 @@ window.__ModuleLoader__.load({
           appliedSeq = mine
           emit({
             phase: 'ready',
+            rev: typeof data.rev === 'number' ? data.rev : snapshot.rev,
             tasks: Array.isArray(data.tasks) ? data.tasks : [],
             config: data.config && typeof data.config === 'object' ? data.config : { llmTools: false },
             workspaces: Array.isArray(data.workspaces) ? data.workspaces : [],
@@ -1388,16 +1732,81 @@ window.__ModuleLoader__.load({
         }, nextDelay())
       }
 
+      function closeEvents() {
+        if (eventSource) {
+          try { eventSource.close() } catch { /* ignore */ }
+          eventSource = null
+        }
+        if (snapshot.live) emit({ live: false })
+      }
+
+      function connectEvents() {
+        if (stopped || eventSource || typeof EventSource !== 'function') return
+        try {
+          const es = new EventSource(`${API}/events`, { withCredentials: true })
+          eventSource = es
+          es.addEventListener('ready', (ev) => {
+            if (eventSource !== es) return
+            emit({ live: true })
+            schedule()
+            try {
+              const info = JSON.parse(ev.data || '{}')
+              if (typeof info.rev === 'number' && info.rev !== snapshot.rev) void refresh()
+            } catch { /* ignore */ }
+          })
+          es.addEventListener('change', (ev) => {
+            if (eventSource !== es) return
+            let detail = null
+            try { detail = JSON.parse(ev.data || '{}') } catch { detail = null }
+            if (detail && (detail.source === 'agent' || detail.source === 'external')) {
+              emit({ lastRemoteEvent: detail })
+            }
+            void refresh()
+          })
+          es.onopen = () => {
+            if (eventSource !== es) return
+            if (!snapshot.live) {
+              emit({ live: true })
+              schedule()
+            }
+          }
+          es.onerror = () => {
+            if (eventSource !== es) return
+            if (snapshot.live) {
+              emit({ live: false })
+              schedule()
+            }
+          }
+        } catch {
+          eventSource = null
+        }
+      }
+
       function subscribe(listener) {
         listeners.add(listener)
         if (listeners.size === 1) {
           stopped = false
+          connectEvents()
+          if (typeof document !== 'undefined' && !visHandler) {
+            visHandler = () => {
+              if (document.visibilityState === 'visible') {
+                if (!eventSource) connectEvents()
+                void refresh()
+              }
+            }
+            document.addEventListener('visibilitychange', visHandler)
+          }
           void refresh().then(schedule, schedule)
         }
         return () => {
           listeners.delete(listener)
           if (listeners.size === 0) {
             stopped = true
+            closeEvents()
+            if (typeof document !== 'undefined' && visHandler) {
+              document.removeEventListener('visibilitychange', visHandler)
+              visHandler = null
+            }
             if (timer !== null) {
               clearTimeout(timer)
               timer = null
@@ -1468,6 +1877,9 @@ window.__ModuleLoader__.load({
         async open(path) {
           return post('/open', { path })
         },
+        async pickFile(body) {
+          return post('/pick-file', body || {})
+        },
         async restore(id) {
           const result = await post('/tasks/restore', { id })
           if (result.ok) void refresh()
@@ -1535,7 +1947,7 @@ window.__ModuleLoader__.load({
       const snap = () => s.getSnapshot().tasks
       const inverse = (t) => ({
         title: t.title, note: t.note, status: t.status, archived: t.archived === true, color: t.color,
-        workspaceId: t.workspaceId, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
+        workspaceId: t.workspaceId, sessionId: t.sessionId || null, planStartAt: t.planStartAt, planEndAt: t.planEndAt,
         x: t.x, y: t.y, attachments: t.attachments, labels: t.labels,
       })
       s.discardDraft = async (id) => orig.remove(id)
@@ -1713,6 +2125,27 @@ window.__ModuleLoader__.load({
         h('path', { d: 'm10.2 10.2 3.2 3.2', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }))
     }
 
+    /** 子任务状态语义图标（形状+颜色双重编码，不依赖点击交互）：规划空心圆 / 进行双环 / 完成绿勾 / 撤销灰叉。 */
+    function StatusGlyph({ status }) {
+      if (status === 'done') {
+        return h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', fill: 'none', 'aria-hidden': true },
+          h('circle', { cx: 7, cy: 7, r: 6, fill: '#3a7d44' }),
+          h('path', { d: 'M4.2 7.2 6.1 9.1 9.9 5.1', stroke: '#fff', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+      }
+      if (status === 'active') {
+        return h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', fill: 'none', 'aria-hidden': true },
+          h('circle', { cx: 7, cy: 7, r: 5.5, fill: 'rgba(43,108,176,.16)', stroke: '#2b6cb0', strokeWidth: 1.4 }),
+          h('circle', { cx: 7, cy: 7, r: 2.4, fill: '#2b6cb0' }))
+      }
+      if (status === 'cancelled') {
+        return h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', fill: 'none', 'aria-hidden': true },
+          h('circle', { cx: 7, cy: 7, r: 6, fill: '#9a9389' }),
+          h('path', { d: 'M4.8 4.8 9.2 9.2M9.2 4.8 4.8 9.2', stroke: '#fff', strokeWidth: 1.45, strokeLinecap: 'round' }))
+      }
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', fill: 'none', 'aria-hidden': true },
+        h('circle', { cx: 7, cy: 7, r: 5.2, fill: 'rgba(255,255,255,.55)', stroke: '#7c7364', strokeWidth: 1.5 }))
+    }
+
     // ---------------------------------------------------------------- 基础组件
 
     function Switch({ checked, onChange, label, disabled }) {
@@ -1868,7 +2301,7 @@ window.__ModuleLoader__.load({
           }, o))) : null)
     }
 
-    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard, sideBadge, sideStatus }) {
+    function NoteCard({ task, t, canvasWidth, draggingEnabled, suppressed, removing, query, selected, onToggleSelect, onDropStatus, onOpen, onMove, onDragY, onDragStart, onDragEnd, onContextMenu, children, onPin, lag, onHover, forcePin, noAnim, cornerBadge, onWheelCycle, tourCard, sideBadge, sideStatus, remotePulse, sessionLabel, onJumpSession }) {
       const nodeRef = React.useRef(null)
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
@@ -2018,11 +2451,11 @@ window.__ModuleLoader__.load({
         compute()
         window.addEventListener('resize', compute)
         return () => window.removeEventListener('resize', compute)
-      }, [task.note, canvasWidth, suppressed])
+      }, [task.note, task.sessionId, canvasWidth, suppressed])
 
       return h('article', {
         ref: nodeRef,
-        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (selected ? ' selected' : '') + (noAnim ? ' noanim' : '') + (tourCard ? ' tour-card' : ''),
+        className: 'todo-note' + (dragging ? ' dragging' : '') + ((quiet || task.archived) ? ' quiet' : '') + (removing ? ' removing' : '') + (pulse ? ' pulse' : '') + (remotePulse ? ' remote-pulse' : '') + (selected ? ' selected' : '') + (noAnim ? ' noanim' : '') + (tourCard ? ' tour-card' : ''),
         role: 'button',
         tabIndex: 0,
         'aria-label': [task.title || t('titlePlaceholder'), t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)), when, t('edit')].filter(Boolean).join('，'),
@@ -2085,6 +2518,13 @@ window.__ModuleLoader__.load({
           }, t('childChip', { done: children.filter((c) => c.status === 'done' || c.status === 'cancelled').length, n: children.length })) : null,
           ...Object.entries(task.labels || {}).slice(0, 3).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k)),
           Object.keys(task.labels || {}).length > 3 ? h('span', { className: 'todo-label-chip' }, `+${Object.keys(task.labels || {}).length - 3}`) : null) : null,
+        task.sessionId ? h('button', {
+          type: 'button',
+          className: 'todo-note-session',
+          title: t('sessionJumpTip', { name: sessionLabel || task.sessionId }),
+          onClick: (event) => { event.stopPropagation(); if (onJumpSession) onJumpSession(task.sessionId) },
+          onDoubleClick: (event) => event.stopPropagation(),
+        }, `↗ ${sessionLabel || shortSessionId(task.sessionId)}`) : null,
         (when || task.archived) ? h('div', { className: 'todo-note-when' + (timeInvalid(task) ? ' warn' : '') + (isOverdue(task) && !task.archived ? ' overdue' : '') + (task.archived ? ' archive-path' : '') },
           task.archived
             ? t('archivePath', { from: t('status' + task.status.charAt(0).toUpperCase() + task.status.slice(1)) }) + (when ? ' · ' + when : '')
@@ -2093,7 +2533,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 原地编辑
 
-    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched, onOpenChild }) {
+    function NoteEditor({ task, t, canvasWidth = 900, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched, onOpenChild, currentSessionId, sessionsCatalog, onToComposer, onRunSession, onJumpSession }) {
       const snapshotState = useSnapshot(store)
       // null = 查看/快捷改态；'title' / 'note' = 该文本字段进入编辑。
       const [textMode, setTextMode] = React.useState(initialTextMode || null)
@@ -2101,6 +2541,7 @@ window.__ModuleLoader__.load({
       const [body, setBody] = React.useState(task.note || '')
       const [showEnd, setShowEnd] = React.useState(Boolean(task.planEndAt))
       const [draftPath, setDraftPath] = React.useState('')
+      const [pickingFile, setPickingFile] = React.useState(false)
       const [previewEntry, setPreviewEntry] = React.useState(null)
       const [error, setError] = React.useState(null)
       const [confirmDelete, setConfirmDelete] = React.useState(false)
@@ -2122,6 +2563,7 @@ window.__ModuleLoader__.load({
         void patch({ labels: obj })
       }
       const labelFocusRef = React.useRef(false)
+      const labelsDetailsRef = React.useRef(null)
       const labelsJson = JSON.stringify(task.labels || {})
       React.useEffect(() => {
         if (labelFocusRef.current) return
@@ -2387,6 +2829,38 @@ window.__ModuleLoader__.load({
         void patch({ addAttachments: [{ name, path }] })
       }
 
+      async function pickLocalFiles() {
+        if (pickingFile) return
+        setPickingFile(true)
+        const result = await store.pickFile({ workspaceId: task.workspaceId || undefined })
+        setPickingFile(false)
+        if (!result.ok) {
+          setError(requestErrorText(t, result))
+          return
+        }
+        const paths = Array.isArray(result.data && result.data.paths) ? result.data.paths : []
+        if (paths.length > 0) {
+          void patch({ addAttachments: paths.map((path) => ({ path })) })
+        }
+      }
+
+      function handleDropAttachment(event) {
+        const bridge = typeof globalThis !== 'undefined' ? globalThis.__DSH_HOST_PATHS__ : null
+        const files = event.dataTransfer && event.dataTransfer.files
+        if (!bridge || typeof bridge.pathFor !== 'function' || !files || files.length === 0) return
+        const paths = []
+        for (const file of files) {
+          try {
+            const p = bridge.pathFor(file)
+            if (typeof p === 'string' && p.trim()) paths.push(p.trim())
+          } catch { /* ignore */ }
+        }
+        if (paths.length === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        void patch({ addAttachments: paths.map((path) => ({ path })) })
+      }
+
       const attachments = task.attachments || []
       async function openAttachment(entry) {
         const result = await store.open(entry.path)
@@ -2425,6 +2899,14 @@ window.__ModuleLoader__.load({
 
       const start = toLocalInput(task.planStartAt)
       const end = toLocalInput(task.planEndAt)
+
+      function latestTask() {
+        const d = draftRef.current
+        if (!d || !d.mode) return task
+        if (d.mode === 'title') return { ...task, title: d.title.trim() || task.title }
+        if (d.mode === 'note') return { ...task, note: d.body }
+        return task
+      }
 
       return h('div', {
         ref: cardRef,
@@ -2573,18 +3055,36 @@ window.__ModuleLoader__.load({
         kids.length > 0 ? h('details', { className: 'todo-details', open: true },
           h('summary', null, `${t('childrenField')} · ${kids.filter((c) => c.status === 'done' || c.status === 'cancelled').length}/${kids.length}`),
           h('div', { className: 'todo-children' },
-            ...kids.map((c) => h('button', {
-              key: c.id,
-              type: 'button',
-              className: 'todo-child-row',
-              onClick: () => { if (onOpenChild) onOpenChild(c.id) },
-            },
-              h('i', { className: 'dot', 'data-status': c.status }),
-              h('span', { className: 't' }, c.title || t('titlePlaceholder')),
-              h('span', { className: 's' }, t('status' + c.status.charAt(0).toUpperCase() + c.status.slice(1)))))),
+            ...kids.map((c) => {
+              const cap = c.status.charAt(0).toUpperCase() + c.status.slice(1)
+              return h('button', {
+                key: c.id,
+                type: 'button',
+                className: 'todo-child-row',
+                'data-status': c.status,
+                title: `${t('status' + cap)} · ${c.title || t('titlePlaceholder')}`,
+                onClick: () => { if (onOpenChild) onOpenChild(c.id) },
+              },
+                h('span', { className: 'todo-child-tag' }, t('statusShort' + cap)),
+                h('span', { className: 't' }, c.title || t('titlePlaceholder')))
+            })),
           kidLag ? h('p', { className: 'todo-setting-desc', style: { color: '#a4643c', margin: '6px 0 0' } }, t('childLag')) : null) : null,
-        h('details', { className: 'todo-details' },
-          h('summary', null, t('labelsField')),
+        h('details', { ref: labelsDetailsRef, className: 'todo-details' },
+          h('summary', { className: 'todo-details-head' },
+            h('span', null, t('labelsField')),
+            h('button', {
+              type: 'button',
+              className: 'todo-label-plus',
+              title: t('labelAdd'),
+              'aria-label': t('labelAdd'),
+              onClick: (event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setLabelRows((rows) => rows.concat([['', '']]))
+              },
+            }, h('svg', { width: 11, height: 11, viewBox: '0 0 11 11', fill: 'currentColor', 'aria-hidden': true },
+              h('rect', { x: 5, y: 1, width: 1, height: 9 }),
+              h('rect', { x: 1, y: 5, width: 9, height: 1 })))),
           h('p', { className: 'todo-setting-desc', style: { margin: '0 0 6px' } }, t('labelsHint')),
           h('div', { className: 'todo-labelrows' },
             ...labelRows.map(([k, v], i) => h('div', { key: i, className: 'todo-labelrow' },
@@ -2604,8 +3104,7 @@ window.__ModuleLoader__.load({
                 onFocus: () => { labelFocusRef.current = true },
                 onBlur: () => { labelFocusRef.current = false; commitLabels(labelRows) },
               }),
-              h('button', { type: 'button', className: 'todo-mini danger', onClick: () => { const rows = labelRows.filter((_, j) => j !== i); setLabelRows(rows); commitLabels(rows) } }, t('labelRemove')))),
-            h('button', { type: 'button', className: 'todo-mini', onClick: () => setLabelRows(labelRows.concat([['', '']])) }, t('labelAdd')))),
+              h('button', { type: 'button', className: 'todo-mini danger', onClick: () => { const rows = labelRows.filter((_, j) => j !== i); setLabelRows(rows); commitLabels(rows) } }, t('labelRemove')))))),
         h('details', { className: 'todo-details' },
           h('summary', null, t('moreFields')),
           h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
@@ -2620,24 +3119,54 @@ window.__ModuleLoader__.load({
               task.workspaceId && !(snapshotState.workspaces || []).some((item) => item.id === task.workspaceId)
                 ? h('option', { value: task.workspaceId }, t('removedWorkspace'))
                 : null)),
-          h('div', { className: 'todo-field' },
-            h('span', null, t('attachmentsField')),
+          h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
+            h('span', null, t('sessionField')),
+            h('select', {
+              value: task.sessionId || '',
+              'aria-label': t('sessionField'),
+              onChange: (event) => { void patch({ sessionId: event.target.value || null }) },
+            },
+              h('option', { value: '' }, t('sessionUnlinked')),
+              ...((sessionsCatalog && sessionsCatalog.items) || []).map((item) => h('option', {
+                key: item.id,
+                value: item.id,
+              }, item.id === currentSessionId ? `${item.displayTitle} (${t('sessionCurrentTag')})` : item.displayTitle)),
+              currentSessionId && !((sessionsCatalog && sessionsCatalog.items) || []).some((item) => item.id === currentSessionId)
+                ? h('option', { value: currentSessionId }, `${shortSessionId(currentSessionId)} (${t('sessionCurrentTag')})`)
+                : null,
+              task.sessionId
+                && task.sessionId !== currentSessionId
+                && !((sessionsCatalog && sessionsCatalog.items) || []).some((item) => item.id === task.sessionId)
+                ? h('option', { value: task.sessionId }, shortSessionId(task.sessionId))
+                : null)),
+          h('div', {
+            className: 'todo-field',
+            onDragOver: (event) => {
+              if (typeof globalThis !== 'undefined' && globalThis.__DSH_HOST_PATHS__) event.preventDefault()
+            },
+            onDrop: handleDropAttachment,
+          },
+            h('div', { className: 'todo-field-head' },
+              h('span', null, t('attachmentsField')),
+              h('button', {
+                type: 'button',
+                className: 'todo-time-clear',
+                disabled: pickingFile,
+                onClick: () => { void pickLocalFiles() },
+              }, pickingFile ? t('pickingFile') : t('pickLocalFile'))),
             attachmentsRows.length > 0 ? h('ul', { className: 'todo-attach-list' }, ...attachmentsRows) : null,
-            h('div', { className: 'todo-editor-row' },
-              h('input', {
-                style: { flex: '1 1 160px', height: '30px' },
-                value: draftPath,
-                placeholder: t('attachmentPlaceholder'),
-                'aria-label': t('attachmentPlaceholder'),
-                onChange: (event) => setDraftPath(event.target.value),
-                onKeyDown: (event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    addAttachment()
-                  }
-                },
-              }),
-              h('button', { type: 'button', className: 'todo-mini', onClick: addAttachment }, t('addAttachment'))),
+            h('input', {
+              value: draftPath,
+              placeholder: t('attachmentPlaceholder'),
+              'aria-label': t('attachmentPlaceholder'),
+              onChange: (event) => setDraftPath(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  addAttachment()
+                }
+              },
+            }),
             h('p', { style: { margin: '0', fontSize: '11px', lineHeight: '16px', color: 'var(--todo-ink-faint)' } }, t('attachmentHint')))),
         error ? h('p', { className: 'todo-invalid', role: 'alert' }, error) : null,
         h('div', { className: 'todo-editor-foot' },
@@ -2650,7 +3179,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 设置弹层
 
-    function ContextMenu({ menu, task, t, store, workspaces, onClose, onOpen, onEditText, onCollapse, onDelete, onNotice }) {
+    function ContextMenu({ menu, task, t, store, workspaces, currentSessionId, sessionsCatalog, onClose, onOpen, onEditText, onCollapse, onDelete, onNotice, onToComposer, onRunSession, onJumpSession, onFilterSession }) {
       const [openSub, setOpenSub] = React.useState(null)
       const menuRef = React.useRef(null)
       React.useEffect(() => {
@@ -2721,6 +3250,47 @@ window.__ModuleLoader__.load({
           onClick: (event) => { event.stopPropagation(); void patch({ workspaceId: ws.id }) },
         }, ws.title || ws.path || ws.id)),
       ]
+      const sessionSub = [
+        ...(task.sessionId ? [
+          h('button', {
+            key: '__jump',
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); onClose(); if (onJumpSession) onJumpSession(task.sessionId) },
+          }, t('ctxJumpSession')),
+          h('button', {
+            key: '__filter',
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); onClose(); if (onFilterSession) onFilterSession(task.sessionId) },
+          }, t('ctxFilterSession')),
+        ] : []),
+        ...(currentSessionId && task.sessionId !== currentSessionId ? [
+          h('button', {
+            key: '__cur',
+            type: 'button',
+            className: 'todo-ctx-item',
+            role: 'menuitem',
+            onClick: (event) => { event.stopPropagation(); void patch({ sessionId: currentSessionId }) },
+          }, t('ctxLinkCurrentSession')),
+        ] : []),
+        h('button', {
+          key: '__none',
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); void patch({ sessionId: null }) },
+        }, t('ctxUnlink')),
+        ...((sessionsCatalog && sessionsCatalog.items) || []).slice(0, 15).map((ses) => h('button', {
+          key: ses.id,
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); void patch({ sessionId: ses.id }) },
+        }, ses.id === currentSessionId ? `${ses.displayTitle} (${t('sessionCurrentTag')})` : ses.displayTitle)),
+      ]
       return h('div', {
         className: 'todo-ctx-overlay',
         onClick: onClose,
@@ -2739,9 +3309,13 @@ window.__ModuleLoader__.load({
           item('editTitle', t('ctxEditTitle'), () => onEditText('title')),
           item('editBody', t('ctxEditBody'), () => onEditText('note')),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
+          item('toComposer', t('ctxToComposer'), () => { onClose(); if (onToComposer) onToComposer(task) }),
+          item('runSession', t('ctxRunSession'), () => { onClose(); if (onRunSession) onRunSession(task) }),
+          h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('status', t('ctxStatus'), null, statusSub),
           item('color', t('ctxColor'), null, colorSub),
           item('workspace', t('ctxWorkspace'), null, workspaceSub),
+          item('session', t('ctxSession'), null, sessionSub),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('copyTitle', t('ctxCopyTitle'), () => { void copy(task.title) }),
           item('copyBody', t('ctxCopyBody'), () => { void copy(task.note) }),
@@ -3250,7 +3824,7 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: 'todo-mini', onClick: onClear }, t('clearSelect')))
     }
 
-    function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, boardWidth, boardHeight, boardSeed }) {
+    function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, boardWidth, boardHeight, boardSeed, sessionsCatalog, onJumpSession, onRunSession }) {
       const groups = STATUSES
         .map((s) => {
           const inStatus = tasks.filter((x) => x.status === s)
@@ -3282,6 +3856,12 @@ window.__ModuleLoader__.load({
               })),
               h('td', null,
                 h('button', { type: 'button', className: 'todo-list-title', title: task.title, onClick: () => onOpenEdit(task.id) }, (task.parentId ? '↳ ' : '') + (task.title || t('titlePlaceholder'))),
+                task.sessionId ? h('button', {
+                  type: 'button',
+                  className: 'todo-list-session',
+                  title: t('sessionJumpTip', { name: resolveSessionLabel(task.sessionId, sessionsCatalog) }),
+                  onClick: () => { if (onJumpSession) onJumpSession(task.sessionId) },
+                }, `↗ ${resolveSessionLabel(task.sessionId, sessionsCatalog)}`) : null,
                 Object.keys(task.labels || {}).length > 0 ? h('span', { className: 'todo-note-labels', style: { display: 'inline-flex', marginLeft: 6, height: 14, verticalAlign: 'middle' } },
                   ...Object.entries(task.labels).slice(0, 2).map(([k, v]) => h('span', { key: k, className: 'todo-label-chip', title: `${k}=${v}` }, v ? `${k}:${v}` : k))) : null),
               h('td', null, h('select', {
@@ -3298,7 +3878,15 @@ window.__ModuleLoader__.load({
                 ...workspaces.map((w) => h('option', { key: w.id, value: w.id }, w.title || w.path || w.id)),
                 task.workspaceId && !workspaces.some((w) => w.id === task.workspaceId) ? h('option', { value: task.workspaceId }, t('removedWorkspace')) : null)),
               h('td', { className: 'todo-list-when' + (isOverdue(task) && !task.archived ? ' overdue' : '') }, task.planEndAt ? formatWhen(task.planEndAt) : '—'),
-              h('td', null, h('button', { type: 'button', className: 'todo-mini danger', onClick: () => onRemove(task.id) }, t('delete'))),
+              h('td', null, h('div', { className: 'todo-list-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'todo-mini primary',
+                  style: { height: '24px', padding: '0 6px', fontSize: '11px' },
+                  title: t('ctxRunSession'),
+                  onClick: () => { if (onRunSession) onRunSession(task) },
+                }, '↗'),
+                h('button', { type: 'button', className: 'todo-mini danger', style: { height: '24px', padding: '0 6px', fontSize: '11px' }, onClick: () => onRemove(task.id) }, t('delete')))),
             ]
             return h('tr', { key: task.id, className: (selectedIds.includes(task.id) ? 'selected' : '') + (task.parentId ? ' child' : '') }, ...cells)
           })
@@ -3318,7 +3906,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 同状态牌堆（组合模式）
 
-    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom, onPinCard, forcePin, isTour, tour, onCycleTour }) {
+    function NotePile({ status, pileKey, groupLabel, items, index, onCycle, t, canvasWidth, query, selectedIds, onToggleSelect, removingIds, editingId, onOpen, onContextMenu, anchor: anchorProp, onMovePile, draggingEnabled, onHover, onCardHover, getChildren, getLag, badgeBottom, onPinCard, forcePin, isTour, tour, onCycleTour, remotePulseIds, getSessionLabel, onJumpSession }) {
       const ref = React.useRef(null)
       const [drag, setDrag] = React.useState(null)
       const dragRef = React.useRef(null)
@@ -3459,6 +4047,9 @@ window.__ModuleLoader__.load({
             lag: getLag(shownTop),
             onHover: onCardHover,
             removing: removingIds.includes(shownTop.id),
+            remotePulse: Array.isArray(remotePulseIds) && remotePulseIds.includes(shownTop.id),
+            sessionLabel: getSessionLabel ? getSessionLabel(shownTop.sessionId) : '',
+            onJumpSession,
             query,
             selected: selectedIds.includes(shownTop.id),
             onToggleSelect: () => onToggleSelect(shownTop.id),
@@ -3474,10 +4065,28 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 主面板
 
-    function WallPanel() {
+    function WallPanel({ sid = null } = {}) {
       const t = translator
       const store = WALL_STORE
       const snapshot = useSnapshot(store)
+      const sessionsCatalog = useSessionCatalog()
+      const currentSessionId = sid || sessionsCatalog.mainSessionId || null
+      const [remotePulseIds, setRemotePulseIds] = React.useState([])
+      const lastRemoteRevRef = React.useRef(0)
+
+      React.useEffect(() => {
+        const evt = snapshot.lastRemoteEvent
+        if (!evt || typeof evt.rev !== 'number' || evt.rev === lastRemoteRevRef.current) return undefined
+        lastRemoteRevRef.current = evt.rev
+        const ids = Array.isArray(evt.ids) ? evt.ids : []
+        if (evt.source === 'agent') {
+          setNotice({ kind: 'ok', text: t('agentUpdated') })
+        }
+        if (ids.length === 0) return undefined
+        setRemotePulseIds(ids)
+        const timer = setTimeout(() => setRemotePulseIds([]), 1200)
+        return () => clearTimeout(timer)
+      }, [snapshot.lastRemoteEvent])
 
       const [query, setQuery] = React.useState('')
       const [filter, setFilter] = React.useState('all')
@@ -3498,6 +4107,7 @@ window.__ModuleLoader__.load({
       const [view, setView] = React.useState('wall')
       const [selectedIds, setSelectedIds] = React.useState([])
       const [showArchived, setShowArchived] = React.useState(false)
+      const [onlyCurrentSession, setOnlyCurrentSession] = React.useState(false)
       const [stackMode, setStackMode] = React.useState(false)
       const [pileIndex, setPileIndex] = React.useState({})
       const [groupMode, setGroupMode] = React.useState('key')
@@ -3589,11 +4199,23 @@ window.__ModuleLoader__.load({
         const ws = (snapshot.workspaces || []).find((w) => w.id === task.workspaceId)
         return ws ? (ws.title || ws.path || '').toLowerCase().includes(parsed.workspace) : false
       }
+      const matchSession = (task) => {
+        if (onlyCurrentSession && currentSessionId && task.sessionId !== currentSessionId) return false
+        if (!parsed.session) return true
+        if (parsed.session === 'current' || parsed.session === '本会话') {
+          return Boolean(currentSessionId) && task.sessionId === currentSessionId
+        }
+        if (!task.sessionId) return false
+        if (task.sessionId.toLowerCase().includes(parsed.session)) return true
+        const label = resolveSessionLabel(task.sessionId, sessionsCatalog)
+        return label ? label.toLowerCase().includes(parsed.session) : false
+      }
       const byFilter = tasks.filter((task) => {
         if (filter !== 'all' && task.status !== filter) return false
         if (parsed.status && task.status !== parsed.status) return false
         if (!inArchiveScope(task)) return false
         if (!matchWorkspace(task)) return false
+        if (!matchSession(task)) return false
         if (parsed.label) {
           const eq = parsed.label.indexOf('=')
           const k = eq >= 0 ? parsed.label.slice(0, eq) : parsed.label
@@ -3607,15 +4229,21 @@ window.__ModuleLoader__.load({
         }
         if (!freeText) return true
         const needle = freeText.toLowerCase()
+        const sesLabel = task.sessionId ? resolveSessionLabel(task.sessionId, sessionsCatalog) : ''
         return task.title.toLowerCase().includes(needle)
           || (task.note || '').toLowerCase().includes(needle)
           || timeText(task, t).toLowerCase().includes(needle)
+          || (sesLabel && sesLabel.toLowerCase().includes(needle))
           || Object.entries(task.labels || {}).some(([k, v]) => k.toLowerCase().includes(needle) || String(v).toLowerCase().includes(needle))
       })
       const visibleIds = new Set(byFilter.map((task) => task.id))
-      const archivedCount = tasks.filter((task) => task.archived === true).length
+      const inSessionScope = (task) => (!onlyCurrentSession || !currentSessionId || task.sessionId === currentSessionId)
+      const archivedCount = tasks.filter((task) => task.archived === true && inSessionScope(task)).length
+      const currentSessionCount = currentSessionId
+        ? tasks.filter((task) => inArchiveScope(task) && !task.parentId && task.sessionId === currentSessionId).length
+        : 0
 
-      const scopeTasks = tasks.filter((task) => inArchiveScope(task) && !task.parentId)
+      const scopeTasks = tasks.filter((task) => inArchiveScope(task) && inSessionScope(task) && !task.parentId)
       const counts = { all: scopeTasks.length }
       for (const status of STATUSES) counts[status] = 0
       for (const task of scopeTasks) counts[task.status] += 1
@@ -4009,6 +4637,42 @@ window.__ModuleLoader__.load({
         if (!result.ok) setNotice({ kind: 'error', text: requestErrorText(t, result) })
       }
 
+      const sessionLabelOf = (sessionId) => resolveSessionLabel(sessionId, sessionsCatalog)
+
+      function handleJumpSession(sessionId) {
+        const res = openSessionById(sessionId)
+        if (!res.ok) setNotice({ kind: 'error', text: t('sessionJumpFail') })
+      }
+
+      async function handleToComposer(task) {
+        const prompt = formatTaskPrompt(task, { kids: childrenOf(task.id), workspaces: snapshot.workspaces || [], t, forExecute: false })
+        const res = await insertPromptToComposer(prompt, currentSessionId)
+        if (res.ok) {
+          if (!task.sessionId && res.sessionId) void store.update(task.id, { sessionId: res.sessionId })
+          setNotice({ kind: 'ok', text: res.mode === 'clipboard' ? t('sentToComposerCopied') : t('sentToComposer') })
+        } else {
+          setNotice({ kind: 'error', text: res.reason === 'NO_SESSION' ? t('sessionNotFound') : t('sendFailed') })
+        }
+      }
+
+      async function handleRunSession(task) {
+        const prompt = formatTaskPrompt(task, { kids: childrenOf(task.id), workspaces: snapshot.workspaces || [], t, forExecute: true })
+        const res = await sendPromptToSession(prompt, currentSessionId)
+        if (res.ok) {
+          if (!task.sessionId && res.sessionId) void store.update(task.id, { sessionId: res.sessionId })
+          setNotice({
+            kind: 'ok',
+            text: res.mode === 'sent'
+              ? t('sentToSession')
+              : res.mode === 'composer'
+                ? t('sentToComposer')
+                : t('sentToComposerCopied'),
+          })
+        } else {
+          setNotice({ kind: 'error', text: res.reason === 'NO_SESSION' ? t('sessionNotFound') : t('sendFailed') })
+        }
+      }
+
       const editing = editingId ? tasks.find((task) => task.id === editingId) : null
 
       const chips = [
@@ -4048,6 +4712,13 @@ window.__ModuleLoader__.load({
               chip.label,
               h('span', { className: 'n' }, String(counts[chip.status] || 0)))),
             h('span', { className: 'todo-chip-sep', 'aria-hidden': true }),
+            currentSessionId ? h('button', {
+              type: 'button',
+              className: 'todo-chip',
+              'aria-pressed': onlyCurrentSession ? 'true' : 'false',
+              title: (onlyCurrentSession ? t('sessionAllTip') : t('sessionOnlyTip')) + ` (${currentSessionCount})`,
+              onClick: () => setOnlyCurrentSession(!onlyCurrentSession),
+            }, t('sessionOnly'), h('span', { className: 'n' }, String(currentSessionCount))) : null,
             h('button', {
               type: 'button',
               className: 'todo-chip todo-chip-archive',
@@ -4115,6 +4786,9 @@ window.__ModuleLoader__.load({
             lag: lagOf(tourItem(task)),
             onHover: setHoverCard,
             removing: removingIds.includes(tourItem(task).id),
+            remotePulse: remotePulseIds.includes(tourItem(task).id),
+            sessionLabel: sessionLabelOf(tourItem(task).sessionId),
+            onJumpSession: handleJumpSession,
             query: freeText,
             selected: selectedIds.includes(tourItem(task).id),
             onToggleSelect: toggleSelect,
@@ -4140,6 +4814,9 @@ window.__ModuleLoader__.load({
             getChildren: childrenOf,
             getLag: lagOf,
             removing: removingIds.includes(task.id),
+            remotePulse: remotePulseIds.includes(task.id),
+            sessionLabel: sessionLabelOf(task.sessionId),
+            onJumpSession: handleJumpSession,
             query: freeText,
             selected: selectedIds.includes(task.id),
             onToggleSelect: toggleSelect,
@@ -4165,6 +4842,9 @@ window.__ModuleLoader__.load({
             selectedIds,
             onToggleSelect: toggleSelect,
             removingIds,
+            remotePulseIds,
+            getSessionLabel: sessionLabelOf,
+            onJumpSession: handleJumpSession,
             editingId,
             onOpen: (id) => { setClosing(false); setEditingId(id) },
             onContextMenu: (event, id) => openCtx(event, id, false),
@@ -4205,6 +4885,11 @@ window.__ModuleLoader__.load({
             onRemove: removeNote,
             onChanged: (message) => setNotice({ kind: 'ok', text: message }),
             onTouched: () => { draftTouchedRef.current = true },
+            currentSessionId,
+            sessionsCatalog,
+            onToComposer: handleToComposer,
+            onRunSession: handleRunSession,
+            onJumpSession: handleJumpSession,
           }) : null,
           (snapshot.phase === 'ready' && byFilter.length === 0) || (snapshot.phase === 'ready' && tasks.length === 0)
             ? h('div', { className: 'todo-wallhint' },
@@ -4228,6 +4913,10 @@ window.__ModuleLoader__.load({
         h('span', { className: 'sep', 'aria-hidden': true }),
         h('span', { className: 'todo-status-hint' }, t('kbdHint')),
         h('span', { className: 'spacer' }),
+        h('span', {
+          className: 'todo-live-dot' + (snapshot.live ? ' on' : ''),
+          title: snapshot.live ? t('liveOn') : t('liveOff'),
+        }, h('i', { 'aria-hidden': true }), snapshot.live ? t('liveOn') : t('liveOff')),
         h('button', {
           type: 'button',
           className: 'todo-btn todo-toggle',
@@ -4264,6 +4953,9 @@ window.__ModuleLoader__.load({
           onOpenEdit: openEditFromList,
           onRemove: removeNote,
           workspaces: snapshot.workspaces || [],
+          sessionsCatalog,
+          onJumpSession: handleJumpSession,
+          onRunSession: handleRunSession,
           boardWidth: canvasWidth,
           boardHeight: Math.max(canvasHeight, viewport.height),
           boardSeed: fleckSeed,
@@ -4302,6 +4994,11 @@ window.__ModuleLoader__.load({
               onRemove: removeNote,
               onChanged: (message) => setNotice({ kind: 'ok', text: message }),
             onTouched: () => { draftTouchedRef.current = true },
+              currentSessionId,
+              sessionsCatalog,
+              onToComposer: handleToComposer,
+              onRunSession: handleRunSession,
+              onJumpSession: handleJumpSession,
             }))) : null,
         statusbar,
         settingsOpen ? h(SettingsDialog, { t, store, onClose: () => setSettingsOpen(false) }) : null,
@@ -4313,6 +5010,12 @@ window.__ModuleLoader__.load({
           t,
           store,
           workspaces: snapshot.workspaces || [],
+          currentSessionId,
+          sessionsCatalog,
+          onToComposer: handleToComposer,
+          onRunSession: handleRunSession,
+          onJumpSession: handleJumpSession,
+          onFilterSession: (sessionId) => { setOnlyCurrentSession(false); setQuery(`session:${sessionId}`) },
           onClose: () => setCtxMenu(null),
           onOpen: () => { const id = ctxMenu.taskId; setCtxMenu(null); setClosing(false); setEditingId(id) },
           onEditText: ctxEditText,
@@ -4523,8 +5226,12 @@ window.__ModuleLoader__.load({
     }
 
     /** 右栏标签体：便签墙撑满右栏面板。 */
-    function PaneBody() {
-      return h('div', { className: 'todo-pane' }, h(WallPanel))
+    function PaneBody(props) {
+      const rawSid = props && (props.sessionId || props.sid)
+      const sid = typeof rawSid === 'string' && rawSid
+        ? rawSid
+        : (rawSid && typeof rawSid.sessionId === 'string' && rawSid.sessionId ? rawSid.sessionId : null)
+      return h('div', { className: 'todo-pane' }, h(WallPanel, { sid }))
     }
 
     function PendingBadge({ wide = true }) {
@@ -4609,6 +5316,29 @@ window.__ModuleLoader__.load({
         }
       }
       translator = t
+
+      // 桥接 DSH 可选会话/对话/导航服务：0.2.x 缺失时静默降级，不阻塞插件挂载。
+      DSH_BRIDGE.ctx = ctx
+      ctx.effect(() => () => {
+        DSH_BRIDGE.ctx = null
+        DSH_BRIDGE.sessions = null
+        DSH_BRIDGE.conversation = null
+        DSH_BRIDGE.uiWorkspace = null
+        DSH_BRIDGE.uiSession = null
+        DSH_BRIDGE.layout = null
+      }, 'todo-wall: bridge cleanup')
+      if (typeof ctx.inject === 'function') {
+        for (const svc of ['sessions', 'conversation', 'uiWorkspace', 'uiSession', 'layout']) {
+          try {
+            ctx.inject([svc], (scope) => {
+              scope.effect(() => {
+                DSH_BRIDGE[svc] = (scope && scope[svc]) || null
+                return () => { DSH_BRIDGE[svc] = null }
+              }, `todo-wall: ${svc} ref`)
+            })
+          } catch { /* 可选服务不可用时忽略 */ }
+        }
+      }
 
       // 全局样式：入口按钮不依赖墙面板是否挂载。
       try { ctx.effect(() => ensureStyle(), 'todo-wall: global styles') } catch (error) { console.warn('[todo-wall] styles', error) }

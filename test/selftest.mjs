@@ -114,7 +114,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 20 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 22 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -122,7 +122,7 @@ const created = await callRoute('/tasks', 'POST', { title: '写周报' })
 check('只给正文即可创建', created.status === 200 && created.body?.ok === true, JSON.stringify(created.body))
 const plain = created.body?.data?.task
 check('全部可选字段留空 = 普通便签',
-  plain.workspaceId === null && plain.planStartAt === null && plain.planEndAt === null && plain.attachments.length === 0,
+  plain.workspaceId === null && plain.sessionId === null && plain.planStartAt === null && plain.planEndAt === null && plain.attachments.length === 0,
   JSON.stringify(plain))
 
 const state = await callRoute('/state', 'GET')
@@ -138,6 +138,10 @@ const badCt = await callRoute('/tasks', 'POST', { title: '跨站表单' }, { hea
 check('POST 非 application/json 返回 415 阻断 CSRF',
   badCt.status === 415 && badCt.body?.code === 'UNSUPPORTED_MEDIA_TYPE',
   JSON.stringify(badCt.body))
+const pickGet = await callRoute('/pick-file', 'GET')
+check('/pick-file 拒绝非 POST 请求返回 405', pickGet.status === 405, `status=${pickGet.status}`)
+const pickBadCt = await callRoute('/pick-file', 'POST', {}, { headers: { 'content-type': 'text/plain' } })
+check('/pick-file 强制 application/json 返回 415', pickBadCt.status === 415, `status=${pickBadCt.status}`)
 
 // ---------------------------------------------------------------- 可选字段
 
@@ -196,6 +200,14 @@ const openExec = await callRoute('/open', 'POST', { path: registeredBat })
 check('/open 拦截已登记的可执行/脚本附件',
   openExec.status === 400 && openExec.body?.code === 'ATTACHMENT_INVALID',
   JSON.stringify(openExec.body))
+
+const quotedAtt = await callRoute('/tasks/update', 'POST', {
+  id: rich.id,
+  patch: { addAttachments: [{ path: `"${registeredTxt}"` }] },
+})
+check('粘贴带双引号的本地文件路径自动去除引号',
+  quotedAtt.status === 200 && quotedAtt.body?.data?.task?.attachments?.some((a) => a.path === registeredTxt && !a.missing),
+  JSON.stringify(quotedAtt.body?.data?.task?.attachments))
 
 const inverted = await callRoute('/tasks/update', 'POST', {
   id: rich.id,
@@ -328,6 +340,79 @@ check('todo_create 省略 workspaceId 自动关联 Windows 子目录工作区', 
 const autoWsState = await callRoute('/state', 'GET')
 const autoWsTask = autoWsState.body.data.tasks.find((task) => task.title === '自动关联工作区')
 check('自动关联落盘为 ws-research', autoWsTask && autoWsTask.workspaceId === 'ws-research', JSON.stringify(autoWsTask && autoWsTask.workspaceId))
+check('todo_create 省略 sessionId 自动关联当前会话', autoWsTask && autoWsTask.sessionId === 'agent-selftest' && /session agent-selftest/.test(autoWs.text), JSON.stringify([autoWsTask?.sessionId, autoWs.text]))
+
+// ---------------------------------------------------------------- 会话关联与 SSE 实时推送
+
+const optOutSession = await createTool.execute({ title: '显式不关联会话', sessionId: '' }, { agent: { id: 'agent-selftest' } })
+const optOutTask = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.title === '显式不关联会话')
+check('todo_create 传 sessionId="" 不自动关联会话', optOutTask && optOutTask.sessionId === null, JSON.stringify([optOutTask?.sessionId, optOutSession.text]))
+await deleteTool.execute({ id: optOutTask.id }, {})
+
+const sesListHit = (await listTool.execute({ status: 'all', session: 'agent-selftest' }, {})).text
+check('todo_list session 过滤命中关联会话', sesListHit.includes('自动关联工作区') && !sesListHit.includes('写周报'), sesListHit)
+
+const sesSplit = await splitTool.execute({ id: autoWsTask.id, subtasks: ['会话子任务'] }, {})
+const sesChild = (await callRoute('/state', 'GET')).body.data.tasks.find((t) => t.title === '会话子任务')
+check('todo_split 子任务默认继承父 sessionId', sesChild && sesChild.sessionId === 'agent-selftest', JSON.stringify([sesChild?.sessionId, sesSplit.text]))
+await deleteTool.execute({ id: sesChild.id }, {})
+
+const sesCleared = await callRoute('/tasks/update', 'POST', { id: autoWsTask.id, patch: { clear: ['sessionId'] } })
+check('clear: ["sessionId"] 可解除会话关联', sesCleared.body?.data?.task?.sessionId === null, JSON.stringify(sesCleared.body?.data?.task?.sessionId))
+await callRoute('/tasks/update', 'POST', { id: autoWsTask.id, patch: { sessionId: 'agent-selftest' } })
+
+// SSE /events 路由测试
+const ssePost = await callRoute('/events', 'POST', {})
+check('SSE /events 拒绝非 GET 请求返回 405', ssePost.status === 405, `status=${ssePost.status}`)
+
+const eventsRoute = routes.find((r) => r.path === '/dsh-todo/api/events')
+const sseChunks = []
+const closeHandlers = []
+const sseReq = {
+  method: 'GET',
+  url: '/dsh-todo/api/events',
+  headers: {},
+  on(ev, fn) { if (ev === 'close') closeHandlers.push(fn) },
+}
+let sseStatus = 0
+let sseHeaders = {}
+const sseRes = {
+  headersSent: false,
+  writableEnded: false,
+  destroyed: false,
+  writeHead(s, h) { sseStatus = s; sseHeaders = h; this.headersSent = true },
+  flushHeaders() {},
+  write(chunk) { sseChunks.push(String(chunk)) },
+  end() { this.writableEnded = true },
+  on() {},
+}
+await eventsRoute.handler(sseReq, sseRes)
+check('SSE /events 返回 text/event-stream 并立刻发送 ready',
+  sseStatus === 200
+  && /text\/event-stream/.test(sseHeaders['content-type'] || '')
+  && sseChunks.some((c) => c.startsWith('event: ready\n') && /"rev":\d+/.test(c)),
+  JSON.stringify([sseStatus, sseHeaders['content-type'], sseChunks[0]]))
+
+const revBeforePush = (await callRoute('/state', 'GET')).body?.data?.rev
+const panelCreated = await callRoute('/tasks', 'POST', { title: 'SSE 面板测试', sessionId: 'ses-panel-1' })
+const panelEvt = sseChunks.find((c) => c.startsWith('event: change\n') && c.includes(panelCreated.body.data.task.id))
+check('面板写操作立刻通过 SSE 广播 source=panel',
+  Boolean(panelEvt) && /"source":"panel"/.test(panelEvt) && /"reason":"create"/.test(panelEvt),
+  String(panelEvt))
+
+await updateTool.execute({ id: panelCreated.body.data.task.id, status: 'active' }, {})
+const agentEvt = sseChunks.find((c) => c.startsWith('event: change\n') && /"source":"agent"/.test(c) && c.includes(panelCreated.body.data.task.id))
+check('Agent 工具写操作立刻通过 SSE 广播 source=agent',
+  Boolean(agentEvt) && /"reason":"update"/.test(agentEvt),
+  String(agentEvt))
+
+const revAfterPush = (await callRoute('/state', 'GET')).body?.data?.rev
+check('state.rev 随写操作单调递增', typeof revBeforePush === 'number' && revAfterPush > revBeforePush, `${revBeforePush} -> ${revAfterPush}`)
+
+const countBeforeClose = sseChunks.length
+for (const fn of closeHandlers) fn()
+await deleteTool.execute({ id: panelCreated.body.data.task.id }, {})
+check('SSE 连接关闭后自动退订不再写入', sseChunks.length === countBeforeClose, `${countBeforeClose} -> ${sseChunks.length}`)
 
 fakeCwd = 'E:\\dsh-other\\app'
 await createTool.execute({ title: '不误关联前缀相似路径' }, { agent: { id: 'agent-selftest' } })
@@ -401,7 +486,7 @@ const statsText = (await statsTool.execute({}, {})).text
 check('todo_stats 概览', /"pending":/.test(statsText) && /"archived":/.test(statsText), statsText)
 const expTool = agentRegistered.find((tool) => tool.name === 'todo_export')
 const expText = (await expTool.execute({ format: 'csv' }, {})).text
-check('todo_export csv', expText.startsWith('id,title,status'), expText.slice(0, 60))
+check('todo_export csv', expText.startsWith('id,title,status,archived,workspaceId,sessionId'), expText.slice(0, 60))
 const impTool = agentRegistered.find((tool) => tool.name === 'todo_import')
 let impGate = ''
 try { await impTool.execute({ mode: 'replace', tasks: [{ title: 'x' }] }, {}) } catch (e) { impGate = String(e.message || e) }
