@@ -1100,6 +1100,13 @@ check('Server 新增便签经 SSE 实时同步到 Client 镜像',
   syncCli.getMirror().tasks.some((t) => t.id === srvCreated.id) && mirrorUpdates > 0,
   `mirrorLen=${syncCli.getMirror().tasks.length} updates=${mirrorUpdates}`)
 
+// 回归验证：连续拉取与等待期间连接状态保持稳定在线，不会在在线/离线之间反复抖动
+await syncCli.pull('manual')
+await new Promise((r) => setTimeout(r, 1200))
+check('Sync Client 保持稳定在线，不发生在线/离线状态抖动',
+  syncCli.status().connected === true && syncCli.status().error === null,
+  JSON.stringify(syncCli.status()))
+
 clientReadOnly = true
 let roErr = null
 try {

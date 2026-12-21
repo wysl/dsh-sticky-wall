@@ -392,8 +392,8 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
         }
       }
       sseClients.add(cleanup)
-      req.on('close', () => cleanup(false))
       res.on('close', () => cleanup(false))
+      res.on('error', () => cleanup(false))
       writeFrame(`event: ready\ndata: ${JSON.stringify({ rev: getRev() })}\n\n`)
       return
     }
@@ -498,8 +498,12 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
   let connected = false
   let streamLive = false
   let lastError = null
+  let lastDataAt = 0
+  let activeServerUrl = ''
+  let activeToken = ''
   let streamReq = null
   let reconnectTimer = null
+  let watchdogTimer = null
   let retryDelayMs = 1000
   let pulling = null
   let pullQueued = false
@@ -551,6 +555,7 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
           signal: ac.signal,
         })
         const text = await res.text()
+        if (!active) return { ok: false, error: 'Sync client stopped' }
         let body = null
         try { body = JSON.parse(text) } catch { /* ignore */ }
         if (res.status === 401 || res.status === 403) {
@@ -560,7 +565,7 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
         }
         if (!res.ok || !body || body.ok !== true || !isPlainObject(body.data)) {
           lastError = (body && body.error) || `HTTP ${res.status}`
-          connected = false
+          if (!streamLive) connected = false
           return { ok: false, error: lastError }
         }
         mirror = {
@@ -576,16 +581,17 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
         retryDelayMs = 1000
         persistCache()
         if (onMirrorUpdate) onMirrorUpdate(reason)
-        if (active && !streamLive) {
+        if (active && !streamLive && !streamReq) {
           if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
           void connectStream()
         }
         return { ok: true, rev: mirror.rev, taskCount: mirror.tasks.length }
       } catch (err) {
+        if (!active) return { ok: false, error: 'Sync client stopped' }
         lastError = err && err.name === 'AbortError'
           ? 'Sync server timed out'
           : String((err && err.message) || err)
-        connected = false
+        if (!streamLive) connected = false
         return { ok: false, error: lastError }
       } finally {
         clearTimeout(timer)
@@ -638,7 +644,8 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
     const onDisconnect = (errMsg = null) => {
       if (settled) return
       settled = true
-      if (streamReq === req) streamReq = null
+      if (streamReq !== req) return
+      streamReq = null
       streamLive = false
       if (!active) return
       connected = false
@@ -676,6 +683,7 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
       streamLive = true
       connected = true
       lastError = null
+      lastDataAt = Date.now()
       retryDelayMs = 1000
       if (typeof res.setTimeout === 'function') res.setTimeout(0)
       if (res.socket) {
@@ -691,6 +699,7 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
       let dataLines = []
       res.on('data', (chunk) => {
         if (!active || streamReq !== req) return
+        lastDataAt = Date.now()
         if (!connected) {
           connected = true
           lastError = null
@@ -781,12 +790,31 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
   }
 
   function start() {
+    const cfg = getConfig() || {}
+    const nextUrl = cfg.serverUrl || ''
+    const nextTok = cfg.token || ''
+    // 若仅改动 readOnly / allowClientAutoRun 且已连上同一服务端，保持现有长连接不断开
+    if (active && streamLive && activeServerUrl === nextUrl && activeToken === nextTok) {
+      if (onMirrorUpdate) onMirrorUpdate('sync-status')
+      return
+    }
     stop()
     active = true
     connected = false
     lastError = null
+    activeServerUrl = nextUrl
+    activeToken = nextTok
     retryDelayMs = 1000
     loadCache()
+    watchdogTimer = setInterval(() => {
+      if (!active || !streamLive || !streamReq) return
+      // 服务端每 25s 发一次心跳；超过 65s 未收到任何字节说明半开连接已死，主动重建
+      if (lastDataAt > 0 && Date.now() - lastDataAt > 65_000) {
+        const dead = streamReq
+        try { dead.destroy(new Error('Sync stream heartbeat timeout')) } catch { /* ignore */ }
+      }
+    }, 20_000)
+    if (typeof watchdogTimer.unref === 'function') watchdogTimer.unref()
     void connectStream()
   }
 
@@ -794,7 +822,11 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
     active = false
     connected = false
     streamLive = false
+    lastDataAt = 0
+    activeServerUrl = ''
+    activeToken = ''
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
+    if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null }
     if (streamReq) {
       try { streamReq.destroy() } catch { /* ignore */ }
       streamReq = null
