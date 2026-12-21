@@ -7241,7 +7241,7 @@ window.__ModuleLoader__.load({
           },
             h('i', { 'aria-hidden': true }),
             syncStatus.role === 'server'
-              ? 'Server'
+              ? (syncStatus.listening ? `Server (${syncStatus.clients || 0})` : 'Server')
               : syncStatus.role === 'client'
                 ? 'Client'
                 : 'Host')))
