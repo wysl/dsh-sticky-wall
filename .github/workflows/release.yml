@@ -1,0 +1,65 @@
+name: Create GitHub Release
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'CHANGELOG.md'
+      - 'package.json'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: github-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create or Update Latest GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version and release notes
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "tag_exists=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG does not exist yet; skipping release."
+            exit 0
+          fi
+          echo "tag_exists=true" >> "$GITHUB_OUTPUT"
+          node -e '
+            const fs = require("fs");
+            const tag = process.argv[1];
+            const md = fs.existsSync("CHANGELOG.md") ? fs.readFileSync("CHANGELOG.md", "utf8") : "";
+            const re = new RegExp(`^##\\s+${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$([\\s\\S]*?)(?=^##\\s+|$)`, "m");
+            const m = re.exec(md);
+            const notes = m && m[1].trim() ? m[1].trim() : "";
+            fs.writeFileSync("/tmp/release-notes.md", notes + "\n", "utf8");
+          ' "$TAG"
+          if [ ! -s /tmp/release-notes.md ] || [ -z "$(tr -d '[:space:]' < /tmp/release-notes.md)" ]; then
+            git log -1 --pretty=%B "$TAG" > /tmp/release-notes.md
+          fi
+          cat /tmp/release-notes.md
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.tag_exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --latest --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" --title "$TAG" --latest --notes-file /tmp/release-notes.md
+          fi
