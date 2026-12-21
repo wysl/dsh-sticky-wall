@@ -356,7 +356,7 @@ window.__ModuleLoader__.load({
         handoffLabelsLabel: '标签',
         handoffSubtasksLabel: '子任务',
         handoffAttachmentsLabel: '附件',
-        liveOn: '实时同步已连接',
+        liveOn: '实时同步',
         liveOff: '轮询同步中',
         agentUpdated: 'Agent 已同步更新便签墙。',
         attachmentsField: '文档附件',
@@ -745,7 +745,7 @@ window.__ModuleLoader__.load({
         handoffLabelsLabel: 'Labels',
         handoffSubtasksLabel: 'Subtasks',
         handoffAttachmentsLabel: 'Attachments',
-        liveOn: 'Live sync connected',
+        liveOn: 'Live sync',
         liveOff: 'Polling sync',
         agentUpdated: 'Agent updated the sticky wall.',
         attachmentsField: 'Document attachments',
@@ -1162,6 +1162,7 @@ window.__ModuleLoader__.load({
       .todo-setting-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
       .todo-setting-title{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
       .todo-setting-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+      .todo-editor .todo-setting-desc{color:var(--todo-ink-faint)}
       .todo-tool-list{margin:0;padding-left:16px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
       .todo-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
       .todo-path{margin:0;font-family:var(--ds-font-family-code);font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
@@ -2817,7 +2818,7 @@ window.__ModuleLoader__.load({
 
     // 记录本机降级新建的循环会话 ID（用于并发去重及只读客户端兜底，确保后续循环复用同一会话不再重复新建）
     const LOCAL_FALLBACK_SESSION = new Map()
-    // 只读客户端本地循环去重：task.id -> { marker, firedAt }
+    // 只读客户端本地循环去重：task.id -> 已触发的分钟槽（Math.floor(ms / 60000)）
     const LOCAL_RECUR_FIRED = new Map()
 
     /** 统一派发循环任务执行（手动/自动共用），并在派发成功后立即登记到 ACTIVE_RECUR_STORE 持续追踪至完成。 */
@@ -2894,48 +2895,56 @@ window.__ModuleLoader__.load({
         if (snap.syncStatus && snap.syncStatus.role === 'client' && !snap.syncStatus.allowClientAutoRun) return
         const isReadOnlyClient = Boolean(snap.syncStatus && snap.syncStatus.role === 'client' && snap.syncStatus.readOnly)
         const nowMs = Date.now()
-        const dueList = snap.tasks.filter((task) => {
-          if (!task.recurrence || !task.recurrence.autoRun || task.archived) return false
+        const dueEntries = []
+        for (const task of snap.tasks) {
+          if (!task.recurrence || !task.recurrence.autoRun || task.archived) continue
           const ended = isRecurrenceEnded(task)
           const lastIso = task.recurrence.lastRunAt || null
           const lastMs = lastIso ? new Date(lastIso).getTime() : NaN
           if (isReadOnlyClient) {
-            // 只读客户端不写服务端，采用本地去重独立执行：
-            // 1) 到点且本机尚未对当前 planStartAt 触发；或
-            // 2) 服务端刚刚（60 秒内）抢先触发并推进了 lastRunAt，本机 55 秒内未触发则跟随执行一次。
-            const rec = LOCAL_RECUR_FIRED.get(task.id)
-            if (rec && nowMs - rec.firedAt < 55_000) return false
+            // 只读客户端按「分钟槽（Math.floor(ms / 60000)）」去重：
+            // planStartAt (18:53:00) 与服务端同轮 lastRunAt (18:53:18) 落入同一分钟槽，绝不重复触发。
+            const firedSlot = LOCAL_RECUR_FIRED.get(task.id)
             const anchor = task.planStartAt
             const anchorMs = anchor ? new Date(anchor).getTime() : NaN
-            const anchorDue = !ended && Boolean(anchor) && !Number.isNaN(anchorMs) && nowMs >= anchorMs
-              && (!task.planEndAt || Number.isNaN(new Date(task.planEndAt).getTime()) || (anchorMs <= new Date(task.planEndAt).getTime() && nowMs <= new Date(task.planEndAt).getTime() + 5 * 60 * 1000))
+            const anchorSlot = !Number.isNaN(anchorMs) ? Math.floor(anchorMs / 60_000) : null
+            const endMs = task.planEndAt ? new Date(task.planEndAt).getTime() : NaN
+            const withinEnd = Number.isNaN(endMs) || (anchorMs <= endMs && nowMs <= endMs + 5 * 60 * 1000)
+            const anchorDue = !ended && anchorSlot !== null && nowMs >= anchorMs && withinEnd
               && (Number.isNaN(lastMs) || lastMs < anchorMs)
-              && (!rec || rec.marker !== anchor)
-            if (anchorDue) return true
-            const serverJustFired = Boolean(lastIso) && !Number.isNaN(lastMs) && nowMs >= lastMs && (nowMs - lastMs) < 60_000
-              && (!rec || rec.marker !== lastIso)
-            return serverJustFired
+              && firedSlot !== anchorSlot
+            if (anchorDue) {
+              dueEntries.push({ task, slot: anchorSlot })
+              continue
+            }
+            // 若服务端在同一分钟内抢先触发并推进了 planStartAt，本机该分钟槽尚未执行则补跑一次
+            const lastSlot = !Number.isNaN(lastMs) ? Math.floor(lastMs / 60_000) : null
+            const serverJustFired = lastSlot !== null && nowMs >= lastMs && (nowMs - lastMs) < 55_000
+              && firedSlot !== lastSlot
+            if (serverJustFired) {
+              dueEntries.push({ task, slot: lastSlot })
+            }
+            continue
           }
-          if (ended) return false
+          if (ended) continue
           const anchor = task.planStartAt
-          if (!anchor) return false
+          if (!anchor) continue
           const anchorMs = new Date(anchor).getTime()
-          if (Number.isNaN(anchorMs) || nowMs < anchorMs) return false
+          if (Number.isNaN(anchorMs) || nowMs < anchorMs) continue
           if (task.planEndAt) {
             const endMs = new Date(task.planEndAt).getTime()
-            if (!Number.isNaN(endMs) && (anchorMs > endMs || nowMs > endMs + 5 * 60 * 1000)) return false
+            if (!Number.isNaN(endMs) && (anchorMs > endMs || nowMs > endMs + 5 * 60 * 1000)) continue
           }
-          return Number.isNaN(lastMs) || lastMs < anchorMs
-        })
-        if (dueList.length === 0) return
+          if (Number.isNaN(lastMs) || lastMs < anchorMs) {
+            dueEntries.push({ task, slot: Math.floor(anchorMs / 60_000) })
+          }
+        }
+        if (dueEntries.length === 0) return
         recurScannerBusy = true
         try {
-          for (const task of dueList) {
+          for (const { task, slot } of dueEntries) {
             if (isReadOnlyClient) {
-              const marker = (task.recurrence.lastRunAt && (Date.now() - new Date(task.recurrence.lastRunAt).getTime()) < 60_000)
-                ? task.recurrence.lastRunAt
-                : (task.planStartAt || new Date().toISOString())
-              LOCAL_RECUR_FIRED.set(task.id, { marker, firedAt: Date.now() })
+              LOCAL_RECUR_FIRED.set(task.id, slot)
               await dispatchRecurringTask(task, { isAuto: true })
             } else {
               const res = await WALL_STORE.triggerRecurrence(task.id, false)
@@ -2948,14 +2957,26 @@ window.__ModuleLoader__.load({
           recurScannerBusy = false
         }
       }
+      // 对齐整分触发（每分钟 :00.4 秒扫描一次），确保服务端与客户端在几乎同一秒齐步执行
+      const scheduleAligned = () => {
+        const msIntoMin = Date.now() % 60_000
+        const delay = Math.max(500, 60_000 - msIntoMin + 400)
+        recurScannerTimer = setTimeout(() => {
+          recurScannerTimer = null
+          if (recurScannerRefs > 0) {
+            void scan()
+            scheduleAligned()
+          }
+        }, delay)
+      }
       if (recurScannerRefs === 1) {
-        recurScannerTimer = setInterval(() => { void scan() }, 30000)
-        recurScannerBoot = setTimeout(() => { void scan() }, 4000)
+        recurScannerBoot = setTimeout(() => { void scan() }, 2000)
+        scheduleAligned()
       }
       return () => {
         recurScannerRefs = Math.max(0, recurScannerRefs - 1)
         if (recurScannerRefs === 0) {
-          if (recurScannerTimer) { clearInterval(recurScannerTimer); recurScannerTimer = null }
+          if (recurScannerTimer) { clearTimeout(recurScannerTimer); recurScannerTimer = null }
           if (recurScannerBoot) { clearTimeout(recurScannerBoot); recurScannerBoot = null }
         }
       }
