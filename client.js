@@ -214,6 +214,8 @@ window.__ModuleLoader__.load({
         recurRunningPrefix: '正在执行循环任务',
         recurRunningLink: '查看会话',
         recurRunningTip: '点击跳转到正在执行「{title}」的会话：{name}',
+        recurFallbackNewSession: '原会话不存在，已降级新建会话执行并自动绑定（后续将在该会话中继续执行）。',
+        syncRemoteTag: '服务端',
         syncTitle: '运行模式（多机同步）',
         syncDialogTitle: '运行模式',
         syncDesc: '一台 DSH 设为服务端并开放独立同步端口，其他机器设为客户端填地址和密钥即可实时同步全部便签（仅同步便签数据，不暴露本机文件/打开程序接口）。',
@@ -601,6 +603,8 @@ window.__ModuleLoader__.load({
         recurRunningPrefix: 'Running recurring task',
         recurRunningLink: 'View session',
         recurRunningTip: 'Jump to session "{name}" running "{title}"',
+        recurFallbackNewSession: 'Linked session not found; created and bound a new session for future runs.',
+        syncRemoteTag: 'server',
         syncTitle: 'Run mode (Sync)',
         syncDialogTitle: 'Run mode',
         syncDesc: 'Run one DSH as Server on a dedicated sync port; connect other DSH instances as Clients with URL + Token for real-time sync (data only; local file/open APIs are never exposed).',
@@ -842,7 +846,7 @@ window.__ModuleLoader__.load({
         --todo-danger:#a4443c;
         --todo-paper-line:rgba(120,100,60,.2);
         --todo-paper-line-strong:rgba(120,100,60,.32);
-        box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;
+        box-sizing:border-box;position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;
         overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);
         font-size:14px;line-height:1.6;container-type:inline-size;color-scheme:light dark;
       }
@@ -1103,9 +1107,9 @@ window.__ModuleLoader__.load({
       .todo-mini.danger:hover{background:rgba(164,68,60,.1)}
 
       /* ---------------- 设置弹层 ---------------- */
-      .todo-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(24px,var(--dsh-frame-overlay-top,24px)) 24px}
-      .todo-editor-modal{position:relative;z-index:1;display:flex;max-height:86vh;overflow:auto}
-      .todo-mask{position:absolute;inset:var(--dsh-frame-chrome-top,0px) 0 0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:todo-fade var(--ds-transition-duration) var(--ds-ease-in-out)}
+      .todo-overlay{position:absolute;inset:0;z-index:1000;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:20px}
+      .todo-editor-modal{position:relative;z-index:1;display:flex;max-height:100%;overflow:auto}
+      .todo-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:todo-fade var(--ds-transition-duration) var(--ds-ease-in-out)}
       .todo-dialog{position:relative;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;width:min(560px,100%);max-height:100%;padding:0 0 24px;overflow:hidden;border:0;border-radius:var(--dsw-radius-panel);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);animation:todo-fade var(--ds-transition-duration) var(--ds-ease-in-out)}
       .todo-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:22px 14px 12px 24px}
       .todo-dialog-title{margin:0;font-size:16px;line-height:24px;font-weight:500;color:var(--dsw-alias-label-primary)}
@@ -1118,6 +1122,16 @@ window.__ModuleLoader__.load({
       .todo-set:first-child{border-top:0;padding-top:0}
       .todo-set-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .todo-set-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      .todo-set-fold{gap:0;padding-top:10px}
+      .todo-set-fold:first-child{padding-top:0}
+      .todo-set-fold-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      .todo-set-fold-btn{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
+      .todo-set-fold-btn:hover .todo-setting-title{color:var(--dsw-alias-state-business-primary)}
+      .todo-set-chev{flex:none;width:12px;height:12px;color:var(--dsw-alias-label-tertiary);transition:transform .15s ease}
+      .todo-set-fold.open .todo-set-chev{transform:rotate(90deg)}
+      .todo-set-fold-body{display:flex;flex-direction:column;gap:8px;padding:8px 0 4px 19px}
+      .todo-set-fold-body>.todo-set{border-top:0;padding-top:0}
+      .todo-set-fold-tag{font-size:11.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
       .todo-tool-pills{display:flex;flex-wrap:wrap;gap:6px}
       .todo-tool-pills code{padding:2px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary)}
@@ -1143,7 +1157,7 @@ window.__ModuleLoader__.load({
       .todo-sync-pill i{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-business-primary)}
       .todo-sync-pill.role-standalone i{background:var(--dsw-alias-state-business-primary)}
       .todo-sync-pill.role-server i{background:var(--dsw-alias-state-success-primary)}
-      .todo-sync-pill.role-client i{background:#f97316}
+      .todo-sync-pill.role-client i{background:#14b8a6}
       .todo-sync-pill.bad i{background:var(--dsw-alias-state-error-primary)}
       .todo-setting-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
       .todo-setting-title{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
@@ -1152,6 +1166,13 @@ window.__ModuleLoader__.load({
       .todo-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
       .todo-path{margin:0;font-family:var(--ds-font-family-code);font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
       .todo-dialog .todo-error,.todo-dialog .todo-notice{margin:0}
+      .todo-dialog .todo-mini{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1)}
+      .todo-dialog .todo-mini:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l4)}
+      .todo-dialog .todo-mini:disabled{opacity:.45;cursor:not-allowed}
+      .todo-dialog .todo-mini.primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-foreground);font-weight:600}
+      .todo-dialog .todo-mini.primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
+      .todo-dialog .todo-mini.danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);background:transparent}
+      .todo-dialog .todo-mini.danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
       .todo-dialog .todo-field > span{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
       .todo-dialog .todo-field select{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l4)}
       .todo-switch{position:relative;box-sizing:border-box;flex:0 0 auto;width:36px;height:20px;padding:2px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background-color 120ms ease}
@@ -2085,7 +2106,40 @@ window.__ModuleLoader__.load({
       return shortSessionId(sessionId)
     }
 
-    function formatTaskPrompt(task, { kids = [], workspaces = [], t, forExecute = false }) {
+    /** 解析工作区：优先按本机 ID 精确匹配；跨机同步时按远端同名自动映射到本机工作区，未命中则显示「远端名 (服务端)」。 */
+    function resolveWorkspaceInfo(workspaceId, workspaces = [], remoteWorkspaces = [], t) {
+      if (!workspaceId) return null
+      const localList = Array.isArray(workspaces) ? workspaces : []
+      const exact = localList.find((w) => w && w.id === workspaceId)
+      if (exact) {
+        return { kind: 'local', localId: exact.id, title: exact.title || exact.path || exact.id, workspace: exact }
+      }
+      const remList = Array.isArray(remoteWorkspaces) ? remoteWorkspaces : []
+      const rem = remList.find((w) => w && w.id === workspaceId)
+      if (rem && rem.title) {
+        const norm = String(rem.title).trim().toLowerCase()
+        const sameName = localList.find((w) => w && String(w.title || '').trim().toLowerCase() === norm)
+        if (sameName) {
+          return {
+            kind: 'matched',
+            localId: sameName.id,
+            title: sameName.title || sameName.path || sameName.id,
+            workspace: sameName,
+            remoteTitle: rem.title,
+          }
+        }
+        const tag = typeof t === 'function' ? t('syncRemoteTag') : 'server'
+        return { kind: 'remote', localId: null, title: `${rem.title} (${tag})`, workspace: null, remoteTitle: rem.title }
+      }
+      return {
+        kind: 'removed',
+        localId: null,
+        title: typeof t === 'function' ? t('removedWorkspace') : 'Workspace removed',
+        workspace: null,
+      }
+    }
+
+    function formatTaskPrompt(task, { kids = [], workspaces = [], remoteWorkspaces = [], t, forExecute = false }) {
       const lines = []
       if (forExecute) {
         if (task.recurrence) {
@@ -2101,8 +2155,8 @@ window.__ModuleLoader__.load({
         : `[${task.id}] ${task.title || t('titlePlaceholder')} (${statusLabel})`)
       const meta = []
       if (task.workspaceId) {
-        const ws = workspaces.find((w) => w.id === task.workspaceId)
-        meta.push(`${t('handoffWorkspaceLabel')}: ${ws ? (ws.title || ws.path || ws.id) : task.workspaceId}`)
+        const wsInfo = resolveWorkspaceInfo(task.workspaceId, workspaces, remoteWorkspaces, t)
+        meta.push(`${t('handoffWorkspaceLabel')}: ${wsInfo ? wsInfo.title : task.workspaceId}`)
       }
       const when = timeText(task, t)
       if (when) meta.push(`${t('handoffTimeLabel')}: ${when}`)
@@ -2296,6 +2350,7 @@ window.__ModuleLoader__.load({
         config: { llmTools: false },
         syncStatus: { role: 'standalone', listening: false, connected: false, clients: 0, localUrls: [], lastSyncAt: null, error: null, localTaskCount: 0 },
         workspaces: [],
+        remoteWorkspaces: [],
         storage: null,
         pending: 0,
         trashCount: 0,
@@ -2359,6 +2414,7 @@ window.__ModuleLoader__.load({
             config: data.config && typeof data.config === 'object' ? data.config : { llmTools: false },
             syncStatus: data.syncStatus && typeof data.syncStatus === 'object' ? data.syncStatus : snapshot.syncStatus,
             workspaces: Array.isArray(data.workspaces) ? data.workspaces : [],
+            remoteWorkspaces: Array.isArray(data.remoteWorkspaces) ? data.remoteWorkspaces : [],
             storage: data.storage || null,
             pending: typeof data.pending === 'number' ? data.pending : 0,
             trashCount: typeof data.trashCount === 'number' ? data.trashCount : 0,
@@ -2756,6 +2812,9 @@ window.__ModuleLoader__.load({
       }
     })()
 
+    // 记录本机降级新建的循环会话 ID（用于并发去重及只读客户端兜底，确保后续循环复用同一会话不再重复新建）
+    const LOCAL_FALLBACK_SESSION = new Map()
+
     /** 统一派发循环任务执行（手动/自动共用），并在派发成功后立即登记到 ACTIVE_RECUR_STORE 持续追踪至完成。 */
     async function dispatchRecurringTask(task, opts = {}) {
       const isAuto = opts.isAuto === true
@@ -2766,20 +2825,51 @@ window.__ModuleLoader__.load({
         await WALL_STORE.triggerRecurrence(task.id, true)
       }
       const kids = (snap.tasks || []).filter((x) => x.parentId === task.id)
-      const prompt = formatTaskPrompt(task, { kids, workspaces: snap.workspaces || [], t, forExecute: true })
+      const workspaces = snap.workspaces || []
+      const remoteWorkspaces = snap.remoteWorkspaces || []
+      const wsInfo = resolveWorkspaceInfo(task.workspaceId, workspaces, remoteWorkspaces, t)
+      const localWsId = (wsInfo && wsInfo.localId) || opts.currentWorkspaceId || undefined
+      const prompt = formatTaskPrompt(task, { kids, workspaces, remoteWorkspaces, t, forExecute: true })
       if (execSpace === 'new_session') {
-        const res = await sendPromptToNewSession(prompt, task.workspaceId || opts.currentWorkspaceId || undefined)
+        const res = await sendPromptToNewSession(prompt, localWsId)
         if (res.ok && res.mode === 'sent' && res.sessionId) {
           ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId })
         }
         return { ...res, execSpace }
       }
-      const targetSid = task.sessionId || opts.currentSessionId || readSessionCatalog().mainSessionId
-      const res = await sendPromptToSession(prompt, targetSid)
+      // execSpace === 'current_session'：若原绑定 session 在本机找不到，降级新建 session 执行并绑定到卡片，后续复用该 session 不再新建
+      const catalog = readSessionCatalog()
+      const byId = (catalog && catalog.byId) || {}
+      const cachedFallback = LOCAL_FALLBACK_SESSION.get(task.id)
+      let targetSid = ''
+      if (task.sessionId) {
+        if (byId[task.sessionId]) targetSid = task.sessionId
+        else if (cachedFallback && byId[cachedFallback]) targetSid = cachedFallback
+      } else {
+        const candidate = opts.currentSessionId || catalog.mainSessionId || ''
+        if (candidate && byId[candidate]) targetSid = candidate
+        else if (cachedFallback && byId[cachedFallback]) targetSid = cachedFallback
+      }
+      let res = targetSid ? await sendPromptToSession(prompt, targetSid) : { ok: false, reason: 'NO_SESSION' }
+      let fellBackToNew = false
+      if (!res.ok || res.mode !== 'sent') {
+        const fallbackRes = await sendPromptToNewSession(prompt, localWsId)
+        if (fallbackRes.ok) {
+          res = fallbackRes
+          fellBackToNew = true
+          if (fallbackRes.sessionId) {
+            LOCAL_FALLBACK_SESSION.set(task.id, fallbackRes.sessionId)
+            const isReadOnlyClient = Boolean(snap.syncStatus && snap.syncStatus.role === 'client' && snap.syncStatus.readOnly)
+            if (!isReadOnlyClient) {
+              void WALL_STORE.update(task.id, { sessionId: fallbackRes.sessionId })
+            }
+          }
+        }
+      }
       if (res.ok && res.mode === 'sent' && (res.sessionId || targetSid)) {
         ACTIVE_RECUR_STORE.start({ taskId: task.id, taskTitle: task.title, sessionId: res.sessionId || targetSid })
       }
-      return { ...res, execSpace }
+      return { ...res, execSpace, fellBackToNew }
     }
 
     // 单例周期自动触发扫描器：HeaderToggle 与 WallPanel 共用引用计数，即便右栏收起也能按点自动执行并弹出运行提示。
@@ -4415,18 +4505,23 @@ window.__ModuleLoader__.load({
                 h('option', { value: '' }, t('depAddPh')),
                 ...depCandidates.slice(0, 30).map((cand) => h('option', { key: cand.id, value: cand.id }, cand.title || t('titlePlaceholder')))) : null)
           })(),
-          h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
-            h('span', null, t('workspaceField')),
-            h('select', {
-              value: task.workspaceId || '',
-              'aria-label': t('workspaceField'),
-              onChange: (event) => { void patch({ workspaceId: event.target.value || null }) },
-            },
-              h('option', { value: '' }, t('unlinked')),
-              ...(snapshotState.workspaces || []).map((item) => h('option', { key: item.id, value: item.id }, item.title || item.path || item.id)),
-              task.workspaceId && !(snapshotState.workspaces || []).some((item) => item.id === task.workspaceId)
-                ? h('option', { value: task.workspaceId }, t('removedWorkspace'))
-                : null)),
+          (() => {
+            const wsInfo = resolveWorkspaceInfo(task.workspaceId, snapshotState.workspaces || [], snapshotState.remoteWorkspaces || [], t)
+            const selectVal = wsInfo && wsInfo.localId ? wsInfo.localId : (task.workspaceId || '')
+            const needsFallbackOpt = Boolean(task.workspaceId && (!wsInfo || !wsInfo.localId))
+            return h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
+              h('span', null, t('workspaceField')),
+              h('select', {
+                value: selectVal,
+                'aria-label': t('workspaceField'),
+                onChange: (event) => { void patch({ workspaceId: event.target.value || null }) },
+              },
+                h('option', { value: '' }, t('unlinked')),
+                ...(snapshotState.workspaces || []).map((item) => h('option', { key: item.id, value: item.id }, item.title || item.path || item.id)),
+                needsFallbackOpt
+                  ? h('option', { value: task.workspaceId }, wsInfo ? wsInfo.title : t('removedWorkspace'))
+                  : null))
+          })(),
           h('label', { className: 'todo-field', style: { marginBottom: '7px' } },
             h('span', null, t('sessionField')),
             h('select', {
@@ -5129,6 +5224,27 @@ window.__ModuleLoader__.load({
           : { kind: 'error', text: requestErrorText(t, result) })
       }
 
+      const [openSec, setOpenSec] = React.useState({})
+      const toggleSec = (key) => setOpenSec((prev) => ({ ...prev, [key]: !prev[key] }))
+      const syncRoleNow = (snapshot.syncStatus && snapshot.syncStatus.role) || (snapshot.config.sync && snapshot.config.sync.role) || 'standalone'
+      const syncRoleLabel = t('syncRole' + syncRoleNow.charAt(0).toUpperCase() + syncRoleNow.slice(1))
+      const foldSection = (key, title, extra, bodyNodes) => {
+        const isOpen = openSec[key] === true
+        return h('section', { key, className: 'todo-set todo-set-fold' + (isOpen ? ' open' : '') },
+          h('div', { className: 'todo-set-fold-head' },
+            h('button', {
+              type: 'button',
+              className: 'todo-set-fold-btn',
+              'aria-expanded': isOpen ? 'true' : 'false',
+              onClick: () => toggleSec(key),
+            },
+              h('svg', { className: 'todo-set-chev', viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                h('path', { d: 'M4.2 2.6L7.8 6L4.2 9.4' })),
+              h('span', { className: 'todo-setting-title' }, title)),
+            extra),
+          isOpen ? h('div', { className: 'todo-set-fold-body' }, ...(Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes])) : null)
+      }
+
       const storage = snapshot.storage || {}
 
       return h('div', {
@@ -5154,18 +5270,61 @@ window.__ModuleLoader__.load({
               onClick: onClose,
             }, h(CloseIcon))),
           h('div', { className: 'todo-dialog-body' },
-            h('section', { className: 'todo-set' },
-              h('div', { className: 'todo-set-head' },
-                h('span', { className: 'todo-setting-title' }, t('llmTitle')),
-                h(Switch, { checked: enabled, onChange: toggle, disabled: busy, label: t('llmTitle') })),
-              h('p', { className: 'todo-setting-desc' }, t('llmHelp')),
-              h('div', { className: 'todo-tool-pills' },
-                ...[t('toolLoader'), 'todo_list', 'todo_create', 'todo_update', 'todo_split', 'todo_delete', 'todo_restore', 'todo_bulk_update', 'todo_arrange', 'todo_archive', 'todo_unarchive', 'todo_trash', 'todo_empty_trash', 'todo_export', 'todo_import', 'todo_stats', 'todo_duplicate', 'todo_postpone', 'todo_labels'].map((name) => h('code', { key: name }, name)))),
-            h('section', { className: 'todo-set' },
-              h('div', { className: 'todo-set-head' },
-                h('span', { className: 'todo-setting-title' }, t('backupTitle'))),
-              h('p', { className: 'todo-setting-desc' }, t('backupDesc')),
-              h('div', { className: 'todo-set-row' },
+            foldSection('llm', t('llmTitle'),
+              h(Switch, { checked: enabled, onChange: toggle, disabled: busy, label: t('llmTitle') }),
+              [
+                h('p', { key: 'desc', className: 'todo-setting-desc' }, t('llmHelp')),
+                h('div', { key: 'pills', className: 'todo-tool-pills' },
+                  ...[t('toolLoader'), 'todo_list', 'todo_create', 'todo_update', 'todo_split', 'todo_delete', 'todo_restore', 'todo_bulk_update', 'todo_arrange', 'todo_archive', 'todo_unarchive', 'todo_trash', 'todo_empty_trash', 'todo_export', 'todo_import', 'todo_stats', 'todo_duplicate', 'todo_postpone', 'todo_labels'].map((name) => h('code', { key: name }, name))),
+              ]),
+            foldSection('remind', t('remindTitle'),
+              h(Switch, {
+                checked: remind.enabled !== false,
+                onChange: (next) => { void saveRemind({ enabled: next }) },
+                disabled: busy,
+                label: t('remindEnabled'),
+              }),
+              [
+                h('p', { key: 'desc', className: 'todo-setting-desc' }, t('remindDesc')),
+                h('div', { key: 'grid', className: 'todo-remind-grid' },
+                  h('label', null,
+                    t('remindLead'),
+                    h('select', {
+                      value: String(remind.leadMinutes),
+                      onChange: (event) => { void saveRemind({ leadMinutes: Number(event.target.value) }) },
+                    },
+                      ...[15, 30, 60, 120, 1440].map((m) => h('option', { key: m, value: String(m) }, `${m} min`)))),
+                  h('label', null,
+                    t('remindSoon'),
+                    h('input', {
+                      type: 'number', min: 1, value: remind.soonMin,
+                      onChange: (event) => { void saveRemind({ soonMin: Math.max(1, Number(event.target.value) || 1) }) },
+                    })),
+                  h('label', null,
+                    t('remindOverdue'),
+                    h('input', {
+                      type: 'number', min: 1, value: remind.overdueMin,
+                      onChange: (event) => { void saveRemind({ overdueMin: Math.max(1, Number(event.target.value) || 1) }) },
+                    })),
+                  h('label', null,
+                    t('remindRe'),
+                    h('input', {
+                      type: 'number', min: 1, value: remind.reRemindHours,
+                      onChange: (event) => { void saveRemind({ reRemindHours: Math.max(1, Number(event.target.value) || 1) }) },
+                    })),
+                  h('label', null,
+                    t('remindCheck'),
+                    h('input', {
+                      type: 'number', min: 1, value: remind.checkMin,
+                      onChange: (event) => { void saveRemind({ checkMin: Math.max(1, Number(event.target.value) || 1) }) },
+                    }))),
+              ]),
+            foldSection('sync', t('syncTitle'),
+              h('span', { className: 'todo-set-fold-tag' }, syncRoleLabel),
+              h(SyncConfigSection, { t, store, showHeading: false })),
+            foldSection('backup', t('backupTitle'), null, [
+              h('p', { key: 'desc', className: 'todo-setting-desc' }, t('backupDesc')),
+              h('div', { key: 'row', className: 'todo-set-row' },
                 h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void doExport() } }, t('exportWall')),
                 h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: doExportMd }, t('exportMd')),
                 h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: doExportCsv }, t('exportCsv')),
@@ -5187,62 +5346,24 @@ window.__ModuleLoader__.load({
                   style: { height: '28px' },
                 },
                   h('option', { value: 'merge' }, t('importMerge')),
-                  h('option', { value: 'replace' }, t('importReplace'))))),
-            h('section', { className: 'todo-set' },
-              h('div', { className: 'todo-set-head' },
-                h('span', { className: 'todo-setting-title' }, t('remindTitle')),
-                h(Switch, {
-                  checked: remind.enabled !== false,
-                  onChange: (next) => { void saveRemind({ enabled: next }) },
-                  disabled: busy,
-                  label: t('remindEnabled'),
-                })),
-              h('p', { className: 'todo-setting-desc' }, t('remindDesc')),
-              h('div', { className: 'todo-remind-grid' },
-                h('label', null,
-                  t('remindLead'),
-                  h('select', {
-                    value: String(remind.leadMinutes),
-                    onChange: (event) => { void saveRemind({ leadMinutes: Number(event.target.value) }) },
-                  },
-                    ...[15, 30, 60, 120, 1440].map((m) => h('option', { key: m, value: String(m) }, `${m} min`)))),
-                h('label', null,
-                  t('remindSoon'),
-                  h('input', {
-                    type: 'number', min: 1, value: remind.soonMin,
-                    onChange: (event) => { void saveRemind({ soonMin: Math.max(1, Number(event.target.value) || 1) }) },
-                  })),
-                h('label', null,
-                  t('remindOverdue'),
-                  h('input', {
-                    type: 'number', min: 1, value: remind.overdueMin,
-                    onChange: (event) => { void saveRemind({ overdueMin: Math.max(1, Number(event.target.value) || 1) }) },
-                  })),
-                h('label', null,
-                  t('remindRe'),
-                  h('input', {
-                    type: 'number', min: 1, value: remind.reRemindHours,
-                    onChange: (event) => { void saveRemind({ reRemindHours: Math.max(1, Number(event.target.value) || 1) }) },
-                  })),
-                h('label', null,
-                  t('remindCheck'),
-                  h('input', {
-                    type: 'number', min: 1, value: remind.checkMin,
-                    onChange: (event) => { void saveRemind({ checkMin: Math.max(1, Number(event.target.value) || 1) }) },
-                  })))),
-            h(SyncConfigSection, { t, store, showHeading: true }),
+                  h('option', { value: 'replace' }, t('importReplace')))),
+            ]),
+            (storage.tasksFile || storage.configFile)
+              ? foldSection('storage', t('dataFile'), null, [
+                storage.tasksFile ? h('div', { key: 'tasks', className: 'todo-field' },
+                  h('span', null, t('dataFile')),
+                  h('p', { className: 'todo-path' }, storage.tasksFile)) : null,
+                storage.configFile ? h('div', { key: 'cfg', className: 'todo-field' },
+                  h('span', null, t('configFile')),
+                  h('p', { className: 'todo-path' }, storage.configFile)) : null,
+              ])
+              : null,
             notice
               ? h('p', {
                 className: notice.kind === 'error' ? 'todo-error' : 'todo-notice',
                 role: notice.kind === 'error' ? 'alert' : 'status',
               }, notice.text)
-              : null,
-            storage.tasksFile ? h('div', { className: 'todo-field' },
-              h('span', null, t('dataFile')),
-              h('p', { className: 'todo-path' }, storage.tasksFile)) : null,
-            storage.configFile ? h('div', { className: 'todo-field' },
-              h('span', null, t('configFile')),
-              h('p', { className: 'todo-path' }, storage.configFile)) : null),
+              : null),
           h('div', { className: 'todo-dialog-foot' },
             h('button', { type: 'button', className: 'todo-btn ghost', onClick: onClose }, t('close')))))
     }
@@ -5468,7 +5589,7 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: 'todo-mini', onClick: onClear }, t('clearSelect')))
     }
 
-    function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, boardWidth, boardHeight, boardSeed, sessionsCatalog, onJumpSession, onRunSession }) {
+    function ListView({ t, store, tasks, selectedIds, onToggleSelect, onToggleAll, onOpenEdit, onRemove, workspaces, remoteWorkspaces = [], boardWidth, boardHeight, boardSeed, sessionsCatalog, onJumpSession, onRunSession }) {
       const recurringItems = tasks.filter((x) => Boolean(x.recurrence))
       const oneOffTasks = tasks.filter((x) => !x.recurrence)
       const groups = [
@@ -5539,14 +5660,19 @@ window.__ModuleLoader__.load({
                   'aria-label': t('listStatus'),
                   onChange: (event) => { void store.update(task.id, { status: event.target.value }) },
                 }, ...STATUSES.map((s) => h('option', { key: s, value: s }, t('status' + s.charAt(0).toUpperCase() + s.slice(1)))))),
-              h('td', null, h('select', {
-                value: task.workspaceId || '',
-                'aria-label': t('listWorkspace'),
-                onChange: (event) => { void store.update(task.id, { workspaceId: event.target.value || null }) },
-              },
-                h('option', { value: '' }, t('unlinked')),
-                ...workspaces.map((w) => h('option', { key: w.id, value: w.id }, w.title || w.path || w.id)),
-                task.workspaceId && !workspaces.some((w) => w.id === task.workspaceId) ? h('option', { value: task.workspaceId }, t('removedWorkspace')) : null)),
+              h('td', null, (() => {
+                const wsInfo = resolveWorkspaceInfo(task.workspaceId, workspaces, remoteWorkspaces, t)
+                const selectVal = wsInfo && wsInfo.localId ? wsInfo.localId : (task.workspaceId || '')
+                const needsFallbackOpt = Boolean(task.workspaceId && (!wsInfo || !wsInfo.localId))
+                return h('select', {
+                  value: selectVal,
+                  'aria-label': t('listWorkspace'),
+                  onChange: (event) => { void store.update(task.id, { workspaceId: event.target.value || null }) },
+                },
+                  h('option', { value: '' }, t('unlinked')),
+                  ...workspaces.map((w) => h('option', { key: w.id, value: w.id }, w.title || w.path || w.id)),
+                  needsFallbackOpt ? h('option', { value: task.workspaceId }, wsInfo ? wsInfo.title : t('removedWorkspace')) : null)
+              })()),
               h('td', { className: 'todo-list-when' + (isOverdue(task) && !task.archived ? ' overdue' : '') }, task.planEndAt ? formatWhen(task.planEndAt) : '—'),
               h('td', null, h('div', { className: 'todo-list-actions' },
                 h('button', {
@@ -6126,17 +6252,25 @@ window.__ModuleLoader__.load({
       const parsed = parseQuery(query)
       const freeText = parsed.text
       const inArchiveScope = (task) => (showArchived ? task.archived === true : task.archived !== true)
-      const inWorkspaceScope = (task) => (!onlyCurrentWorkspace || !currentWorkspaceId || task.workspaceId === currentWorkspaceId)
+      const matchesLocalWorkspace = (task, targetWsId) => {
+        if (!targetWsId || !task.workspaceId) return false
+        if (task.workspaceId === targetWsId) return true
+        const wsInfo = resolveWorkspaceInfo(task.workspaceId, snapshot.workspaces || [], snapshot.remoteWorkspaces || [], t)
+        return Boolean(wsInfo && wsInfo.localId === targetWsId)
+      }
+      const inWorkspaceScope = (task) => (!onlyCurrentWorkspace || !currentWorkspaceId || matchesLocalWorkspace(task, currentWorkspaceId))
       const matchWorkspace = (task) => {
         if (!inWorkspaceScope(task)) return false
         if (!parsed.workspace) return true
         if (parsed.workspace === 'current' || parsed.workspace === '本工作区') {
-          return Boolean(currentWorkspaceId) && task.workspaceId === currentWorkspaceId
+          return Boolean(currentWorkspaceId) && matchesLocalWorkspace(task, currentWorkspaceId)
         }
         if (!task.workspaceId) return false
         if (task.workspaceId.toLowerCase() === parsed.workspace) return true
-        const ws = (snapshot.workspaces || []).find((w) => w.id === task.workspaceId)
-        return ws ? (ws.title || ws.path || '').toLowerCase().includes(parsed.workspace) : false
+        const wsInfo = resolveWorkspaceInfo(task.workspaceId, snapshot.workspaces || [], snapshot.remoteWorkspaces || [], t)
+        if (wsInfo && wsInfo.workspace && (wsInfo.workspace.title || wsInfo.workspace.path || '').toLowerCase().includes(parsed.workspace)) return true
+        if (wsInfo && wsInfo.remoteTitle && wsInfo.remoteTitle.toLowerCase().includes(parsed.workspace)) return true
+        return false
       }
       const matchSession = (task) => {
         if (onlyCurrentSession && currentSessionId && task.sessionId !== currentSessionId) return false
@@ -6189,7 +6323,7 @@ window.__ModuleLoader__.load({
       const inSessionScope = (task) => (!onlyCurrentSession || !currentSessionId || task.sessionId === currentSessionId)
       const archivedCount = tasks.filter((task) => task.archived === true && inWorkspaceScope(task) && inSessionScope(task)).length
       const currentWorkspaceCount = currentWorkspaceId
-        ? tasks.filter((task) => inArchiveScope(task) && inSessionScope(task) && !task.parentId && task.workspaceId === currentWorkspaceId).length
+        ? tasks.filter((task) => inArchiveScope(task) && inSessionScope(task) && !task.parentId && matchesLocalWorkspace(task, currentWorkspaceId)).length
         : 0
       const currentSessionCount = currentSessionId
         ? tasks.filter((task) => inArchiveScope(task) && inWorkspaceScope(task) && !task.parentId && task.sessionId === currentSessionId).length
@@ -6718,6 +6852,8 @@ window.__ModuleLoader__.load({
         if (res.ok) {
           if (res.execSpace === 'new_session') {
             setNotice({ kind: 'ok', text: isAuto ? t('recurAutoFired', { title: task.title }) : t('sentToNewSession') })
+          } else if (res.fellBackToNew) {
+            setNotice({ kind: 'ok', text: isAuto ? t('recurAutoFired', { title: task.title }) : t('recurFallbackNewSession') })
           } else {
             const name = sessionLabelOf(res.sessionId || task.sessionId || currentSessionId)
             setNotice({
@@ -7078,6 +7214,7 @@ window.__ModuleLoader__.load({
           onOpenEdit: openEditFromList,
           onRemove: removeNote,
           workspaces: snapshot.workspaces || [],
+          remoteWorkspaces: snapshot.remoteWorkspaces || [],
           sessionsCatalog,
           onJumpSession: handleJumpSession,
           onRunSession: handleRunSession,

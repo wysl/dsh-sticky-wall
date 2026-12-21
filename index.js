@@ -896,10 +896,26 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return false
   }
 
+  function activeRemoteWorkspaces() {
+    if (isClientMode() && syncClient) {
+      const list = syncClient.getMirror().workspaces
+      return Array.isArray(list) ? list : []
+    }
+    return []
+  }
+
   function resolveWorkspace(workspaceId) {
     if (!workspaceId) return null
-    const found = workspaceOptions(ctx).find((item) => item.id === workspaceId)
-    return found ? found.title : '(removed workspace)'
+    const localList = workspaceOptions(ctx)
+    const found = localList.find((item) => item.id === workspaceId)
+    if (found) return found.title
+    const rem = activeRemoteWorkspaces().find((item) => item && item.id === workspaceId)
+    if (rem && rem.title) {
+      const norm = String(rem.title).trim().toLowerCase()
+      const sameName = localList.find((item) => String(item.title || '').trim().toLowerCase() === norm)
+      return sameName ? sameName.title : `${rem.title} (server)`
+    }
+    return '(removed workspace)'
   }
 
   /** 判断周期任务是否已结束循环（显式 ended 标记或已超过截止时间 planEndAt）。 */
@@ -1033,12 +1049,22 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     const workspace = typeof options.workspace === 'string' ? options.workspace.trim().toLowerCase() : ''
     const session = typeof options.session === 'string' ? options.session.trim().toLowerCase() : ''
     const workspaces = workspaceOptions(ctx)
+    const remoteWorkspaces = activeRemoteWorkspaces()
     const matchWorkspace = (task) => {
       if (!workspace) return true
       if (!task.workspaceId) return false
       if (task.workspaceId.toLowerCase() === workspace) return true
       const found = workspaces.find((item) => item.id === task.workspaceId)
-      return found ? found.title.toLowerCase().includes(workspace) : false
+      if (found) return found.title.toLowerCase().includes(workspace)
+      const rem = remoteWorkspaces.find((item) => item && item.id === task.workspaceId)
+      if (rem && rem.title) {
+        const remLower = String(rem.title).trim().toLowerCase()
+        if (remLower.includes(workspace)) return true
+        // 若按本机工作区 ID 筛选，且本机存在与远端同名的工作区，自动识别命中
+        const sameNameLocal = workspaces.find((item) => String(item.title || '').trim().toLowerCase() === remLower)
+        if (sameNameLocal && sameNameLocal.id.toLowerCase() === workspace) return true
+      }
+      return false
     }
     const matchSession = (task) => {
       if (!session) return true
@@ -1199,6 +1225,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true && !task.parentId && !task.recurrence).length,
         trashCount: activeTrash().length,
         workspaces: workspaceOptions(ctx),
+        remoteWorkspaces: clone(activeRemoteWorkspaces()),
         storage: { dataDir: DATA_DIR, tasksFile: TASKS_FILE, configFile: CONFIG_FILE },
       }
     },
@@ -2168,6 +2195,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         tasks: store.read(),
         trash: clone(store.trash),
         labelDefs: normalizeLabelDefs(configRef.current.labelDefs),
+        workspaces: workspaceOptions(ctx).map((item) => ({ id: item.id, title: item.title || item.id })),
       }
     },
     executeOp: (op, payload) => {

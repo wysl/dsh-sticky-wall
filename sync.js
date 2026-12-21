@@ -346,6 +346,7 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
           tasks: snap.tasks,
           trash: snap.trash,
           labelDefs: snap.labelDefs,
+          workspaces: Array.isArray(snap.workspaces) ? snap.workspaces : [],
           rev: getRev(),
           serverTime: new Date().toISOString(),
         },
@@ -481,7 +482,7 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
  * 本地镜像落在 sync-cache.json（不碰用户原本的 tasks.json），SSE 实时同步，写操作透传 Server。
  */
 export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) {
-  let mirror = { tasks: [], trash: [], labelDefs: {}, rev: 0, lastSyncAt: null }
+  let mirror = { tasks: [], trash: [], labelDefs: {}, workspaces: [], rev: 0, lastSyncAt: null }
   let active = false
   let connected = false
   let lastError = null
@@ -500,6 +501,7 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
           tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
           trash: Array.isArray(parsed.trash) ? parsed.trash : [],
           labelDefs: isPlainObject(parsed.labelDefs) ? parsed.labelDefs : {},
+          workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
           rev: Number.isFinite(parsed.rev) ? parsed.rev : 0,
           lastSyncAt: typeof parsed.lastSyncAt === 'string' ? parsed.lastSyncAt : null,
         }
@@ -553,6 +555,7 @@ export function createSyncClient({ getConfig, cacheFile, onMirrorUpdate, log }) 
           tasks: Array.isArray(body.data.tasks) ? body.data.tasks : [],
           trash: Array.isArray(body.data.trash) ? body.data.trash : [],
           labelDefs: isPlainObject(body.data.labelDefs) ? body.data.labelDefs : {},
+          workspaces: Array.isArray(body.data.workspaces) ? body.data.workspaces : [],
           rev: Number.isFinite(body.data.rev) ? body.data.rev : mirror.rev + 1,
           lastSyncAt: new Date().toISOString(),
         }

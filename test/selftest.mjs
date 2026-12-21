@@ -1077,6 +1077,11 @@ check('Sync Client 拉取 Server 全量镜像并写入本地缓存文件',
   pull1.ok === true && syncCli.getMirror().tasks.some((t) => t.id === 'todo_cyc1') && existsSync(syncCachePath),
   JSON.stringify([pull1, syncCli.getMirror().tasks.length]))
 
+check('Server 同步快照携带工作区名称表（仅 id/title，不暴露本机路径）供同名映射',
+  Array.isArray(syncCli.getMirror().workspaces)
+  && syncCli.getMirror().workspaces.some((w) => w.id === 'ws-research' && w.title === '研发' && !('path' in w)),
+  JSON.stringify(syncCli.getMirror().workspaces))
+
 const forwarded = await syncCli.forwardOp('create', { title: '客户端透传创建的便签' })
 const serverAfterClientWrite = (await callRoute('/state', 'GET')).body.data.tasks
 check('Sync Client 写操作透传 Server 落盘并同步回本地镜像',
