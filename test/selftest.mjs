@@ -1,7 +1,7 @@
 // 离线自检：不启动宿主，用桩 ctx 验证 Host 半侧的存储、路由、工具注册开关与工具行为。
 // 运行：node test/selftest.mjs
 
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -114,7 +114,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 23 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 28 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -1005,6 +1005,120 @@ check('环形 parentId 状态级联与回溯不栈溢出/死循环',
   cycDone.status === 200 && cycPlanned.status === 200
   && (await callRoute('/state', 'GET')).body.data.tasks.every((t) => t.status === 'planned'),
   JSON.stringify([cycDone.status, cycPlanned.status]))
+
+// ---------------------------------------------------------------- 多机同步（Server / Client）
+
+const { createSyncClient, testSyncConnection, validateServerUrl, SYNC_DEFAULT_PORT } = await import('../sync.js')
+check('默认同步端口为 17895，客户端地址省略端口或协议时自动补齐 :17895（保留显式端口与 https）',
+  SYNC_DEFAULT_PORT === 17895
+  && validateServerUrl('192.168.1.10') === 'http://192.168.1.10:17895'
+  && validateServerUrl('http://192.168.1.10') === 'http://192.168.1.10:17895'
+  && validateServerUrl('http://192.168.1.10:18000/') === 'http://192.168.1.10:18000'
+  && validateServerUrl('https://sync.example.com/') === 'https://sync.example.com',
+  JSON.stringify([
+    validateServerUrl('192.168.1.10'),
+    validateServerUrl('http://192.168.1.10'),
+    validateServerUrl('http://192.168.1.10:18000/'),
+    validateServerUrl('https://sync.example.com/'),
+  ]))
+const initSync = (await callRoute('/sync/status', 'GET')).body?.data
+check('默认多机同步角色为 standalone 且不监听端口',
+  initSync && initSync.role === 'standalone' && initSync.listening === false,
+  JSON.stringify(initSync))
+
+const srvCfgRes = await callRoute('/config', 'POST', {
+  sync: { role: 'server', host: '127.0.0.1', port: 0, token: '' },
+})
+const srvToken = srvCfgRes.body?.data?.sync?.token
+const srvPort = srvCfgRes.body?.data?.syncStatus?.port
+const srvUrl = `http://127.0.0.1:${srvPort}`
+check('切换为 server 自动生成 dsw_sync_ 密钥并启动监听端口',
+  srvCfgRes.status === 200
+  && typeof srvToken === 'string' && srvToken.startsWith('dsw_sync_') && srvToken.length >= 40
+  && srvCfgRes.body?.data?.syncStatus?.listening === true && srvPort > 0,
+  JSON.stringify(srvCfgRes.body?.data))
+
+const noAuthRes = await fetch(`${srvUrl}/sync/state`)
+const badAuthRes = await fetch(`${srvUrl}/sync/state`, { headers: { authorization: 'Bearer wrong-token' } })
+check('同步端口强制 Bearer Token 鉴权（无密钥与错密钥均返回 401）',
+  noAuthRes.status === 401 && badAuthRes.status === 401,
+  `noAuth=${noAuthRes.status} badAuth=${badAuthRes.status}`)
+
+const forbiddenOpRes = await fetch(`${srvUrl}/sync/op`, {
+  method: 'POST',
+  headers: { authorization: `Bearer ${srvToken}`, 'content-type': 'application/json' },
+  body: JSON.stringify({ op: 'open', payload: { path: 'C:\\Windows\\notepad.exe' } }),
+})
+const forbiddenCfgRes = await fetch(`${srvUrl}/sync/op`, {
+  method: 'POST',
+  headers: { authorization: `Bearer ${srvToken}`, 'content-type': 'application/json' },
+  body: JSON.stringify({ op: 'updateConfig', payload: { llmTools: true } }),
+})
+check('同步端口严格隔离本机敏感接口（open / updateConfig 均被 403 拦截）',
+  forbiddenOpRes.status === 403 && forbiddenCfgRes.status === 403,
+  `open=${forbiddenOpRes.status} cfg=${forbiddenCfgRes.status}`)
+
+const testOk = await callRoute('/sync/test', 'POST', { serverUrl: srvUrl, token: srvToken })
+check('/sync/test 校验远端连通性与鉴权成功',
+  testOk.status === 200 && testOk.body?.data?.ok === true && testOk.body?.data?.role === 'server' && testOk.body?.data?.taskCount >= 2,
+  JSON.stringify(testOk.body))
+
+let clientReadOnly = false
+let mirrorUpdates = 0
+const syncCachePath = join(HOME, 'dsh-todo', 'test-client-cache.json')
+const syncCli = createSyncClient({
+  getConfig: () => ({ role: 'client', serverUrl: srvUrl, token: srvToken, readOnly: clientReadOnly }),
+  cacheFile: syncCachePath,
+  onMirrorUpdate: () => { mirrorUpdates += 1 },
+})
+syncCli.start()
+const pull1 = await syncCli.pull('test')
+check('Sync Client 拉取 Server 全量镜像并写入本地缓存文件',
+  pull1.ok === true && syncCli.getMirror().tasks.some((t) => t.id === 'todo_cyc1') && existsSync(syncCachePath),
+  JSON.stringify([pull1, syncCli.getMirror().tasks.length]))
+
+const forwarded = await syncCli.forwardOp('create', { title: '客户端透传创建的便签' })
+const serverAfterClientWrite = (await callRoute('/state', 'GET')).body.data.tasks
+check('Sync Client 写操作透传 Server 落盘并同步回本地镜像',
+  forwarded && forwarded.task && forwarded.task.title === '客户端透传创建的便签'
+  && serverAfterClientWrite.some((t) => t.id === forwarded.task.id)
+  && syncCli.getMirror().tasks.some((t) => t.id === forwarded.task.id),
+  JSON.stringify([forwarded?.task?.id, syncCli.getMirror().tasks.length]))
+
+// 等待 SSE 实时推送：Server 新建一张卡，Client 应自动收到推送并更新镜像
+const srvCreated = (await callRoute('/tasks', 'POST', { title: '服务端实时推送便签' })).body.data.task
+for (let i = 0; i < 30; i += 1) {
+  if (syncCli.getMirror().tasks.some((t) => t.id === srvCreated.id)) break
+  await new Promise((r) => setTimeout(r, 100))
+}
+check('Server 新增便签经 SSE 实时同步到 Client 镜像',
+  syncCli.getMirror().tasks.some((t) => t.id === srvCreated.id) && mirrorUpdates > 0,
+  `mirrorLen=${syncCli.getMirror().tasks.length} updates=${mirrorUpdates}`)
+
+clientReadOnly = true
+let roErr = null
+try {
+  await syncCli.forwardOp('create', { title: '只读模式禁止写入' })
+} catch (err) {
+  roErr = err
+}
+check('Client 开启只读模式后拦截写操作（403 SYNC_READ_ONLY）',
+  roErr && roErr.status === 403 && roErr.code === 'SYNC_READ_ONLY',
+  String(roErr))
+
+syncCli.stop()
+const backStandalone = await callRoute('/config', 'POST', { sync: { role: 'standalone' } })
+let closedErr = null
+try {
+  await testSyncConnection({ serverUrl: srvUrl, token: srvToken })
+} catch (err) {
+  closedErr = err
+}
+check('切回 standalone 立即关闭同步端口释放资源',
+  backStandalone.status === 200
+  && backStandalone.body?.data?.syncStatus?.listening === false
+  && Boolean(closedErr),
+  JSON.stringify([backStandalone.body?.data?.syncStatus, String(closedErr)]))
 
 rmSync(HOME, { recursive: true, force: true })
 

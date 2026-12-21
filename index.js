@@ -15,6 +15,14 @@ import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { registerRoutes } from './routes.js'
+import {
+  SYNC_DEFAULT,
+  normalizeSyncConfig,
+  generateSyncToken,
+  createSyncServer,
+  createSyncClient,
+  testSyncConnection,
+} from './sync.js'
 
 export const name = '@wysl/dsh-sticky-wall'
 export const inject = ['tools']
@@ -35,6 +43,7 @@ const DATA_DIR = join(HOME, 'dsh-todo')
 const TASKS_FILE = join(DATA_DIR, 'tasks.json')
 const CONFIG_FILE = join(DATA_DIR, 'config.json')
 const TRASH_FILE = join(DATA_DIR, 'trash.json')
+const SYNC_CACHE_FILE = join(DATA_DIR, 'sync-cache.json')
 const STORE_VERSION = 1
 const TRASH_MAX = 50
 
@@ -52,7 +61,7 @@ const GRID_STEP_X = 244
 const GRID_STEP_Y = 284
 
 const REMIND_DEFAULT = Object.freeze({ enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 })
-const DEFAULT_CONFIG = Object.freeze({ llmTools: false, remind: REMIND_DEFAULT })
+const DEFAULT_CONFIG = Object.freeze({ llmTools: false, remind: REMIND_DEFAULT, sync: SYNC_DEFAULT })
 
 function normalizeRemind(value) {
   const src = isPlainObject(value) ? value : {}
@@ -777,7 +786,38 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     }
   }
 
+  function persistConfigFile() {
+    writeJsonAtomic(CONFIG_FILE, {
+      llmTools: configRef.current.llmTools,
+      remind: configRef.current.remind,
+      labelDefs: configRef.current.labelDefs,
+      sync: configRef.current.sync,
+    })
+  }
+
+  function isClientMode() {
+    return (configRef.current.sync && configRef.current.sync.role) === 'client'
+  }
+
+  let syncClient = null
+  let syncServer = null
+
+  function activeTasks() {
+    return isClientMode() && syncClient ? syncClient.getMirror().tasks : store.items
+  }
+
+  function activeTrash() {
+    return isClientMode() && syncClient ? syncClient.getMirror().trash : store.trash
+  }
+
+  function activeLabelDefs() {
+    return isClientMode() && syncClient
+      ? normalizeLabelDefs(syncClient.getMirror().labelDefs)
+      : normalizeLabelDefs(configRef.current.labelDefs)
+  }
+
   function syncExternal() {
+    if (isClientMode()) return
     if (store.refresh()) emitChange('external', [], 'external')
   }
 
@@ -840,7 +880,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   function isRegisteredAttachment(target, requiredKind) {
     const wantFile = requiredKind === 'file'
     const normalizedTarget = wantFile && isAbsolute(target) ? canonicalFilePath(target) : target
-    for (const task of store.items) {
+    for (const task of activeTasks()) {
       if (!Array.isArray(task.attachments)) continue
       for (const att of task.attachments) {
         if (!att || typeof att.path !== 'string') continue
@@ -893,15 +933,16 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     if (task.recurrence && task.recurrence.lastRunAt && ended) {
       parts.push(`lastRun ${shortWhen(task.recurrence.lastRunAt)}`)
     }
+    const listRef = activeTasks()
     const unmetBlockers = (task.blockedBy || []).filter((bid) => {
-      const b = store.items.find((item) => item.id === bid)
+      const b = listRef.find((item) => item.id === bid)
       return b && b.status !== 'done' && b.status !== 'cancelled'
     })
     if (unmetBlockers.length > 0) parts.push(`blocked by [${unmetBlockers.join(', ')}]`)
     if (task.attachments.length > 0) parts.push(`${task.attachments.length} attachment(s)`)
     const labelEntries = Object.entries(task.labels || {})
     if (labelEntries.length > 0) parts.push(`labels ${labelEntries.slice(0, 4).map(([k, v]) => `${k}=${v}`).join(', ')}${labelEntries.length > 4 ? ', …' : ''}`)
-    const children = store.items.filter((item) => item.parentId === task.id).length
+    const children = listRef.filter((item) => item.parentId === task.id).length
     if (children > 0) parts.push(`${children} subtask(s)`)
     if (!task.workspaceId && !task.sessionId && !task.parentId && !start && !end && task.attachments.length === 0 && children === 0 && !task.recurrence && unmetBlockers.length === 0 && !task.pinned && (!task.color || task.color === DEFAULT_NOTE_COLOR)) {
       parts.push('plain note, no optional fields')
@@ -928,7 +969,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   }
 
   function snapshotConfig() {
-    return { llmTools: configRef.current.llmTools === true, remind: normalizeRemind(configRef.current.remind), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
+    return {
+      llmTools: configRef.current.llmTools === true,
+      remind: normalizeRemind(configRef.current.remind),
+      labelDefs: activeLabelDefs(),
+      sync: normalizeSyncConfig(configRef.current.sync),
+    }
   }
 
   /** 新建便签没有位置时，从左上角开始寻找首个不与同工作区活跃主便签重叠的空位，避免被归档/子任务/其他工作区顶到页面底部。 */
@@ -1009,11 +1055,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     const idFilter = typeof options.id === 'string' && options.id.trim() !== '' ? options.id.trim() : null
     const parentIdFilter = typeof options.parentId === 'string' && options.parentId.trim() !== '' ? options.parentId.trim() : null
     const nowMs = Date.now()
+    const itemsRef = activeTasks()
     const isBlocked = (task) => (task.blockedBy || []).some((bid) => {
-      const b = store.items.find((item) => item.id === bid)
+      const b = itemsRef.find((item) => item.id === bid)
       return b && b.status !== 'done' && b.status !== 'cancelled'
     })
-    const filtered = store.items
+    const filtered = itemsRef
       .filter((task) => (idFilter ? task.id === idFilter : true))
       .filter((task) => (parentIdFilter ? task.parentId === parentIdFilter : true))
       .filter((task) => {
@@ -1107,48 +1154,135 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     task.recurrence = { ...rec, lastRunAt: now, ended: endedNow }
   }
 
+  function computeSyncStatus() {
+    const syncCfg = normalizeSyncConfig(configRef.current.sync)
+    const base = {
+      role: syncCfg.role,
+      readOnly: syncCfg.readOnly === true,
+      allowClientAutoRun: syncCfg.allowClientAutoRun === true,
+      localTaskCount: store.items.length,
+    }
+    if (syncCfg.role === 'server' && syncServer) {
+      return { ...base, ...syncServer.status() }
+    }
+    if (syncCfg.role === 'client' && syncClient) {
+      return { ...base, ...syncClient.status() }
+    }
+    return { ...base, listening: false, connected: false, clients: 0, localUrls: [], lastSyncAt: null, error: null }
+  }
+
+  async function applySyncRole() {
+    const syncCfg = normalizeSyncConfig(configRef.current.sync)
+    if (syncCfg.role === 'server') {
+      if (syncClient) syncClient.stop()
+      if (syncServer) await syncServer.start(syncCfg)
+    } else if (syncCfg.role === 'client') {
+      if (syncServer) await syncServer.stop()
+      if (syncClient) syncClient.start()
+    } else {
+      if (syncClient) syncClient.stop()
+      if (syncServer) await syncServer.stop()
+    }
+    emitChange('sync-status')
+  }
+
   const operations = {
     state() {
-      const tasks = store.read()
+      const tasks = clone(activeTasks())
       return {
         version: PLUGIN_VERSION,
         rev,
         tasks,
         config: snapshotConfig(),
+        syncStatus: computeSyncStatus(),
         statuses: STATUSES.slice(),
         pending: tasks.filter((task) => PENDING.indexOf(task.status) >= 0 && task.archived !== true && !task.parentId && !task.recurrence).length,
-        trashCount: store.trash.length,
+        trashCount: activeTrash().length,
         workspaces: workspaceOptions(ctx),
         storage: { dataDir: DATA_DIR, tasksFile: TASKS_FILE, configFile: CONFIG_FILE },
       }
     },
 
     config() {
-      return { ...snapshotConfig(), configFile: CONFIG_FILE }
+      return { ...snapshotConfig(), syncStatus: computeSyncStatus(), configFile: CONFIG_FILE }
     },
 
-    updateConfig(body = {}) {
+    async updateConfig(body = {}) {
       if (!isPlainObject(body)) throw userError('config payload must be an object', 400, 'CONFIG_INVALID')
+      let changed = false
+      let syncChanged = false
       if (has(body, 'llmTools')) {
         if (typeof body.llmTools !== 'boolean') throw userError('llmTools must be a boolean', 400, 'CONFIG_INVALID')
         configRef.current = { ...configRef.current, llmTools: body.llmTools }
-        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
+        persistConfigFile()
         syncTools(configRef.current.llmTools)
         log(ctx, `LLM tools ${configRef.current.llmTools ? 'enabled' : 'disabled'} from settings`)
+        changed = true
       }
       if (has(body, 'remind')) {
         configRef.current = {
           ...configRef.current,
           remind: normalizeRemind({ ...configRef.current.remind, ...(isPlainObject(body.remind) ? body.remind : {}) }),
         }
-        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
+        persistConfigFile()
+        changed = true
       }
       if (has(body, 'labelDefs')) {
-        configRef.current = { ...configRef.current, labelDefs: normalizeLabelDefs(body.labelDefs) }
-        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
+        const normalizedDefs = normalizeLabelDefs(body.labelDefs)
+        if (isClientMode() && syncClient) {
+          await syncClient.forwardOp('updateLabelDefs', { labelDefs: normalizedDefs })
+        } else {
+          configRef.current = { ...configRef.current, labelDefs: normalizedDefs }
+          persistConfigFile()
+        }
+        changed = true
       }
-      if (has(body, 'llmTools') || has(body, 'remind') || has(body, 'labelDefs')) emitChange('config')
-      return { ...snapshotConfig(), configFile: CONFIG_FILE }
+      if (has(body, 'sync')) {
+        const nextSync = normalizeSyncConfig(body.sync, configRef.current.sync, true)
+        configRef.current = { ...configRef.current, sync: nextSync }
+        persistConfigFile()
+        syncChanged = true
+        changed = true
+      }
+      if (syncChanged) await applySyncRole()
+      if (changed) emitChange('config')
+      return { ...snapshotConfig(), syncStatus: computeSyncStatus(), configFile: CONFIG_FILE }
+    },
+
+    syncStatus() {
+      return computeSyncStatus()
+    },
+
+    async syncTest(body = {}) {
+      if (!isPlainObject(body)) throw userError('sync test payload must be an object', 400, 'CONFIG_INVALID')
+      return testSyncConnection({ serverUrl: body.serverUrl, token: body.token })
+    },
+
+    async syncPull() {
+      if (!isClientMode() || !syncClient) throw userError('sync pull is only available in client mode', 400, 'SYNC_NOT_CLIENT')
+      const res = await syncClient.pull('manual')
+      return { ...res, syncStatus: computeSyncStatus() }
+    },
+
+    async syncUploadLocal() {
+      if (!isClientMode() || !syncClient) throw userError('upload local is only available in client mode', 400, 'SYNC_NOT_CLIENT')
+      store.refresh()
+      const localTasks = store.read()
+      const localDefs = normalizeLabelDefs(configRef.current.labelDefs)
+      const result = await syncClient.forwardOp('importWall', { mode: 'merge', tasks: localTasks, labelDefs: localDefs })
+      return { ...result, syncStatus: computeSyncStatus() }
+    },
+
+    async syncRegenToken() {
+      const nextToken = generateSyncToken()
+      configRef.current = {
+        ...configRef.current,
+        sync: normalizeSyncConfig({ ...configRef.current.sync, token: nextToken }, configRef.current.sync, false),
+      }
+      persistConfigFile()
+      if (configRef.current.sync.role === 'server') await applySyncRole()
+      emitChange('config')
+      return { token: nextToken, syncStatus: computeSyncStatus() }
     },
 
     /** 附件预览取文件（base64 + content-type），仅限已登记的本地附件，限 5MB、白名单类型。 */
@@ -1174,7 +1308,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     list(options = {}) {
       const { tasks, matched } = filterTasks(options)
       const offset = Number.isFinite(options.offset) ? Math.max(0, Math.floor(options.offset)) : 0
-      return { tasks, matched, total: store.items.length, offset }
+      return { tasks, matched, total: activeTasks().length, offset }
     },
 
     create(body = {}) {
@@ -1440,7 +1574,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     },
 
     trash() {
-      return { items: clone(store.trash), max: TRASH_MAX }
+      return { items: clone(activeTrash()), max: TRASH_MAX }
     },
 
     emptyTrash() {
@@ -1492,7 +1626,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
     /** 导出整面墙（备份）。 */
     exportWall() {
-      return { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read(), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
+      return { version: STORE_VERSION, exportedAt: nowIso(), tasks: clone(activeTasks()), labelDefs: activeLabelDefs() }
     },
 
     /** 导入备份：merge 只补不存在的 id；replace 整墙替换（调用方需先确认）。 */
@@ -1553,7 +1687,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
           }
           configRef.current = { ...configRef.current, labelDefs: merged }
         }
-        writeJsonAtomic(CONFIG_FILE, { llmTools: configRef.current.llmTools, remind: configRef.current.remind, labelDefs: configRef.current.labelDefs })
+        persistConfigFile()
       }
       store.persist()
       emitChange('import')
@@ -1563,18 +1697,18 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     /** 标签注册表 + 实际在用键值计数，供查询接口与 UI 下拉使用。 */
     labels() {
       const inUse = {}
-      for (const task of store.read()) {
+      for (const task of activeTasks()) {
         for (const [k, v] of Object.entries(task.labels || {})) {
           if (!inUse[k]) inUse[k] = {}
           inUse[k][v] = (inUse[k][v] || 0) + 1
         }
       }
-      return { defs: normalizeLabelDefs(configRef.current.labelDefs), inUse }
+      return { defs: activeLabelDefs(), inUse }
     },
 
     /** 概览计数：活跃/归档/逾期/临期/回收站。 */
     stats() {
-      const tasks = store.read()
+      const tasks = clone(activeTasks())
       const now = Date.now()
       const leadMs = normalizeRemind(configRef.current.remind).leadMinutes * 60000
       const byStatus = {}
@@ -1610,7 +1744,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         pending: byStatus.planned + byStatus.active,
         overdue,
         dueSoon,
-        trash: store.trash.length,
+        trash: activeTrash().length,
       }
     },
 
@@ -1701,7 +1835,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     /** 导出文本：json / md / csv，供 LLM 工具直接取回。 */
     exportText(format) {
       const fmt = format === 'md' || format === 'csv' ? format : 'json'
-      const data = { version: STORE_VERSION, exportedAt: nowIso(), tasks: store.read(), labelDefs: normalizeLabelDefs(configRef.current.labelDefs) }
+      const data = { version: STORE_VERSION, exportedAt: nowIso(), tasks: clone(activeTasks()), labelDefs: activeLabelDefs() }
       if (fmt === 'json') return { format: fmt, text: JSON.stringify(data, null, 2) }
       if (fmt === 'md') {
         const lines = ['# Sticky Wall', '']
@@ -2001,17 +2135,72 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     },
   }
 
-  // 每次读写前先看 tasks.json / trash.json 是否被外部改过（手改、别的进程写入），
-  // 改过就先重载：面板与工具看到同一面最新的墙，回写也不盖掉外部改动。
+  // 每次读写前先看 tasks.json / trash.json 是否被外部改过（standalone/server）；
+  // client 模式下，全部写操作自动透传到 Server 串行落盘，天然零冲突。
+  const SYNC_WRITE_OPS = new Set([
+    'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash',
+    'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone',
+    'triggerRecurrence', 'importWall',
+  ])
+  const localRawOps = {}
   for (const key of ['state', 'list', 'create', 'update', 'arrange', 'remove', 'split', 'restore', 'emptyTrash', 'trash', 'exportWall', 'importWall', 'bulkUpdate', 'arrangeGrid', 'archive', 'unarchive', 'duplicate', 'postpone', 'triggerRecurrence', 'stats', 'exportText', 'labels', 'open', 'serveFile']) {
     const operation = operations[key]
+    localRawOps[key] = (...args) => {
+      syncExternal()
+      return operation(...args)
+    }
     operations[key] = (...args) => {
+      if (SYNC_WRITE_OPS.has(key) && isClientMode() && syncClient) {
+        return syncClient.forwardOp(key, args[0])
+      }
       syncExternal()
       return operation(...args)
     }
   }
   operations.subscribe = subscribe
   operations.rev = () => rev
+
+  syncServer = createSyncServer({
+    getConfig: () => configRef.current.sync,
+    getSnapshotData: () => {
+      syncExternal()
+      return {
+        tasks: store.read(),
+        trash: clone(store.trash),
+        labelDefs: normalizeLabelDefs(configRef.current.labelDefs),
+      }
+    },
+    executeOp: (op, payload) => {
+      if (op === 'updateLabelDefs') {
+        const defs = normalizeLabelDefs(payload && payload.labelDefs)
+        configRef.current = { ...configRef.current, labelDefs: defs }
+        persistConfigFile()
+        emitChange('config', [], 'sync')
+        return { labelDefs: defs }
+      }
+      if (!localRawOps[op]) throw userError(`unknown sync operation: ${op}`, 400, 'SYNC_OP_FORBIDDEN')
+      return runWithSource('sync', () => localRawOps[op](payload))
+    },
+    getRev: () => rev,
+    subscribe,
+    version: PLUGIN_VERSION,
+    log: (msg) => log(ctx, msg),
+  })
+
+  syncClient = createSyncClient({
+    getConfig: () => configRef.current.sync,
+    cacheFile: SYNC_CACHE_FILE,
+    onMirrorUpdate: (reason) => emitChange(reason || 'sync', [], 'sync'),
+    log: (msg) => log(ctx, msg),
+  })
+
+  const syncController = {
+    applyRole: () => applySyncRole(),
+    dispose: async () => {
+      if (syncClient) syncClient.stop()
+      if (syncServer) await syncServer.stop()
+    },
+  }
 
   /** 工具结果文本：只读列表，方便模型直接引用 id。 */
   function renderList(result, verbose = false) {
@@ -2053,7 +2242,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return found ? found.title : id
   }
 
-  return { operations, renderList, defaultWorkspaceId, workspaceTitle, runWithSource }
+  return { operations, renderList, defaultWorkspaceId, workspaceTitle, runWithSource, syncController }
 }
 
 function toolOutput() {
@@ -2197,7 +2386,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
           sessionId = exec.agent.id.trim()
         }
         const note = formatAgentNote(args.note, args.checklist)
-        const result = asAgent(() => operations.create({
+        const result = await asAgent(() => operations.create({
           title: args.title,
           note,
           status: args.status,
@@ -2284,7 +2473,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         for (const field of ['clear', 'addAttachments', 'removeAttachments']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
-        const result = asAgent(() => operations.update({ id: args.id, patch }))
+        const result = await asAgent(() => operations.update({ id: args.id, patch }))
         const lines = [
           result.task.recurrence
             ? `Updated [RECURRING] [${result.task.id}] ${result.task.title} — cron "${result.task.recurrence.cron}" (execSpace: ${result.task.recurrence.execSpace}, autoRun: ${result.task.recurrence.autoRun})`
@@ -2309,7 +2498,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.split({
+        const result = await asAgent(() => operations.split({
           id: args.id,
           subtasks: args.subtasks,
           note: args.note,
@@ -2330,7 +2519,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       parameters: { id: { type: 'string', required: true, description: 'Task id.' } },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.remove({ id: args.id }))
+        const result = await asAgent(() => operations.remove({ id: args.id }))
         const lines = [`Deleted [${result.id}] ${result.title} (moved to trash)`]
         if (result.detached > 0) lines.push(`detached ${result.detached} subtask(s)`)
         return { text: lines.join('\n') }
@@ -2342,7 +2531,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       parameters: { id: { type: 'string', required: true, description: 'Trashed task id.' } },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.restore({ id: args.id }))
+        const result = await asAgent(() => operations.restore({ id: args.id }))
         return { text: `Restored [${result.task.id}] ${result.task.title} — ${result.task.status}` }
       },
     },
@@ -2366,7 +2555,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         for (const field of ['status', 'color', 'workspaceId', 'sessionId', 'planStartAt', 'planEndAt', 'labels', 'pinned']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
-        const result = asAgent(() => operations.bulkUpdate({ ids: args.ids, patch }))
+        const result = await asAgent(() => operations.bulkUpdate({ ids: args.ids, patch }))
         const lines = [`Bulk updated ${result.updated} note(s)`]
         if (result.failed.length > 0) lines.push(`not found: ${result.failed.join(', ')}`)
         return { text: lines.join('\n') }
@@ -2378,7 +2567,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       parameters: { columns: { type: 'number', description: '1-12 (default 4).' } },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.arrangeGrid({ columns: args.columns }))
+        const result = await asAgent(() => operations.arrangeGrid({ columns: args.columns }))
         return { text: `Arranged ${result.count} note(s) into a grid` }
       },
     },
@@ -2388,7 +2577,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       parameters: { ids: { type: 'array', items: { type: 'string' }, required: true, description: '1-50 task ids.' } },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.archive({ ids: args.ids }))
+        const result = await asAgent(() => operations.archive({ ids: args.ids }))
         return { text: `Archived ${result.count} note(s)` }
       },
     },
@@ -2400,7 +2589,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.unarchive({ ids: args.ids }))
+        const result = await asAgent(() => operations.unarchive({ ids: args.ids }))
         return { text: `Unarchived ${result.count} note(s)` }
       },
     },
@@ -2424,7 +2613,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       output: toolOutput(),
       async execute(args) {
         if (args.confirm !== true) throw userError('emptying the trash requires confirm:true', 400, 'CONFIRM_REQUIRED')
-        const result = asAgent(() => operations.emptyTrash())
+        const result = await asAgent(() => operations.emptyTrash())
         return { text: `Emptied trash (${result.count} note(s) permanently deleted)` }
       },
     },
@@ -2463,7 +2652,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         }
         if (!Array.isArray(tasks)) throw userError('tasks array (or JSON content) required', 400, 'IMPORT_INVALID')
         if (args.mode === 'replace' && args.confirm !== true) throw userError('replace import requires confirm:true', 400, 'CONFIRM_REQUIRED')
-        const result = asAgent(() => operations.importWall({ mode: args.mode, tasks, labelDefs }))
+        const result = await asAgent(() => operations.importWall({ mode: args.mode, tasks, labelDefs }))
         return { text: `Imported: added ${result.added}, skipped ${result.skipped}, total ${result.total}` }
       },
     },
@@ -2484,7 +2673,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.duplicate({ id: args.id }))
+        const result = await asAgent(() => operations.duplicate({ id: args.id }))
         return { text: `Duplicated as [${result.task.id}] ${result.task.title}` }
       },
     },
@@ -2497,7 +2686,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       },
       output: toolOutput(),
       async execute(args) {
-        const result = asAgent(() => operations.postpone({ id: args.id, days: args.days }))
+        const result = await asAgent(() => operations.postpone({ id: args.id, days: args.days }))
         return { text: `Postponed [${result.task.id}] by ${result.days} day(s) to ${result.task.planEndAt}` }
       },
     },
@@ -2533,7 +2722,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
               if (typeof key === 'string') delete cur[key.trim()]
             }
           }
-          asAgent(() => operations.updateConfig({ labelDefs: cur }))
+          await asAgent(() => operations.updateConfig({ labelDefs: cur }))
         }
         return { text: JSON.stringify(operations.labels()) }
       },
@@ -2601,9 +2790,10 @@ export function apply(ctx, rawConfig = {}) {
   config.llmTools = config.llmTools === true
   config.remind = normalizeRemind(config.remind)
   config.labelDefs = normalizeLabelDefs(config.labelDefs)
-  if (!isPlainObject(stored)) writeJsonAtomic(CONFIG_FILE, { llmTools: config.llmTools, remind: config.remind, labelDefs: config.labelDefs })
+  config.sync = normalizeSyncConfig(config.sync)
+  if (!isPlainObject(stored)) writeJsonAtomic(CONFIG_FILE, { llmTools: config.llmTools, remind: config.remind, labelDefs: config.labelDefs, sync: config.sync })
 
-  const configRef = { current: { llmTools: config.llmTools, remind: config.remind, labelDefs: config.labelDefs } }
+  const configRef = { current: { llmTools: config.llmTools, remind: config.remind, labelDefs: config.labelDefs, sync: config.sync } }
   const store = createStore(ctx)
 
   // 工具注册/撤销：设置一改就生效，不需要重载插件。
@@ -2671,6 +2861,13 @@ export function apply(ctx, rawConfig = {}) {
   tools = createTools(operations, renderList, built.defaultWorkspaceId, built.workspaceTitle, built.runWithSource)
 
   ctx.effect(() => {
+    void built.syncController.applyRole()
+    return () => {
+      void built.syncController.dispose()
+    }
+  }, 'dsh-todo: multi-machine sync')
+
+  ctx.effect(() => {
     syncTools(configRef.current.llmTools)
     return () => {
       for (const dispose of toolDisposers.splice(0)) {
@@ -2709,6 +2906,11 @@ export function apply(ctx, rawConfig = {}) {
         stats: () => operations.stats(),
         labels: () => operations.labels(),
         serveFile: (path) => operations.serveFile(path),
+        syncStatus: () => operations.syncStatus(),
+        syncTest: (body) => operations.syncTest(body),
+        syncPull: () => operations.syncPull(),
+        syncUploadLocal: () => operations.syncUploadLocal(),
+        syncRegenToken: () => operations.syncRegenToken(),
         rev: () => operations.rev(),
         subscribe: (listener) => operations.subscribe(listener),
       })

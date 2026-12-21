@@ -214,6 +214,46 @@ window.__ModuleLoader__.load({
         recurRunningPrefix: '正在执行循环任务',
         recurRunningLink: '查看会话',
         recurRunningTip: '点击跳转到正在执行「{title}」的会话：{name}',
+        syncTitle: '运行模式（多机同步）',
+        syncDialogTitle: '运行模式',
+        syncDesc: '一台 DSH 设为服务端并开放独立同步端口，其他机器设为客户端填地址和密钥即可实时同步全部便签（仅同步便签数据，不暴露本机文件/打开程序接口）。',
+        syncRoleStandalone: '单机',
+        syncRoleServer: '服务端',
+        syncRoleClient: '客户端',
+        syncBadgeStandalone: '单机模式',
+        syncBadgeServerErr: '服务端 异常',
+        syncHost: '监听地址',
+        syncPort: '同步端口',
+        syncToken: '同步密钥 (Token)',
+        syncTokenCopy: '复制',
+        syncTokenCopied: '已复制到剪贴板。',
+        syncTokenRegen: '重置密钥',
+        syncTokenRegened: '已生成新同步密钥，请同步更新客户端配置。',
+        syncLanUrls: '本机局域网地址（客户端填入此地址）',
+        syncServerUrl: '服务端地址',
+        syncServerUrlPh: '例如 192.168.1.10 或 http://192.168.1.10:17895（不填端口默认 17895）',
+        syncTokenPh: '粘贴服务端生成的 dsw_sync_... 密钥',
+        syncReadOnly: '客户端仅只读（禁止从本机修改服务端便签）',
+        syncAllowClientAutoRun: '允许本机也自动执行循环卡（默认仅服务端执行，防多机重复跑）',
+        syncTest: '测试连接',
+        syncTestOk: '连接成功（{ms}ms，服务端共 {n} 张便签）。',
+        syncSave: '保存并应用',
+        syncPullNow: '立即同步',
+        syncPulled: '已从服务端拉取最新便签（共 {n} 张）。',
+        syncUploadLocal: '合并上传本机旧便签（{n}）',
+        syncUploaded: '已合并上传：新增 {added}，跳过 {skipped}。',
+        syncStatusListening: '服务运行中 · 端口 {port} · 已连 {n} 台客户端',
+        syncStatusConnected: '已连接服务端 · 上次同步 {when}',
+        syncStatusOffline: '未连接服务端（当前展示本地缓存，自动重连中…）',
+        syncBadgeServer: '服务端 :{port} ({n})',
+        syncBadgeClientOn: '已同步',
+        syncBadgeClientOff: '同步离线',
+        errSyncReadOnly: '当前客户端处于只读同步模式，无法修改便签。',
+        errSyncOffline: '无法连接同步服务端，请检查服务端是否在线或网络连通性。',
+        errSyncAuth: '同步密钥无效，请核对服务端 Token。',
+        errSyncUrl: '服务端地址格式不正确（需以 http:// 或 https:// 开头）。',
+        errSyncToken: '请填写同步密钥 (Token)。',
+        errSyncRateLimit: '认证失败次数过多，请 1 分钟后重试。',
         errDepCycle: '前置依赖不能形成循环。',
         errRecurrence: 'Crontab 表达式无效（需 5 段：分 时 日 月 周）。',
         viewToggle: '视图切换',
@@ -561,6 +601,46 @@ window.__ModuleLoader__.load({
         recurRunningPrefix: 'Running recurring task',
         recurRunningLink: 'View session',
         recurRunningTip: 'Jump to session "{name}" running "{title}"',
+        syncTitle: 'Run mode (Sync)',
+        syncDialogTitle: 'Run mode',
+        syncDesc: 'Run one DSH as Server on a dedicated sync port; connect other DSH instances as Clients with URL + Token for real-time sync (data only; local file/open APIs are never exposed).',
+        syncRoleStandalone: 'Standalone',
+        syncRoleServer: 'Server',
+        syncRoleClient: 'Client',
+        syncBadgeStandalone: 'Standalone',
+        syncBadgeServerErr: 'Server error',
+        syncHost: 'Bind host',
+        syncPort: 'Sync port',
+        syncToken: 'Sync token',
+        syncTokenCopy: 'Copy',
+        syncTokenCopied: 'Copied to clipboard.',
+        syncTokenRegen: 'Regenerate',
+        syncTokenRegened: 'Generated a new sync token. Update connected clients.',
+        syncLanUrls: 'LAN URLs (enter on Client)',
+        syncServerUrl: 'Server URL',
+        syncServerUrlPh: 'e.g. 192.168.1.10 or http://192.168.1.10:17895 (defaults to :17895)',
+        syncTokenPh: 'Paste dsw_sync_... token from Server',
+        syncReadOnly: 'Read-only client (block writes from this machine)',
+        syncAllowClientAutoRun: 'Also auto-run recurring cards here (off by default to prevent duplicate runs)',
+        syncTest: 'Test',
+        syncTestOk: 'Connected ({ms}ms, {n} notes on server).',
+        syncSave: 'Save & apply',
+        syncPullNow: 'Sync now',
+        syncPulled: 'Synced from server ({n} notes).',
+        syncUploadLocal: 'Merge local notes ({n})',
+        syncUploaded: 'Merged to server: added {added}, skipped {skipped}.',
+        syncStatusListening: 'Listening on :{port} · {n} client(s) connected',
+        syncStatusConnected: 'Connected to server · last sync {when}',
+        syncStatusOffline: 'Offline (showing cached notes, reconnecting…)',
+        syncBadgeServer: 'Server :{port} ({n})',
+        syncBadgeClientOn: 'Synced',
+        syncBadgeClientOff: 'Sync offline',
+        errSyncReadOnly: 'This sync client is in read-only mode.',
+        errSyncOffline: 'Sync server is unreachable. Check network or server status.',
+        errSyncAuth: 'Invalid sync token.',
+        errSyncUrl: 'Invalid server URL (must start with http:// or https://).',
+        errSyncToken: 'Sync token is required.',
+        errSyncRateLimit: 'Too many failed auth attempts. Retry in 1 minute.',
         errDepCycle: 'Dependencies cannot form a cycle.',
         errRecurrence: 'Invalid 5-field crontab expression.',
         viewToggle: 'Switch view',
@@ -821,10 +901,11 @@ window.__ModuleLoader__.load({
       .todo-statusbar .sep{width:1px;height:12px;background:var(--dsw-alias-border-l1)}
       .todo-statusbar .spacer{flex:1}
       .todo-statusbar .state{font-variant-numeric:tabular-nums;white-space:nowrap}
-      .todo-live-dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+      .todo-live-dot{box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:1px solid transparent;border-radius:999px;font:inherit;font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
       .todo-live-dot i{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
       .todo-live-dot.on i{background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-success-primary) 24%, transparent)}
-      .todo-btn.todo-toggle{height:24px;font-size:12px;padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+      .todo-status-right{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+      .todo-btn.todo-toggle{height:24px;font-size:12px;line-height:20px;padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
       .todo-toggle .dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
       .todo-toggle[data-on="true"] .dot{background:var(--dsw-alias-state-success-primary)}
 
@@ -1041,6 +1122,29 @@ window.__ModuleLoader__.load({
       .todo-tool-pills code{padding:2px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary)}
       .todo-remind-grid input,.todo-remind-grid select{box-sizing:border-box;width:100%;height:28px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
+      .todo-sync-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2)}
+      .todo-sync-seg button{border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+      .todo-sync-seg button[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}
+      .todo-sync-grid{display:grid;grid-template-columns:1fr 110px;gap:8px}
+      .todo-sync-grid label,.todo-sync-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+      .todo-sync-grid input,.todo-sync-field input{box-sizing:border-box;width:100%;height:30px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
+      .todo-sync-row{display:flex;align-items:center;gap:6px}
+      .todo-sync-row input{flex:1;min-width:0;font-family:var(--ds-font-family-code)}
+      .todo-sync-urls{display:flex;flex-wrap:wrap;gap:6px}
+      .todo-sync-url{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);font-family:var(--ds-font-family-code);font-size:11.5px;color:var(--dsw-alias-label-primary)}
+      .todo-sync-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer;user-select:none}
+      .todo-sync-check input[type="checkbox"]{width:14px;height:14px;margin:0;cursor:pointer}
+      .todo-sync-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+      .todo-sync-status i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--dsw-alias-state-idle-primary)}
+      .todo-sync-status.ok i{background:var(--dsw-alias-state-success-primary)}
+      .todo-sync-status.bad i{background:var(--dsw-alias-state-error-primary)}
+      .todo-sync-pill{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:24px;padding:0 8px;border:1px solid transparent;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:20px;cursor:pointer;white-space:nowrap;transition:background-color .12s}
+      .todo-sync-pill:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+      .todo-sync-pill i{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-business-primary)}
+      .todo-sync-pill.role-standalone i{background:var(--dsw-alias-state-business-primary)}
+      .todo-sync-pill.role-server i{background:var(--dsw-alias-state-success-primary)}
+      .todo-sync-pill.role-client i{background:#f97316}
+      .todo-sync-pill.bad i{background:var(--dsw-alias-state-error-primary)}
       .todo-setting-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
       .todo-setting-title{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
       .todo-setting-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
@@ -1272,6 +1376,12 @@ window.__ModuleLoader__.load({
         DEPENDENCY_CYCLE: 'errDepCycle',
         DEPENDENCY_INVALID: 'errInvalid',
         RECURRENCE_INVALID: 'errRecurrence',
+        SYNC_READ_ONLY: 'errSyncReadOnly',
+        SYNC_OFFLINE: 'errSyncOffline',
+        SYNC_AUTH_FAILED: 'errSyncAuth',
+        SYNC_URL_INVALID: 'errSyncUrl',
+        SYNC_TOKEN_REQUIRED: 'errSyncToken',
+        SYNC_RATE_LIMITED: 'errSyncRateLimit',
         COLOR_INVALID: 'errInvalid',
         POSITION_INVALID: 'errInvalid',
         INVALID: 'errInvalid',
@@ -2184,6 +2294,7 @@ window.__ModuleLoader__.load({
         lastRemoteEvent: null,
         tasks: [],
         config: { llmTools: false },
+        syncStatus: { role: 'standalone', listening: false, connected: false, clients: 0, localUrls: [], lastSyncAt: null, error: null, localTaskCount: 0 },
         workspaces: [],
         storage: null,
         pending: 0,
@@ -2246,6 +2357,7 @@ window.__ModuleLoader__.load({
             rev: typeof data.rev === 'number' ? data.rev : snapshot.rev,
             tasks: Array.isArray(data.tasks) ? data.tasks : [],
             config: data.config && typeof data.config === 'object' ? data.config : { llmTools: false },
+            syncStatus: data.syncStatus && typeof data.syncStatus === 'object' ? data.syncStatus : snapshot.syncStatus,
             workspaces: Array.isArray(data.workspaces) ? data.workspaces : [],
             storage: data.storage || null,
             pending: typeof data.pending === 'number' ? data.pending : 0,
@@ -2463,7 +2575,32 @@ window.__ModuleLoader__.load({
         },
         async setConfig(patch) {
           const result = await post('/config', patch)
-          if (result.ok) emit({ config: { ...snapshot.config, ...result.data }, error: null })
+          if (result.ok) {
+            emit({
+              config: { ...snapshot.config, ...result.data },
+              ...(result.data && result.data.syncStatus ? { syncStatus: result.data.syncStatus } : {}),
+              error: null,
+            })
+            if (patch && patch.sync) void refresh()
+          }
+          return result
+        },
+        async syncTest(payload) {
+          return post('/sync/test', payload)
+        },
+        async syncPull() {
+          const result = await post('/sync/pull', {})
+          if (result.ok) void refresh()
+          return result
+        },
+        async syncUploadLocal() {
+          const result = await post('/sync/upload-local', {})
+          if (result.ok) void refresh()
+          return result
+        },
+        async syncRegenToken() {
+          const result = await post('/sync/regen-token', {})
+          if (result.ok) void refresh()
           return result
         },
         async open(path) {
@@ -2657,6 +2794,8 @@ window.__ModuleLoader__.load({
         if (recurScannerBusy) return
         const snap = WALL_STORE.getSnapshot()
         if (snap.phase !== 'ready' || !Array.isArray(snap.tasks)) return
+        // 多机同步客户端模式下默认不自动触发循环卡，避免与服务端重复执行（除非用户显式勾选允许）。
+        if (snap.syncStatus && snap.syncStatus.role === 'client' && !snap.syncStatus.allowClientAutoRun) return
         const nowMs = Date.now()
         const dueList = snap.tasks.filter((task) => {
           if (!task.recurrence || !task.recurrence.autoRun || task.archived || isRecurrenceEnded(task)) return false
@@ -4700,6 +4839,219 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'todo-mini', onClick: onClose }, t('close'))))))
     }
 
+    function SyncConfigSection({ t, store, showHeading = true }) {
+      const snapshot = useSnapshot(store)
+      const [busy, setBusy] = React.useState(false)
+      const syncCfg = {
+        role: 'standalone', host: '0.0.0.0', port: 17895, token: '', serverUrl: '', readOnly: false, allowClientAutoRun: false,
+        ...(snapshot.config.sync || {}),
+      }
+      const syncStatus = snapshot.syncStatus || { role: syncCfg.role, listening: false, connected: false, clients: 0, localUrls: [], lastSyncAt: null, error: null, localTaskCount: 0 }
+      const [syncRole, setSyncRole] = React.useState(syncCfg.role)
+      const [syncHost, setSyncHost] = React.useState(syncCfg.host)
+      const [syncPort, setSyncPort] = React.useState(String(syncCfg.port || 17895))
+      const [syncUrl, setSyncUrl] = React.useState(syncCfg.serverUrl || '')
+      const [syncToken, setSyncToken] = React.useState(syncCfg.token || '')
+      const [syncReadOnly, setSyncReadOnly] = React.useState(syncCfg.readOnly === true)
+      const [syncAllowAuto, setSyncAllowAuto] = React.useState(syncCfg.allowClientAutoRun === true)
+      const [syncNotice, setSyncNotice] = React.useState(null)
+      React.useEffect(() => {
+        setSyncRole(syncCfg.role)
+        setSyncHost(syncCfg.host)
+        setSyncPort(String(syncCfg.port || 17895))
+        setSyncUrl(syncCfg.serverUrl || '')
+        setSyncToken(syncCfg.token || '')
+        setSyncReadOnly(syncCfg.readOnly === true)
+        setSyncAllowAuto(syncCfg.allowClientAutoRun === true)
+      }, [syncCfg.role, syncCfg.host, syncCfg.port, syncCfg.serverUrl, syncCfg.token, syncCfg.readOnly, syncCfg.allowClientAutoRun])
+
+      async function copyText(val) {
+        try {
+          await navigator.clipboard.writeText(val || '')
+          setSyncNotice({ kind: 'ok', text: t('syncTokenCopied') })
+        } catch { /* ignore */ }
+      }
+      async function saveSyncConfig() {
+        setBusy(true)
+        setSyncNotice(null)
+        const portNum = Number(syncPort)
+        const payload = {
+          role: syncRole,
+          host: syncHost.trim() || '0.0.0.0',
+          port: Number.isInteger(portNum) ? portNum : 17895,
+          serverUrl: syncUrl.trim(),
+          token: syncToken.trim(),
+          readOnly: syncReadOnly,
+          allowClientAutoRun: syncAllowAuto,
+        }
+        const result = await store.setConfig({ sync: payload })
+        setBusy(false)
+        if (!result.ok) {
+          setSyncNotice({ kind: 'error', text: requestErrorText(t, result) })
+          return
+        }
+        const st = result.data && result.data.syncStatus
+        if (st && st.error) {
+          setSyncNotice({ kind: 'error', text: st.error })
+        } else {
+          setSyncNotice({ kind: 'ok', text: t('configSaved') })
+        }
+      }
+      async function testSync() {
+        setBusy(true)
+        setSyncNotice(null)
+        const result = await store.syncTest({ serverUrl: syncUrl.trim(), token: syncToken.trim() })
+        setBusy(false)
+        if (!result.ok) {
+          setSyncNotice({ kind: 'error', text: requestErrorText(t, result) })
+          return
+        }
+        setSyncNotice({ kind: 'ok', text: t('syncTestOk', { ms: result.data.latencyMs ?? 0, n: result.data.taskCount ?? 0 }) })
+      }
+      async function pullSyncNow() {
+        setBusy(true)
+        setSyncNotice(null)
+        const result = await store.syncPull()
+        setBusy(false)
+        if (!result.ok || (result.data && result.data.ok === false)) {
+          setSyncNotice({ kind: 'error', text: (result.data && result.data.error) || requestErrorText(t, result) })
+          return
+        }
+        setSyncNotice({ kind: 'ok', text: t('syncPulled', { n: result.data.taskCount ?? 0 }) })
+      }
+      async function uploadLocalToServer() {
+        setBusy(true)
+        setSyncNotice(null)
+        const result = await store.syncUploadLocal()
+        setBusy(false)
+        if (!result.ok) {
+          setSyncNotice({ kind: 'error', text: requestErrorText(t, result) })
+          return
+        }
+        setSyncNotice({ kind: 'ok', text: t('syncUploaded', { added: result.data.added ?? 0, skipped: result.data.skipped ?? 0 }) })
+      }
+      async function regenSyncToken() {
+        setBusy(true)
+        setSyncNotice(null)
+        const result = await store.syncRegenToken()
+        setBusy(false)
+        if (!result.ok) {
+          setSyncNotice({ kind: 'error', text: requestErrorText(t, result) })
+          return
+        }
+        if (result.data && result.data.token) setSyncToken(result.data.token)
+        setSyncNotice({ kind: 'ok', text: t('syncTokenRegened') })
+      }
+
+      return h('section', { className: 'todo-set' },
+        h('div', { className: 'todo-set-head' },
+          showHeading ? h('span', { className: 'todo-setting-title' }, t('syncTitle')) : null,
+          h('div', { className: 'todo-sync-seg', role: 'group', 'aria-label': t('syncTitle') },
+            ...['standalone', 'server', 'client'].map((r) => h('button', {
+              key: r,
+              type: 'button',
+              'aria-pressed': syncRole === r ? 'true' : 'false',
+              onClick: () => { setSyncRole(r); setSyncNotice(null) },
+            }, t('syncRole' + r.charAt(0).toUpperCase() + r.slice(1)))))),
+        h('p', { className: 'todo-setting-desc' }, t('syncDesc')),
+        syncRole === 'server' ? h(React.Fragment, null,
+          h('div', { className: 'todo-sync-grid' },
+            h('label', null,
+              t('syncHost'),
+              h('input', { value: syncHost, placeholder: '0.0.0.0', onChange: (e) => setSyncHost(e.target.value) })),
+            h('label', null,
+              t('syncPort'),
+              h('input', { type: 'number', min: 1024, max: 65535, value: syncPort, onChange: (e) => setSyncPort(e.target.value) }))),
+          h('div', { className: 'todo-sync-field' },
+            h('span', null, t('syncToken')),
+            h('div', { className: 'todo-sync-row' },
+              h('input', { value: syncToken, readOnly: true, placeholder: '(保存后自动生成)' }),
+              syncToken ? h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void copyText(syncToken) } }, t('syncTokenCopy')) : null,
+              h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void regenSyncToken() } }, t('syncTokenRegen')))),
+          syncStatus.role === 'server' && syncStatus.listening && Array.isArray(syncStatus.localUrls) && syncStatus.localUrls.length > 0
+            ? h('div', { className: 'todo-sync-field' },
+              h('span', null, t('syncLanUrls')),
+              h('div', { className: 'todo-sync-urls' },
+                ...syncStatus.localUrls.map((u) => h('span', { key: u, className: 'todo-sync-url' },
+                  u,
+                  h('button', { type: 'button', className: 'todo-mini', style: { height: '20px', padding: '0 6px', fontSize: '11px' }, onClick: () => { void copyText(u) } }, t('syncTokenCopy'))))))
+            : null,
+          syncStatus.role === 'server' ? h('div', { className: 'todo-sync-status ' + (syncStatus.listening ? 'ok' : 'bad') },
+            h('i', { 'aria-hidden': true }),
+            syncStatus.listening
+              ? t('syncStatusListening', { port: syncStatus.port, n: syncStatus.clients || 0 })
+              : (syncStatus.error || t('syncStatusOffline'))) : null) : null,
+        syncRole === 'client' ? h(React.Fragment, null,
+          h('div', { className: 'todo-sync-field' },
+            h('span', null, t('syncServerUrl')),
+            h('input', { value: syncUrl, placeholder: t('syncServerUrlPh'), onChange: (e) => setSyncUrl(e.target.value) })),
+          h('div', { className: 'todo-sync-field' },
+            h('span', null, t('syncToken')),
+            h('input', { type: 'password', value: syncToken, placeholder: t('syncTokenPh'), onChange: (e) => setSyncToken(e.target.value) })),
+          h('label', { className: 'todo-sync-check' },
+            h('input', { type: 'checkbox', checked: syncReadOnly, onChange: (e) => setSyncReadOnly(e.target.checked) }),
+            t('syncReadOnly')),
+          h('label', { className: 'todo-sync-check' },
+            h('input', { type: 'checkbox', checked: syncAllowAuto, onChange: (e) => setSyncAllowAuto(e.target.checked) }),
+            t('syncAllowClientAutoRun')),
+          syncStatus.role === 'client' ? h('div', { className: 'todo-sync-status ' + (syncStatus.connected ? 'ok' : 'bad') },
+            h('i', { 'aria-hidden': true }),
+            syncStatus.connected
+              ? t('syncStatusConnected', { when: syncStatus.lastSyncAt ? formatWhen(syncStatus.lastSyncAt) : '—' })
+              : (syncStatus.error ? `${t('syncStatusOffline')} (${syncStatus.error})` : t('syncStatusOffline'))) : null) : null,
+        h('div', { className: 'todo-set-row' },
+          syncRole === 'client' ? h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void testSync() } }, t('syncTest')) : null,
+          h('button', { type: 'button', className: 'todo-mini primary', disabled: busy, onClick: () => { void saveSyncConfig() } }, t('syncSave')),
+          syncStatus.role === 'client' && syncRole === 'client'
+            ? h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void pullSyncNow() } }, t('syncPullNow'))
+            : null,
+          syncStatus.role === 'client' && syncRole === 'client' && syncStatus.connected && !syncReadOnly && (syncStatus.localTaskCount || 0) > 0
+            ? h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void uploadLocalToServer() } }, t('syncUploadLocal', { n: syncStatus.localTaskCount }))
+            : null),
+        syncNotice
+          ? h('p', {
+            className: syncNotice.kind === 'error' ? 'todo-error' : 'todo-notice',
+            role: syncNotice.kind === 'error' ? 'alert' : 'status',
+          }, syncNotice.text)
+          : null)
+    }
+
+    function SyncDialog({ t, store, onClose }) {
+      const dialogRef = React.useRef(null)
+      useFocusTrap(dialogRef)
+      React.useEffect(() => {
+        const onKey = (event) => { if (event.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [onClose])
+      return h('div', {
+        className: 'todo-overlay',
+        role: 'presentation',
+        onClick: onClose,
+      },
+        h('div', { className: 'todo-mask', 'aria-hidden': true }),
+        h('div', {
+          ref: dialogRef,
+          className: 'todo-dialog',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'todo-sync-title',
+          onClick: (event) => event.stopPropagation(),
+        },
+          h('div', { className: 'todo-dialog-head' },
+            h('h2', { id: 'todo-sync-title', className: 'todo-dialog-title' }, t('syncDialogTitle')),
+            h('button', {
+              type: 'button',
+              className: 'todo-dialog-close',
+              'aria-label': t('close'),
+              onClick: onClose,
+            }, h(CloseIcon))),
+          h('div', { className: 'todo-dialog-body' },
+            h(SyncConfigSection, { t, store, showHeading: false })),
+          h('div', { className: 'todo-dialog-foot' },
+            h('button', { type: 'button', className: 'todo-btn ghost', onClick: onClose }, t('close')))))
+    }
+
     function SettingsDialog({ t, store, onClose }) {
       const snapshot = useSnapshot(store)
       const [busy, setBusy] = React.useState(false)
@@ -4878,6 +5230,7 @@ window.__ModuleLoader__.load({
                     type: 'number', min: 1, value: remind.checkMin,
                     onChange: (event) => { void saveRemind({ checkMin: Math.max(1, Number(event.target.value) || 1) }) },
                   })))),
+            h(SyncConfigSection, { t, store, showHeading: true }),
             notice
               ? h('p', {
                 className: notice.kind === 'error' ? 'todo-error' : 'todo-notice',
@@ -5628,6 +5981,7 @@ window.__ModuleLoader__.load({
       const [filter, setFilter] = React.useState('all')
       const [editingId, setEditingId] = React.useState(null)
       const [settingsOpen, setSettingsOpen] = React.useState(false)
+      const [syncOpen, setSyncOpen] = React.useState(false)
       const [notice, setNotice] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [closing, setClosing] = React.useState(false)
@@ -5664,11 +6018,16 @@ window.__ModuleLoader__.load({
       }, [])
       const [selectedIds, setSelectedIds] = React.useState([])
       const [showArchived, setShowArchived] = React.useState(false)
-      const [onlyCurrentWorkspace, setOnlyCurrentWorkspace] = React.useState(true)
+      const syncStatus = snapshot.syncStatus || { role: 'standalone' }
+      const [onlyCurrentWorkspace, setOnlyCurrentWorkspace] = React.useState(syncStatus.role !== 'client')
       const [onlyCurrentSession, setOnlyCurrentSession] = React.useState(false)
       React.useEffect(() => {
-        if (currentSessionId) setOnlyCurrentWorkspace(true)
-      }, [currentSessionId])
+        if (syncStatus.role === 'client') {
+          setOnlyCurrentWorkspace(false)
+        } else if (currentSessionId) {
+          setOnlyCurrentWorkspace(true)
+        }
+      }, [currentSessionId, syncStatus.role])
       const [stackMode, setStackMode] = React.useState(false)
       const [pileIndex, setPileIndex] = React.useState({})
       const [groupMode, setGroupMode] = React.useState('key')
@@ -6657,16 +7016,38 @@ window.__ModuleLoader__.load({
         h('span', { className: 'sep', 'aria-hidden': true }),
         h('span', { className: 'todo-status-hint' }, t('kbdHint')),
         h('span', { className: 'spacer' }),
-        h('span', {
-          className: 'todo-live-dot' + (snapshot.live ? ' on' : ''),
-          title: snapshot.live ? t('liveOn') : t('liveOff'),
-        }, h('i', { 'aria-hidden': true }), snapshot.live ? t('liveOn') : t('liveOff')),
-        h('button', {
-          type: 'button',
-          className: 'todo-btn todo-toggle',
-          'data-on': snapshot.config.llmTools === true ? 'true' : 'false',
-          onClick: () => setSettingsOpen(true),
-        }, h('span', { className: 'dot' }), snapshot.config.llmTools === true ? t('llmBadgeOn') : t('llmBadgeOff')))
+        h('div', { className: 'todo-status-right' },
+          h('span', {
+            className: 'todo-live-dot' + (snapshot.live ? ' on' : ''),
+            title: snapshot.live ? t('liveOn') : t('liveOff'),
+          }, h('i', { 'aria-hidden': true }), snapshot.live ? t('liveOn') : t('liveOff')),
+          h('button', {
+            type: 'button',
+            className: 'todo-btn todo-toggle',
+            'data-on': snapshot.config.llmTools === true ? 'true' : 'false',
+            onClick: () => setSettingsOpen(true),
+          }, h('span', { className: 'dot' }), snapshot.config.llmTools === true ? t('llmBadgeOn') : t('llmBadgeOff')),
+          h('button', {
+            type: 'button',
+            className: 'todo-sync-pill role-' + (syncStatus.role || 'standalone')
+              + (syncStatus.role === 'server'
+                ? (syncStatus.listening ? ' ok' : ' bad')
+                : syncStatus.role === 'client'
+                  ? (syncStatus.connected ? ' ok' : ' bad')
+                  : ''),
+            title: syncStatus.role === 'server'
+              ? (syncStatus.listening ? t('syncStatusListening', { port: syncStatus.port, n: syncStatus.clients || 0 }) : (syncStatus.error || t('syncStatusOffline')))
+              : syncStatus.role === 'client'
+                ? (syncStatus.connected ? t('syncStatusConnected', { when: syncStatus.lastSyncAt ? formatWhen(syncStatus.lastSyncAt) : '—' }) : (syncStatus.error || t('syncStatusOffline')))
+                : t('syncTitle'),
+            onClick: () => setSyncOpen(true),
+          },
+            h('i', { 'aria-hidden': true }),
+            syncStatus.role === 'server'
+              ? (syncStatus.listening ? t('syncBadgeServer', { port: syncStatus.port, n: syncStatus.clients || 0 }) : t('syncBadgeServerErr'))
+              : syncStatus.role === 'client'
+                ? (syncStatus.connected ? t('syncBadgeClientOn') : t('syncBadgeClientOff'))
+                : t('syncBadgeStandalone'))))
 
       return h('div', { ref: rootRef, className: 'todo-root' },
         topbar,
@@ -6761,6 +7142,7 @@ window.__ModuleLoader__.load({
             }))) : null,
         statusbar,
         settingsOpen ? h(SettingsDialog, { t, store, onClose: () => setSettingsOpen(false) }) : null,
+        syncOpen ? h(SyncDialog, { t, store, onClose: () => setSyncOpen(false) }) : null,
         labelsOpen ? h(LabelSettingsDialog, { t, store, onClose: () => setLabelsOpen(false) }) : null,
         trashOpen ? h(TrashDialog, { t, store, onClose: () => setTrashOpen(false) }) : null,
         ctxMenu ? h(ContextMenu, {

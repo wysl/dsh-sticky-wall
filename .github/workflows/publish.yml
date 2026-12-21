@@ -69,6 +69,7 @@ jobs:
         run: |
           node --check index.js
           node --check routes.js
+          node --check sync.js
           node --check client.js
 
       - name: Self-test

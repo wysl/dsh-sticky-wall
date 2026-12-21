@@ -141,6 +141,11 @@ export function registerRoutes(webServer, service) {
     route('/stats', ['GET'], () => service.stats())
     route('/labels', ['GET'], () => service.labels())
     route('/file', ['GET'], ({ url }) => service.serveFile(url.searchParams.get('path')))
+    route('/sync/status', ['GET'], () => service.syncStatus())
+    route('/sync/test', ['POST'], ({ body }) => service.syncTest(body))
+    route('/sync/pull', ['POST'], () => service.syncPull())
+    route('/sync/upload-local', ['POST'], () => service.syncUploadLocal())
+    route('/sync/regen-token', ['POST'], () => service.syncRegenToken())
     // 实时事件推送（SSE）：Agent / 面板 / 外部改墙时立即通知前端刷新。
     disposers.push(webServer.register({
       kind: 'exact',
