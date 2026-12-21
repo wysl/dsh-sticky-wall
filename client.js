@@ -2814,14 +2814,17 @@ window.__ModuleLoader__.load({
 
     // 记录本机降级新建的循环会话 ID（用于并发去重及只读客户端兜底，确保后续循环复用同一会话不再重复新建）
     const LOCAL_FALLBACK_SESSION = new Map()
+    // 只读客户端本地循环去重：task.id -> { marker, firedAt }
+    const LOCAL_RECUR_FIRED = new Map()
 
     /** 统一派发循环任务执行（手动/自动共用），并在派发成功后立即登记到 ACTIVE_RECUR_STORE 持续追踪至完成。 */
     async function dispatchRecurringTask(task, opts = {}) {
       const isAuto = opts.isAuto === true
       const t = opts.t || translator
       const snap = WALL_STORE.getSnapshot()
+      const isReadOnlyClient = Boolean(snap.syncStatus && snap.syncStatus.role === 'client' && snap.syncStatus.readOnly)
       const execSpace = (task.recurrence && task.recurrence.execSpace) || 'current_session'
-      if (!isAuto && task.recurrence) {
+      if (!isAuto && task.recurrence && !isReadOnlyClient) {
         await WALL_STORE.triggerRecurrence(task.id, true)
       }
       const kids = (snap.tasks || []).filter((x) => x.parentId === task.id)
@@ -2886,9 +2889,31 @@ window.__ModuleLoader__.load({
         if (snap.phase !== 'ready' || !Array.isArray(snap.tasks)) return
         // 多机同步客户端模式下默认不自动触发循环卡，避免与服务端重复执行（除非用户显式勾选允许）。
         if (snap.syncStatus && snap.syncStatus.role === 'client' && !snap.syncStatus.allowClientAutoRun) return
+        const isReadOnlyClient = Boolean(snap.syncStatus && snap.syncStatus.role === 'client' && snap.syncStatus.readOnly)
         const nowMs = Date.now()
         const dueList = snap.tasks.filter((task) => {
-          if (!task.recurrence || !task.recurrence.autoRun || task.archived || isRecurrenceEnded(task)) return false
+          if (!task.recurrence || !task.recurrence.autoRun || task.archived) return false
+          const ended = isRecurrenceEnded(task)
+          const lastIso = task.recurrence.lastRunAt || null
+          const lastMs = lastIso ? new Date(lastIso).getTime() : NaN
+          if (isReadOnlyClient) {
+            // 只读客户端不写服务端，采用本地去重独立执行：
+            // 1) 到点且本机尚未对当前 planStartAt 触发；或
+            // 2) 服务端刚刚（60 秒内）抢先触发并推进了 lastRunAt，本机 55 秒内未触发则跟随执行一次。
+            const rec = LOCAL_RECUR_FIRED.get(task.id)
+            if (rec && nowMs - rec.firedAt < 55_000) return false
+            const anchor = task.planStartAt
+            const anchorMs = anchor ? new Date(anchor).getTime() : NaN
+            const anchorDue = !ended && Boolean(anchor) && !Number.isNaN(anchorMs) && nowMs >= anchorMs
+              && (!task.planEndAt || Number.isNaN(new Date(task.planEndAt).getTime()) || (anchorMs <= new Date(task.planEndAt).getTime() && nowMs <= new Date(task.planEndAt).getTime() + 5 * 60 * 1000))
+              && (Number.isNaN(lastMs) || lastMs < anchorMs)
+              && (!rec || rec.marker !== anchor)
+            if (anchorDue) return true
+            const serverJustFired = Boolean(lastIso) && !Number.isNaN(lastMs) && nowMs >= lastMs && (nowMs - lastMs) < 60_000
+              && (!rec || rec.marker !== lastIso)
+            return serverJustFired
+          }
+          if (ended) return false
           const anchor = task.planStartAt
           if (!anchor) return false
           const anchorMs = new Date(anchor).getTime()
@@ -2897,16 +2922,23 @@ window.__ModuleLoader__.load({
             const endMs = new Date(task.planEndAt).getTime()
             if (!Number.isNaN(endMs) && (anchorMs > endMs || nowMs > endMs + 5 * 60 * 1000)) return false
           }
-          const lastMs = task.recurrence.lastRunAt ? new Date(task.recurrence.lastRunAt).getTime() : NaN
           return Number.isNaN(lastMs) || lastMs < anchorMs
         })
         if (dueList.length === 0) return
         recurScannerBusy = true
         try {
           for (const task of dueList) {
-            const res = await WALL_STORE.triggerRecurrence(task.id, false)
-            if (res.ok && res.data && res.data.triggered) {
+            if (isReadOnlyClient) {
+              const marker = (task.recurrence.lastRunAt && (Date.now() - new Date(task.recurrence.lastRunAt).getTime()) < 60_000)
+                ? task.recurrence.lastRunAt
+                : (task.planStartAt || new Date().toISOString())
+              LOCAL_RECUR_FIRED.set(task.id, { marker, firedAt: Date.now() })
               await dispatchRecurringTask(task, { isAuto: true })
+            } else {
+              const res = await WALL_STORE.triggerRecurrence(task.id, false)
+              if (res.ok && res.data && res.data.triggered) {
+                await dispatchRecurringTask(task, { isAuto: true })
+              }
             }
           }
         } finally {
