@@ -79,8 +79,11 @@ window.__ModuleLoader__.load({
         ctxLinkCurrentSession: '绑定当前会话',
         ctxJumpSession: '跳转到关联会话 ↗',
         ctxFilterSession: '只看此会话的便签',
+        ctxQuickRun: '快速执行',
         ctxToComposer: '发送到输入框',
         ctxRunSession: '交给当前会话执行',
+        ctxRunLinkedSession: '交给对应会话执行',
+        ctxRunLinkedUnset: '此便签尚未关联会话',
         ctxUnlink: '不关联',
         ctxCopyTitle: '复制标题',
         ctxCopyBody: '复制正文',
@@ -229,6 +232,7 @@ window.__ModuleLoader__.load({
         sentToComposer: '已填入当前会话输入框。',
         sentToComposerCopied: '当前 DSH 版本不支持直填输入框，已复制到剪贴板。',
         sentToSession: '已发送给当前会话执行。',
+        sentToLinkedSession: '已发送给对应会话（{name}）执行。',
         sendFailed: '发送到会话失败，请稍后重试。',
         handoffPromptHead: '请处理以下便签任务：',
         handoffStatusLabel: '状态',
@@ -347,8 +351,11 @@ window.__ModuleLoader__.load({
         ctxLinkCurrentSession: 'Link current session',
         ctxJumpSession: 'Open linked session ↗',
         ctxFilterSession: 'Filter notes in this session',
+        ctxQuickRun: 'Quick run',
         ctxToComposer: 'Send to composer',
         ctxRunSession: 'Hand off to current session',
+        ctxRunLinkedSession: 'Hand off to linked session',
+        ctxRunLinkedUnset: 'This note has no linked session',
         ctxUnlink: 'Unlink',
         ctxCopyTitle: 'Copy title',
         ctxCopyBody: 'Copy body',
@@ -497,6 +504,7 @@ window.__ModuleLoader__.load({
         sentToComposer: 'Inserted into the current session composer.',
         sentToComposerCopied: 'Direct composer insertion is unavailable here; copied to clipboard.',
         sentToSession: 'Sent to the current session.',
+        sentToLinkedSession: 'Sent to linked session ({name}).',
         sendFailed: 'Failed to send to the session. Try again.',
         handoffPromptHead: 'Please work on this sticky-wall task:',
         handoffStatusLabel: 'Status',
@@ -765,8 +773,8 @@ window.__ModuleLoader__.load({
       .todo-editor textarea:focus{box-shadow:0 0 0 2px rgba(93,86,72,.16);border-radius:6px}
       .todo-editor-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
       .todo-editor-row .label{font-size:11px;color:var(--todo-ink-faint);white-space:nowrap}
-      .todo-palette{display:flex;align-items:center;gap:6px}
-      .todo-swatch{width:22px;height:22px;padding:0;border-radius:50%;border:1px solid rgba(90,75,40,.4);cursor:pointer;background:var(--swatch)}
+      .todo-palette{display:flex;align-items:center;gap:5px;padding:3px 4px;flex-wrap:wrap}
+      .todo-swatch{width:21px;height:21px;padding:0;border-radius:50%;border:1px solid rgba(90,75,40,.4);cursor:pointer;background:var(--swatch)}
       .todo-swatch:focus-visible{outline:2px solid var(--todo-ink-soft);outline-offset:2px}
       .todo-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 0 3px var(--todo-ink-soft)}
       .todo-time-row{display:flex;flex-direction:column;gap:8px}
@@ -812,7 +820,8 @@ window.__ModuleLoader__.load({
       .todo-ctx-overlay{position:fixed;inset:0;z-index:10000}
       .todo-ctx{position:fixed;z-index:10001;min-width:180px;max-width:260px;padding:4px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent)}
       .todo-ctx-item{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer;text-align:left}
-      .todo-ctx-item:hover,.todo-ctx-item:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
+      .todo-ctx-item:hover:not(:disabled),.todo-ctx-item:focus-visible:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+      .todo-ctx-item:disabled{opacity:.42;cursor:not-allowed}
       .todo-ctx-item .arrow{margin-left:auto;color:var(--dsw-alias-label-tertiary)}
       .todo-ctx-item .dot{width:6px;height:6px;border-radius:50%;flex:none;background:#8b8476}
       .todo-ctx-item .dot[data-status="active"]{background:#3d7e9c}
@@ -1577,6 +1586,23 @@ window.__ModuleLoader__.load({
           }
         } catch (error) {
           console.warn('[todo-wall] session.prompt failed', error)
+        }
+      }
+      if (sessions && typeof sessions.using === 'function') {
+        try {
+          let sent = false
+          await sessions.using(targetSid, { source: 'controllerOperation' }, async (ref) => {
+            const sessionFace = ref && ref.binding && ref.binding.session
+            if (!sessionFace || typeof sessionFace.prompt !== 'function') return
+            const res = await sessionFace.prompt([{ type: 'text', text: prompt }], 'queue')
+            if (!res || res.ok !== false) sent = true
+          })
+          if (sent) {
+            revealConversation()
+            return { ok: true, mode: 'sent', sessionId: targetSid }
+          }
+        } catch (error) {
+          console.warn('[todo-wall] sessions.using prompt failed', error)
         }
       }
       return insertPromptToComposer(prompt, targetSid)
@@ -3179,7 +3205,7 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 设置弹层
 
-    function ContextMenu({ menu, task, t, store, workspaces, currentSessionId, sessionsCatalog, onClose, onOpen, onEditText, onCollapse, onDelete, onNotice, onToComposer, onRunSession, onJumpSession, onFilterSession }) {
+    function ContextMenu({ menu, task, t, store, workspaces, currentSessionId, sessionsCatalog, onClose, onOpen, onEditText, onCollapse, onDelete, onNotice, onToComposer, onRunSession, onRunLinkedSession, onJumpSession, onFilterSession }) {
       const [openSub, setOpenSub] = React.useState(null)
       const menuRef = React.useRef(null)
       React.useEffect(() => {
@@ -3215,7 +3241,7 @@ window.__ModuleLoader__.load({
           className: 'todo-ctx-item',
           role: 'menuitem',
           onClick: (event) => { event.stopPropagation(); if (sub) { setOpenSub(openSub === key ? null : key); return } onClick() },
-          onMouseEnter: () => { if (sub) setOpenSub(key) },
+          onMouseEnter: () => { setOpenSub(sub ? key : null) },
           onFocus: () => { if (sub) setOpenSub(key) },
         }, label, sub ? h('span', { className: 'arrow', 'aria-hidden': true }, '▸') : null,
         sub && openSub === key ? h('span', { className: 'todo-ctx-sub', role: 'menu' }, sub) : null)
@@ -3291,6 +3317,32 @@ window.__ModuleLoader__.load({
           onClick: (event) => { event.stopPropagation(); void patch({ sessionId: ses.id }) },
         }, ses.id === currentSessionId ? `${ses.displayTitle} (${t('sessionCurrentTag')})` : ses.displayTitle)),
       ]
+      const linkedName = task.sessionId ? resolveSessionLabel(task.sessionId, sessionsCatalog) : ''
+      const quickRunSub = [
+        h('button', {
+          key: 'toComposer',
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); onClose(); if (onToComposer) onToComposer(task) },
+        }, t('ctxToComposer')),
+        h('button', {
+          key: 'runCurrent',
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          onClick: (event) => { event.stopPropagation(); onClose(); if (onRunSession) onRunSession(task) },
+        }, t('ctxRunSession')),
+        h('button', {
+          key: 'runLinked',
+          type: 'button',
+          className: 'todo-ctx-item',
+          role: 'menuitem',
+          disabled: !task.sessionId,
+          title: task.sessionId ? linkedName : t('ctxRunLinkedUnset'),
+          onClick: (event) => { event.stopPropagation(); if (!task.sessionId) return; onClose(); if (onRunLinkedSession) onRunLinkedSession(task) },
+        }, t('ctxRunLinkedSession')),
+      ]
       return h('div', {
         className: 'todo-ctx-overlay',
         onClick: onClose,
@@ -3309,8 +3361,7 @@ window.__ModuleLoader__.load({
           item('editTitle', t('ctxEditTitle'), () => onEditText('title')),
           item('editBody', t('ctxEditBody'), () => onEditText('note')),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
-          item('toComposer', t('ctxToComposer'), () => { onClose(); if (onToComposer) onToComposer(task) }),
-          item('runSession', t('ctxRunSession'), () => { onClose(); if (onRunSession) onRunSession(task) }),
+          item('quickRun', t('ctxQuickRun'), null, quickRunSub),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('status', t('ctxStatus'), null, statusSub),
           item('color', t('ctxColor'), null, colorSub),
@@ -4673,6 +4724,28 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleRunLinkedSession(task) {
+        if (!task.sessionId) {
+          setNotice({ kind: 'error', text: t('ctxRunLinkedUnset') })
+          return
+        }
+        const prompt = formatTaskPrompt(task, { kids: childrenOf(task.id), workspaces: snapshot.workspaces || [], t, forExecute: true })
+        const res = await sendPromptToSession(prompt, task.sessionId)
+        if (res.ok) {
+          const name = sessionLabelOf(task.sessionId)
+          setNotice({
+            kind: 'ok',
+            text: res.mode === 'sent'
+              ? t('sentToLinkedSession', { name })
+              : res.mode === 'composer'
+                ? t('sentToComposer')
+                : t('sentToComposerCopied'),
+          })
+        } else {
+          setNotice({ kind: 'error', text: t('sendFailed') })
+        }
+      }
+
       const editing = editingId ? tasks.find((task) => task.id === editingId) : null
 
       const chips = [
@@ -5014,6 +5087,7 @@ window.__ModuleLoader__.load({
           sessionsCatalog,
           onToComposer: handleToComposer,
           onRunSession: handleRunSession,
+          onRunLinkedSession: handleRunLinkedSession,
           onJumpSession: handleJumpSession,
           onFilterSession: (sessionId) => { setOnlyCurrentSession(false); setQuery(`session:${sessionId}`) },
           onClose: () => setCtxMenu(null),
