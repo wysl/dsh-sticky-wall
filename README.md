@@ -152,7 +152,7 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-sticky-wal
 - **服务端（`server`）**：切为「服务端」后独立监听同步端口（默认 `0.0.0.0:17895`，可自定义）并自动生成高强度随机密钥（`dsw_sync_...`，支持一键复制与重置），页面直接列出本机局域网可连地址与已连客户端数量。
 - **客户端（`client`）**：填入服务端地址（可只填 IP/域名，如 `192.168.1.10` 或 `http://192.168.1.10`，不填端口默认连 `17895`）与密钥，点「测试连接」验证后保存，即可通过 SSE 毫秒级同步服务端全部便签（含标签预设、回收站与工作区名称表）。跨机存在**同名工作区**时自动识别映射（下拉展示、顶栏「本工作区」筛选与搜索均生效，无同名时显示 `工作区名 (服务端)`）；客户端默认可读写（所有面板与 LLM 写操作透传服务端串行落盘，天然零冲突），也可勾选「仅只读模式」；**本机原有 `tasks.json` 完整保留不覆盖**，远端镜像另存于 `sync-cache.json`（断网可离线看墙并指数退避重连，切回单机/服务端自动恢复原有本机便签），同时支持一键「合并本地便签到服务端」。
 - **安全与防重跑**：独立同步端口仅暴露 `/sync/ping`、`/sync/state`、`/sync/events`、`/sync/op`（强制 Bearer Token 恒定时间比对 + IP 失败限流），绝不暴露本机 `/open`、`/file`、`/pick-file`、`/config` 接口；客户端默认不自动触发循环卡（防止多机重复跑），按需可在设置里单独开启（即使勾选了「仅只读」也可通过本机去重独立执行而不改服务端数据）；跨公网建议配合 Tailscale / ZeroTier 或 HTTPS 反代使用。
-- **独立自托管同步中心（Docker Compose / K8s + PostgreSQL）**：仓库内 [`sync-server/`](sync-server/README.md) 目录提供了可直接部署的独立同步中心（支持多副本 PostgreSQL `LISTEN/NOTIFY`、按设备独立签发/吊销 RW·RO Token、cert-manager TLS 与 Nginx SSE 禁缓冲配置），部署后所有机器均可统一以 Client 模式连接，无需任何一台 DSH 常开。
+- **独立自托管同步中心（可选，Docker Compose / K8s + PostgreSQL）**：仓库内 [`sync-server/`](sync-server/README.md) 目录提供了可直接部署的独立同步中心（支持多副本 PostgreSQL `LISTEN/NOTIFY`、按设备独立签发/吊销 RW·RO Token、cert-manager TLS 与 Nginx SSE 禁缓冲配置），部署后所有机器均可统一以 Client 模式连接，无需任何一台 DSH 常开。**仅在独立同步服务器主机上按需部署；普通 DSH 客户端安装或更新本插件时，无需安装、构建或更新 `sync-server`。**
 
 ## LLM 工具（直连 + 按需加载）
 
