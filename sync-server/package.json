@@ -1,0 +1,18 @@
+{
+  "name": "dsh-sticky-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone sync center for @wysl/dsh-sticky-wall (K8s + PostgreSQL)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "tokens": "node scripts/token.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

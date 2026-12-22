@@ -1,0 +1,89 @@
+# dsh-sticky-sync — single-host quick start: application + PostgreSQL.
+#
+#   cp .env.example .env      # then set POSTGRES_PASSWORD (e.g. `openssl rand -hex 24`)
+#   docker compose up -d --build
+#   docker compose ps
+#   curl http://127.0.0.1:17895/healthz
+#   docker compose exec sync node scripts/token.mjs create --device "my-laptop" --scope rw
+#
+# What gets initialized automatically:
+#   - postgres container: user POSTGRES_USER, database POSTGRES_DB (first boot only)
+#   - ./sql/001_init.sql is mounted into /docker-entrypoint-initdb.d and runs once,
+#     when the data volume is empty: pgcrypto, sync_walls, sync_tokens (hashed tokens),
+#     sync_audit_logs, indexes, and the default wall row.
+#   - the app also executes the same idempotent SQL at startup, so an existing
+#     external PostgreSQL only needs the database reachable and DATABASE_URL set.
+#
+# For any non-local use, terminate TLS in a reverse proxy (Nginx/Caddy/Traefik) and
+# keep the app port bound to loopback. See README.md → "Reverse proxy & TLS".
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dsh_sync}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: ${POSTGRES_DB:-dsh_sticky_sync}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - sticky_pgdata:/var/lib/postgresql/data
+      # Executed by the official postgres entrypoint ONLY on first initialization
+      # of an empty data directory.
+      - ./sql/001_init.sql:/docker-entrypoint-initdb.d/10-sticky.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - sticky
+    # Local debugging only — do not expose PostgreSQL to untrusted networks:
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+
+  sync:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dsh-sticky-sync:1.0.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://${POSTGRES_USER:-dsh_sync}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-dsh_sticky_sync}?sslmode=disable"
+      PORT: "17895"
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      DSH_HOME: /tmp/dsh-home
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-17895}:17895"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:17895/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - sticky
+
+volumes:
+  sticky_pgdata:
+
+networks:
+  sticky:
+    driver: bridge

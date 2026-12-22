@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: dsh-sticky-sync
+  namespace: dsh-sticky
+  labels:
+    app.kubernetes.io/name: dsh-sticky-sync
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dsh-sticky-sync
+  ports:
+    - name: http
+      port: 17895
+      targetPort: http
+      protocol: TCP

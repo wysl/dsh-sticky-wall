@@ -1,0 +1,70 @@
+{
+  "name": "@wysl/dsh-sticky-wall",
+  "version": "0.4.0",
+  "description": "便签墙式 TODO 清单：自由摆放的暖色便签、原地展开编辑、墙/列表/排期视图与组合牌堆、画布缩放与置顶、前置依赖连线、交互式 Checklist、Crontab 周期循环与执行空间、子任务、关联会话与快速执行、Agent 改墙实时推送、多机 Server/Client 实时同步、本地文档选择、回收站与归档、Ctrl+Z 撤销，以及默认关闭、直连 todo_create + 按需加载的十八个 LLM 工具。",
+  "license": "MIT",
+  "author": "wysl",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wysl/dsh-sticky-wall.git"
+  },
+  "homepage": "https://github.com/wysl/dsh-sticky-wall#readme",
+  "bugs": {
+    "url": "https://github.com/wysl/dsh-sticky-wall/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/selftest.mjs",
+    "smoke": "node test/smoke.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "routes.js",
+    "sync.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "dsh-plugin",
+    "todo",
+    "sticky-notes"
+  ],
+  "engines": {
+    "node": ">=20.19.0",
+    "dsh": "^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.3.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}
+
+
+

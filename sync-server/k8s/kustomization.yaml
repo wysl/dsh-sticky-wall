@@ -1,0 +1,29 @@
+# Bundled-PostgreSQL deployment:
+#   kubectl apply -f k8s/namespace.yaml
+#   kubectl apply -f k8s/secret.yaml        # copy of secret.example.yaml, filled in; NOT committed
+#   kubectl apply -k k8s/
+#
+# External-PostgreSQL deployment: skip the bundled database and apply only the app manifests:
+#   kubectl apply -f k8s/namespace.yaml
+#   kubectl apply -f k8s/secret.yaml
+#   kubectl apply -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/certificate.yaml -f k8s/ingress.yaml
+#
+# The Secret is intentionally NOT listed here (it must not live in the repo).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - postgres-initdb-configmap.yaml
+  - postgres.yaml
+  - deployment.yaml
+  - service.yaml
+  - certificate.yaml
+  - ingress.yaml
+
+# If your image lives in a registry, build/push it under your own name and either
+# edit k8s/deployment.yaml or uncomment this transformer:
+# images:
+#   - name: dsh-sticky-sync
+#     newName: ghcr.io/your-org/dsh-sticky-sync
+#     newTag: 1.0.0

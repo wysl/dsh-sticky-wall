@@ -1,0 +1,18 @@
+# local secrets (never commit)
+.env
+.env.*
+!.env.example
+k8s/secret.yaml
+
+# build / runtime artifacts
+node_modules/
+out/
+dist/
+*.tgz
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dsh-sticky
+  labels:
+    app.kubernetes.io/name: dsh-sticky-sync
+    app.kubernetes.io/part-of: dsh-sticky-sync

@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dsh-sticky-sync
+  namespace: dsh-sticky
+  labels:
+    app.kubernetes.io/name: dsh-sticky-sync
+    app.kubernetes.io/component: sync-center
+spec:
+  # One replica is enough for a family/small-team wall. Two or more replicas also
+  # work: writes are serialized by PostgreSQL row locks and change/token-revoke
+  # events fan out through LISTEN/NOTIFY. Note: auth-failure counters are per pod.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dsh-sticky-sync
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dsh-sticky-sync
+        app.kubernetes.io/component: sync-center
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sync
+          # Local image built with `docker build -t dsh-sticky-sync:1.0.0 .`
+          # (or your registry: ghcr.io/<owner>/dsh-sticky-sync:<tag>).
+          image: dsh-sticky-sync:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 17895
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "17895"
+            # Behind ingress-nginx: the first X-Forwarded-For segment is the client IP.
+            # Set to "0" if clients can reach the pod directly and spoof that header.
+            - name: TRUST_PROXY
+              value: "1"
+            - name: DSH_HOME
+              value: "/tmp/dsh-home"
+            - name: TZ
+              value: "Asia/Shanghai"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-sticky-sync-db
+                  key: DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

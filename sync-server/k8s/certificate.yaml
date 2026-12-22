@@ -1,0 +1,25 @@
+# Optional: cert-manager Certificate + HTTP-01/DNS-01 via the cluster's ClusterIssuer.
+# Replace:
+#   - sticky.example.com  → your real hostname (must match k8s/ingress.yaml)
+#   - letsencrypt-prod    → the ClusterIssuer available in your cluster
+#     (e.g. letsencrypt-cloudflare-prod, letsencrypt-prod, ...)
+# If you do not use cert-manager: delete/ignore this file and create the TLS Secret
+# `dsh-sticky-sync-tls` yourself (Ingress below expects that secretName).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dsh-sticky-sync-tls
+  namespace: dsh-sticky
+spec:
+  secretName: dsh-sticky-sync-tls
+  dnsNames:
+    - sticky.example.com
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  duration: 2160h      # 90 days
+  renewBefore: 360h    # renew 15 days before expiry
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always

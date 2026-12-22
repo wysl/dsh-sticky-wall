@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.1
+
+### ✨ 新增功能
+- **新增独立自托管同步中心（`sync-server/`）**：收录开箱即用的 K8s + PostgreSQL / Docker Compose 同步服务端（含 `server.mjs`、设备 Token 管理 CLI `scripts/token.mjs`、建表 SQL、`Dockerfile`、`docker-compose.yml`、完整 `k8s/` 清单及使用文档），零敏感信息且不打入 npm 插件包。
+- **区分客户端读写/只读状态显示**：底部状态栏 Client 胶囊细分为 **`Client · M`**（读写模式 / Master）与 **`Client · S`**（只读模式 / Slave），一眼分辨当前端权限。
+- **循环卡片右键「终止执行」**：右键菜单自动识别循环卡，将原有的「归档」替换为 **「终止执行」**；点击后立即关闭自动运行、标记循环结束（`ended: true`）、清空下次执行时间并将卡片切换为**灰色 + 右上角 `Ⓓ`** 已完成样式（已终止状态自动置灰禁用）。
+
 ## v0.4.0
 
 ### ✨ 新增功能

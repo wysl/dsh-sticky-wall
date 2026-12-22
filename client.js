@@ -110,6 +110,8 @@ window.__ModuleLoader__.load({
         more: '更多',
         undoDone: '已撤销上一步操作。',
         ctxArchive: '归档',
+        ctxStopRecurrence: '终止执行',
+        recurStopped: '已终止该循环卡片执行。',
         ctxDuplicate: '复制便签',
         childLag: '子任务进度领先于主任务状态：主任务不会自动跟随子任务完成，请按需手动推进。',
         childChip: '子 {done}/{n}',
@@ -501,6 +503,8 @@ window.__ModuleLoader__.load({
         more: 'More',
         undoDone: 'Last action undone.',
         ctxArchive: 'Archive',
+        ctxStopRecurrence: 'Stop recurrence',
+        recurStopped: 'Recurring note stopped.',
         ctxDuplicate: 'Duplicate',
         labelsField: 'Labels K/V',
         childLag: 'Subtasks are ahead of the parent status: the parent never auto-completes from children; advance it manually when ready.',
@@ -4925,9 +4929,29 @@ window.__ModuleLoader__.load({
           item('postpone7', t('ctxPostpone7'), () => {
             void store.postpone(task.id, 7).then((r) => { onClose(); if (r.ok) onNotice({ kind: 'ok', text: t('postponed', { n: 7 }) }) })
           }),
-          item('archive', task.archived ? t('ctxUnarchive') : t('ctxArchive'), () => {
-            void (task.archived ? store.unarchive([task.id]) : store.archive([task.id])).then(() => onClose())
-          }),
+          task.recurrence
+            ? h('button', {
+              key: 'stopRecur',
+              type: 'button',
+              className: 'todo-ctx-item',
+              role: 'menuitem',
+              disabled: isRecurrenceEnded(task),
+              onMouseEnter: () => setOpenSub(null),
+              onClick: () => {
+                if (isRecurrenceEnded(task)) return
+                void store.update(task.id, {
+                  recurrence: { ...task.recurrence, autoRun: false, ended: true },
+                  color: 'gray',
+                }).then((r) => {
+                  onClose()
+                  if (r.ok && onNotice) onNotice({ kind: 'ok', text: t('recurStopped') })
+                  else if (!r.ok && onNotice) onNotice({ kind: 'error', text: requestErrorText(t, r) })
+                })
+              },
+            }, t('ctxStopRecurrence'))
+            : item('archive', task.archived ? t('ctxUnarchive') : t('ctxArchive'), () => {
+              void (task.archived ? store.unarchive([task.id]) : store.archive([task.id])).then(() => onClose())
+            }),
           h('div', { className: 'todo-ctx-sep', 'aria-hidden': true }),
           item('delete', t('ctxDelete'), () => onDelete(task.id))))
     }
@@ -7249,7 +7273,7 @@ window.__ModuleLoader__.load({
             syncStatus.role === 'server'
               ? (syncStatus.listening ? `Server (${syncStatus.clients || 0})` : 'Server')
               : syncStatus.role === 'client'
-                ? 'Client'
+                ? (syncStatus.readOnly ? 'Client · S' : 'Client · M')
                 : 'Host')))
 
       const searchbar = searchOpen ? h('div', { className: 'todo-searchbar' },

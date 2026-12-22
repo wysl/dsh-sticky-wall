@@ -1,0 +1,128 @@
+# Bundled single-replica PostgreSQL for the default quick-start deployment.
+#
+# This is intentionally small/simple (one StatefulSet, one PVC, no HA/replication).
+# For production use a managed or otherwise durable PostgreSQL and skip this file
+# (set DATABASE_URL in the Secret to point at it instead).
+#
+# First boot only (empty PGDATA): the official image creates POSTGRES_USER /
+# POSTGRES_DB from the Secret, then runs /docker-entrypoint-initdb.d/10-sticky.sql
+# supplied by ConfigMap dsh-sticky-pg-init (see postgres-initdb-configmap.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: dsh-sticky-pg
+  namespace: dsh-sticky
+  labels:
+    app.kubernetes.io/name: dsh-sticky-pg
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dsh-sticky-pg
+    app.kubernetes.io/component: database
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dsh-sticky-pg
+  namespace: dsh-sticky
+  labels:
+    app.kubernetes.io/name: dsh-sticky-pg
+    app.kubernetes.io/component: database
+spec:
+  serviceName: dsh-sticky-pg
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dsh-sticky-pg
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dsh-sticky-pg
+        app.kubernetes.io/component: database
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        # postgres:15-alpine runs the server as uid/gid 70 (postgres). Make a freshly
+        # provisioned volume group-writable for it.
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-sticky-sync-db
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-sticky-sync-db
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-sticky-sync-db
+                  key: POSTGRES_DB
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: TZ
+              value: Asia/Shanghai
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: initdb
+          configMap:
+            name: dsh-sticky-pg-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # Uses the cluster's default StorageClass. Uncomment and set this if you
+        # need a specific class (e.g. local-path, gp3, nfs-client):
+        # storageClassName: standard
+        resources:
+          requests:
+            storage: 1Gi
