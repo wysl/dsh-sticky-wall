@@ -284,36 +284,29 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
     sseClients.clear()
   }
 
-  function isRateLimited(ip) {
-    const now = Date.now()
-    const list = (failedAuthByIp.get(ip) || []).filter((ts) => now - ts < AUTH_WINDOW_MS)
-    if (list.length === 0) failedAuthByIp.delete(ip)
-    else failedAuthByIp.set(ip, list)
-    return list.length >= AUTH_MAX_FAILS
-  }
-
   function recordAuthFail(ip) {
     const now = Date.now()
     const list = (failedAuthByIp.get(ip) || []).filter((ts) => now - ts < AUTH_WINDOW_MS)
     list.push(now)
     failedAuthByIp.set(ip, list)
+    return list.length
   }
 
   function checkAuth(req, res) {
-    const ip = String(req.socket?.remoteAddress || 'unknown')
-    if (isRateLimited(ip)) {
-      sendJson(res, 429, { ok: false, error: 'Too many authentication failures', code: 'SYNC_RATE_LIMITED' })
-      return false
-    }
     const auth = String(req.headers?.authorization || '')
     const expected = (getConfig() || {}).token || ''
     const match = /^Bearer\s+(.+)$/i.exec(auth)
-    if (!match || !tokenEquals(match[1].trim(), expected)) {
-      recordAuthFail(ip)
+    // Verify valid 256-bit token first so unauthenticated floods behind a shared
+    // reverse-proxy IP can never lock out legitimate clients with 429.
+    if (match && tokenEquals(match[1].trim(), expected)) return true
+    const ip = String(req.socket?.remoteAddress || 'unknown')
+    const failures = recordAuthFail(ip)
+    if (failures >= AUTH_MAX_FAILS) {
+      sendJson(res, 429, { ok: false, error: 'Too many authentication failures', code: 'SYNC_RATE_LIMITED' })
+    } else {
       sendJson(res, 401, { ok: false, error: 'Unauthorized: invalid sync token', code: 'SYNC_AUTH_FAILED' })
-      return false
     }
-    return true
+    return false
   }
 
   async function handleRequest(req, res) {

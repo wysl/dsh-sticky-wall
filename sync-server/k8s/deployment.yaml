@@ -49,9 +49,12 @@ spec:
           env:
             - name: PORT
               value: "17895"
-            # Behind ingress-nginx: the first X-Forwarded-For segment is the client IP.
-            # Set to "0" if clients can reach the pod directly and spoof that header.
+            # Behind ingress-nginx / reverse proxy: extract the N-th IP from the RIGHT
+            # of X-Forwarded-For (TRUST_PROXY_HOPS=1 for a single proxy layer) so public
+            # clients cannot spoof leftmost entries. Set TRUST_PROXY="0" if exposed directly.
             - name: TRUST_PROXY
+              value: "1"
+            - name: TRUST_PROXY_HOPS
               value: "1"
             - name: DSH_HOME
               value: "/tmp/dsh-home"

@@ -27,10 +27,14 @@ const { Pool, Client } = pg
 const PORT = Number.isInteger(Number(process.env.PORT)) && Number(process.env.PORT) > 0 ? Number(process.env.PORT) : 17895
 const HOST = process.env.HOST || '0.0.0.0'
 const DATABASE_URL = process.env.DATABASE_URL || ''
-const TRUST_PROXY = process.env.TRUST_PROXY === '1'
+const TRUST_PROXY = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true'
+const TRUST_PROXY_HOPS = Number.isInteger(Number(process.env.TRUST_PROXY_HOPS)) && Number(process.env.TRUST_PROXY_HOPS) > 0
+  ? Number(process.env.TRUST_PROXY_HOPS)
+  : 1
 
 const AUTH_WINDOW_MS = 60_000
 const AUTH_MAX_FAILS = 10
+const VALID_TOKEN_CACHE_TTL_MS = 15_000
 const MAX_SYNC_BODY_BYTES = 1024 * 1024 // 1 MiB
 const LISTEN_CHANGES = 'sticky_wall_changes'
 const LISTEN_REVOKES = 'sticky_token_revoked'
@@ -180,16 +184,13 @@ async function readBodyJson(req) {
 // Auth + per-IP failure rate limit
 // ---------------------------------------------------------------------------
 const failedAuthByIp = new Map()
+const validTokenCache = new Map() // tokenHashHex -> { row, expiresAt }
 
 function pruneFailures(ip, now) {
   const list = (failedAuthByIp.get(ip) || []).filter((ts) => now - ts < AUTH_WINDOW_MS)
   if (list.length === 0) failedAuthByIp.delete(ip)
   else failedAuthByIp.set(ip, list)
   return list
-}
-
-function isRateLimited(ip) {
-  return pruneFailures(ip, Date.now()).length >= AUTH_MAX_FAILS
 }
 
 function recordAuthFail(ip) {
@@ -203,15 +204,23 @@ function recordAuthFail(ip) {
 setInterval(() => {
   const now = Date.now()
   for (const ip of [...failedAuthByIp.keys()]) pruneFailures(ip, now)
+  for (const [hash, entry] of [...validTokenCache.entries()]) {
+    if (!entry || entry.expiresAt <= now) validTokenCache.delete(hash)
+  }
 }, 60_000).unref?.()
 
 function clientIp(req) {
   if (TRUST_PROXY) {
     const raw = req.headers?.['x-forwarded-for']
-    const value = Array.isArray(raw) ? raw[0] : raw
+    const value = Array.isArray(raw) ? raw.join(',') : raw
     if (value) {
-      const first = String(value).split(',')[0].trim()
-      if (first) return first.slice(0, 128)
+      // Take the N-th hop from the RIGHT (appended by trusted reverse proxy),
+      // never the leftmost client-spoofable entry.
+      const parts = String(value).split(',').map((s) => s.trim()).filter(Boolean)
+      if (parts.length > 0) {
+        const idx = Math.max(0, parts.length - TRUST_PROXY_HOPS)
+        return parts[idx].slice(0, 128)
+      }
     }
   }
   return String(req.socket?.remoteAddress || 'unknown').slice(0, 128)
@@ -227,27 +236,46 @@ function authFail(res, ip, count) {
 
 /**
  * Returns { tokenId, ownerId, scope, tokenHash, ip } or null (response already sent).
+ * Valid tokens are never blocked by per-IP failure rate limits so an unauthenticated
+ * flood behind a shared reverse-proxy IP cannot DoS legitimate clients.
  */
 async function authenticate(req, res) {
   const ip = clientIp(req)
-  if (isRateLimited(ip)) {
-    sendJson(res, 429, { ok: false, error: 'Too many authentication failures', code: 'SYNC_RATE_LIMITED' })
+  const match = /^Bearer\s+(.+)$/i.exec(String(req.headers?.authorization || ''))
+  const rawToken = match ? match[1].trim() : ''
+  if (!rawToken) {
+    const failures = recordAuthFail(ip)
+    authFail(res, ip, failures)
     return null
   }
-  const match = /^Bearer\s+(.+)$/i.exec(String(req.headers?.authorization || ''))
+  const digest = createHash('sha256').update(rawToken).digest()
+  const tokenHash = digest.toString('hex')
+  const now = Date.now()
   let row = null
-  let digest = null
-  if (match && match[1].trim()) {
-    digest = createHash('sha256').update(match[1].trim()).digest()
+
+  const cached = validTokenCache.get(tokenHash)
+  if (cached && cached.expiresAt > now) {
+    const stored = Buffer.from(String(cached.row.token_hash), 'hex')
+    if (stored.length === digest.length && timingSafeEqual(stored, digest)) {
+      row = cached.row
+    }
+  } else if (cached) {
+    validTokenCache.delete(tokenHash)
+  }
+
+  if (!row) {
     try {
       const result = await pool.query(
         'SELECT id, owner_id, scope, token_hash FROM sync_tokens WHERE token_hash = $1 AND revoked_at IS NULL',
-        [digest.toString('hex')],
+        [tokenHash],
       )
       const candidate = result.rows[0]
       if (candidate) {
         const stored = Buffer.from(String(candidate.token_hash), 'hex')
-        if (stored.length === digest.length && timingSafeEqual(stored, digest)) row = candidate
+        if (stored.length === digest.length && timingSafeEqual(stored, digest)) {
+          row = candidate
+          validTokenCache.set(tokenHash, { row: candidate, expiresAt: now + VALID_TOKEN_CACHE_TTL_MS })
+        }
       }
     } catch (err) {
       console.error('[auth] database error:', err.message)
@@ -255,6 +283,7 @@ async function authenticate(req, res) {
       return null
     }
   }
+
   if (!row) {
     const failures = recordAuthFail(ip)
     authFail(res, ip, failures)
@@ -267,7 +296,7 @@ async function authenticate(req, res) {
     tokenId: row.id,
     ownerId: row.owner_id,
     scope: row.scope,
-    tokenHash: digest.toString('hex'),
+    tokenHash,
     ip,
   }
 }
@@ -375,6 +404,7 @@ function broadcastChange(ownerId, rev) {
 }
 
 function revokeTokenClients(tokenHash) {
+  if (tokenHash) validTokenCache.delete(tokenHash)
   for (const c of [...sseClients]) {
     if (c.tokenHash !== tokenHash) continue
     try { c.res.end() } catch { /* ignore */ }

@@ -1044,6 +1044,16 @@ check('同步端口强制 Bearer Token 鉴权（无密钥与错密钥均返回 4
   noAuthRes.status === 401 && badAuthRes.status === 401,
   `noAuth=${noAuthRes.status} badAuth=${badAuthRes.status}`)
 
+// 回归验证：同 IP 连续 10+ 次错误认证触发 429 后，携带正确 Token 的正常请求仍可放行（防反代共享源 IP 锁死 DoS）
+let rateLimitedRes = null
+for (let i = 0; i < 10; i += 1) {
+  rateLimitedRes = await fetch(`${srvUrl}/sync/state`, { headers: { authorization: 'Bearer wrong-flood' } })
+}
+const validAfterFloodRes = await fetch(`${srvUrl}/sync/state`, { headers: { authorization: `Bearer ${srvToken}` } })
+check('同 IP 错误认证触发 429 后，正确 Token 请求仍正常放行不被锁死',
+  rateLimitedRes && rateLimitedRes.status === 429 && validAfterFloodRes.status === 200,
+  `rateLimited=${rateLimitedRes?.status} validAfterFlood=${validAfterFloodRes.status}`)
+
 const forbiddenOpRes = await fetch(`${srvUrl}/sync/op`, {
   method: 'POST',
   headers: { authorization: `Bearer ${srvToken}`, 'content-type': 'application/json' },
