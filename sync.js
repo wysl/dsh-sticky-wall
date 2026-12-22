@@ -326,6 +326,8 @@ export function createSyncServer({ getConfig, getSnapshotData, executeOp, getRev
           version,
           rev: getRev(),
           taskCount: Array.isArray(snap.tasks) ? snap.tasks.length : 0,
+          scope: 'rw',
+          deviceName: 'DSH Server',
         },
       })
       return

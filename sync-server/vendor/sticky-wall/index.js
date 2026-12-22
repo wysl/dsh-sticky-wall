@@ -61,7 +61,18 @@ const GRID_STEP_X = 244
 const GRID_STEP_Y = 284
 
 const REMIND_DEFAULT = Object.freeze({ enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 })
-const DEFAULT_CONFIG = Object.freeze({ llmTools: false, remind: REMIND_DEFAULT, sync: SYNC_DEFAULT })
+const SUPPORTED_LANGUAGES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en'])
+const DEFAULT_CONFIG = Object.freeze({ llmTools: false, language: 'auto', remind: REMIND_DEFAULT, sync: SYNC_DEFAULT })
+
+function normalizeLanguage(value) {
+  if (typeof value !== 'string') return 'auto'
+  const v = value.trim()
+  if (v === 'zh-CN' || v === 'zh' || v === 'zh-Hans') return 'zh-CN'
+  if (v === 'zh-TW' || v === 'zh-Hant' || v === 'zh-HK') return 'zh-TW'
+  if (v === 'en' || v.toLowerCase().startsWith('en-')) return 'en'
+  if (v === 'auto') return 'auto'
+  return 'auto'
+}
 
 function normalizeRemind(value) {
   const src = isPlainObject(value) ? value : {}
@@ -416,6 +427,23 @@ function normalizeBlockedBy(value, field = 'blockedBy') {
   return out
 }
 
+const MAX_RECUR_HISTORY = 10
+
+function normalizeRecurHistory(value) {
+  if (!Array.isArray(value)) return []
+  const out = []
+  for (const item of value) {
+    if (!isPlainObject(item) || typeof item.at !== 'string' || !item.at) continue
+    out.push({
+      at: item.at,
+      sessionId: typeof item.sessionId === 'string' && item.sessionId.trim() ? item.sessionId.trim().slice(0, 200) : null,
+      space: item.space === 'new_session' ? 'new_session' : 'current_session',
+      status: item.status === 'error' ? 'error' : 'ok',
+    })
+  }
+  return out.slice(-MAX_RECUR_HISTORY)
+}
+
 function normalizeRecurrence(value, lenient = false) {
   if (value === undefined || value === null || value === '') return null
   if (!isPlainObject(value)) {
@@ -452,8 +480,10 @@ function normalizeRecurrence(value, lenient = false) {
     cron: parsed.normalized,
     execSpace,
     autoRun: value.autoRun === true,
+    paused: value.paused === true,
     lastRunAt,
     ended: value.ended === true,
+    history: normalizeRecurHistory(value.history),
   }
 }
 
@@ -648,6 +678,7 @@ function createStore(ctx) {
           blockedBy: Array.isArray(task.blockedBy)
             ? [...new Set(task.blockedBy.filter((x) => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()))].slice(0, MAX_BLOCKED_BY)
             : [],
+          autoDispatchOnUnlock: task.autoDispatchOnUnlock === true,
           recurrence: normalizeRecurrence(task.recurrence, true),
           labels: normalizeLabels(task.labels),
           color: NOTE_COLORS.indexOf(task.color) >= 0 ? task.color : DEFAULT_NOTE_COLOR,
@@ -746,6 +777,7 @@ function buildTask(input = {}, overrides = {}) {
     archived: input.archived === true,
     pinned: input.pinned === true,
     blockedBy: normalizeBlockedBy(input.blockedBy),
+    autoDispatchOnUnlock: input.autoDispatchOnUnlock === true,
     recurrence: normalizeRecurrence(input.recurrence),
     color: colorField(input.color),
     x: positionField(input.x, 'x'),
@@ -789,6 +821,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   function persistConfigFile() {
     writeJsonAtomic(CONFIG_FILE, {
       llmTools: configRef.current.llmTools,
+      language: normalizeLanguage(configRef.current.language),
       remind: configRef.current.remind,
       labelDefs: configRef.current.labelDefs,
       sync: configRef.current.sync,
@@ -932,9 +965,10 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
   function describe(task, verbose = false) {
     const ended = isRecurrenceEnded(task)
+    const paused = Boolean(task.recurrence && task.recurrence.paused === true && !ended)
     const parts = task.recurrence
       ? [
-        ...(ended ? ['ended'] : []),
+        ...(ended ? ['ended'] : (paused ? ['paused'] : [])),
         ...(task.archived ? ['archived'] : []),
       ]
       : [task.archived ? `${task.status} -> archived` : task.status]
@@ -955,6 +989,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return b && b.status !== 'done' && b.status !== 'cancelled'
     })
     if (unmetBlockers.length > 0) parts.push(`blocked by [${unmetBlockers.join(', ')}]`)
+    if (task.autoDispatchOnUnlock) parts.push('autoDispatchOnUnlock')
     if (task.attachments.length > 0) parts.push(`${task.attachments.length} attachment(s)`)
     const labelEntries = Object.entries(task.labels || {})
     if (labelEntries.length > 0) parts.push(`labels ${labelEntries.slice(0, 4).map(([k, v]) => `${k}=${v}`).join(', ')}${labelEntries.length > 4 ? ', …' : ''}`)
@@ -967,7 +1002,9 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     const linePrefix = task.recurrence
       ? (ended
         ? `- [${task.id}] [RECURRING_ENDED: cron "${task.recurrence.cron}" | ${task.recurrence.execSpace === 'new_session' ? 'new_session' : 'current_session'}] ${task.title}`
-        : `- [${task.id}] [RECURRING: cron "${task.recurrence.cron}" | ${task.recurrence.execSpace === 'new_session' ? 'new_session' : 'current_session'}${task.recurrence.autoRun ? ' | auto' : ''}] ${task.title}`)
+        : (paused
+          ? `- [${task.id}] [RECURRING_PAUSED: cron "${task.recurrence.cron}" | ${task.recurrence.execSpace === 'new_session' ? 'new_session' : 'current_session'}] ${task.title}`
+          : `- [${task.id}] [RECURRING: cron "${task.recurrence.cron}" | ${task.recurrence.execSpace === 'new_session' ? 'new_session' : 'current_session'}${task.recurrence.autoRun ? ' | auto' : ''}] ${task.title}`))
       : `- [${task.id}] ${task.title}`
     const line = parts.length > 0 ? `${linePrefix} — ${parts.join(' · ')}` : linePrefix
     const warning = timeWarning(task)
@@ -976,6 +1013,12 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (task.note) lines.push(`  body: ${task.note.replace(/\n/g, '\n  ')}`)
       if (Array.isArray(task.blockedBy) && task.blockedBy.length > 0) {
         lines.push(`  blockedBy: ${task.blockedBy.join(', ')}`)
+      }
+      if (task.recurrence && Array.isArray(task.recurrence.history) && task.recurrence.history.length > 0) {
+        const hist = task.recurrence.history.slice(-5).reverse()
+          .map((h) => `${shortWhen(h.at)}(${h.status}${h.sessionId ? `, session:${h.sessionId}` : ''})`)
+          .join('; ')
+        lines.push(`  recentRuns: ${hist}`)
       }
       for (const att of task.attachments) {
         lines.push(`  attachment [${att.id}] ${att.name} :: ${att.path}${att.missing ? ' (missing)' : ''}`)
@@ -987,6 +1030,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   function snapshotConfig() {
     return {
       llmTools: configRef.current.llmTools === true,
+      language: normalizeLanguage(configRef.current.language),
       remind: normalizeRemind(configRef.current.remind),
       labelDefs: activeLabelDefs(),
       sync: normalizeSyncConfig(configRef.current.sync),
@@ -1246,6 +1290,14 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         log(ctx, `LLM tools ${configRef.current.llmTools ? 'enabled' : 'disabled'} from settings`)
         changed = true
       }
+      if (has(body, 'language')) {
+        if (typeof body.language !== 'string' || !SUPPORTED_LANGUAGES.includes(body.language)) {
+          throw userError('language must be one of auto, zh-CN, zh-TW, en', 400, 'CONFIG_INVALID')
+        }
+        configRef.current = { ...configRef.current, language: body.language }
+        persistConfigFile()
+        changed = true
+      }
       if (has(body, 'remind')) {
         configRef.current = {
           ...configRef.current,
@@ -1374,6 +1426,13 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const patch = isPlainObject(body.patch) ? body.patch : {}
       const index = store.items.findIndex((task) => task.id === id)
       if (index < 0) throw userError(`no task with id ${id}`, 404, 'NOT_FOUND')
+      if (typeof body.baseUpdatedAt === 'string' && body.baseUpdatedAt && body.force !== true) {
+        if (store.items[index].updatedAt && store.items[index].updatedAt !== body.baseUpdatedAt) {
+          const err = userError('note was modified on another device; refresh or force overwrite', 409, 'CONFLICT')
+          err.extra = { serverTask: clone(store.items[index]) }
+          throw err
+        }
+      }
       const task = { ...store.items[index] }
 
       const prevCron = store.items[index].recurrence ? store.items[index].recurrence.cron : null
@@ -1401,8 +1460,18 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         assertBlockedByValid(task.id, nextDeps)
         task.blockedBy = nextDeps
       }
+      if (has(patch, 'autoDispatchOnUnlock')) {
+        task.autoDispatchOnUnlock = patch.autoDispatchOnUnlock === true
+      }
       if (has(patch, 'recurrence')) {
-        task.recurrence = normalizeRecurrence(patch.recurrence)
+        const prevHist = store.items[index].recurrence && Array.isArray(store.items[index].recurrence.history)
+          ? store.items[index].recurrence.history
+          : []
+        const nextRec = normalizeRecurrence(patch.recurrence)
+        if (nextRec && (!Array.isArray(patch.recurrence?.history) || patch.recurrence.history.length === 0) && prevHist.length > 0) {
+          nextRec.history = prevHist
+        }
+        task.recurrence = nextRec
       }
       if (has(patch, 'labels')) { assertLabelKeys(patch.labels); task.labels = normalizeLabels(patch.labels) }
       if (has(patch, 'color')) task.color = colorField(patch.color)
@@ -1457,6 +1526,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         else if (field === 'planEndAt') task.planEndAt = null
         else if (field === 'attachments') task.attachments = []
         else if (field === 'blockedBy') task.blockedBy = []
+        else if (field === 'autoDispatchOnUnlock') task.autoDispatchOnUnlock = false
         else if (field === 'recurrence') task.recurrence = null
         else if (field === 'pinned') task.pinned = false
         else throw userError(`clear does not accept "${field}"`)
@@ -1513,9 +1583,28 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if ((has(patch, 'status') || has(patch, 'parentId')) && task.status === 'planned' && task.parentId) {
         floorParentPlanned(task, now)
       }
+      let unlockedIds = []
+      let autoDispatchIds = []
+      if (has(patch, 'status') && !recurred && task.status === 'done' && prevStatus !== 'done') {
+        const doneLike = (item) => item && (item.status === 'done' || item.status === 'cancelled')
+        for (const candidate of store.items) {
+          if (candidate.id === task.id || candidate.archived || doneLike(candidate)) continue
+          if (!Array.isArray(candidate.blockedBy) || !candidate.blockedBy.includes(task.id)) continue
+          const allClear = candidate.blockedBy.every((bid) => doneLike(store.items.find((x) => x.id === bid)))
+          if (allClear) {
+            unlockedIds.push(candidate.id)
+            if (candidate.autoDispatchOnUnlock === true) autoDispatchIds.push(candidate.id)
+          }
+        }
+      }
       store.persist()
-      emitChange('update', [task.id, prevParentId, task.parentId].filter(Boolean))
-      return { task: clone(task), warning: timeWarning(task), ...(recurred ? { recurred: true } : {}) }
+      emitChange('update', [task.id, prevParentId, task.parentId, ...unlockedIds].filter(Boolean))
+      return {
+        task: clone(task),
+        warning: timeWarning(task),
+        ...(recurred ? { recurred: true } : {}),
+        ...(unlockedIds.length > 0 ? { unlockedIds, autoDispatchIds } : {}),
+      }
     },
 
     /**
@@ -1795,19 +1884,39 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { task: clone(copy) }
     },
 
-    /** 周期任务触发：多标签竞争去重，复用 planEndAt 作为循环截止时间，记录 lastRunAt 并在定时触发时自动推进下一周期。 */
+    /** 周期任务触发：多标签竞争去重，复用 planEndAt 作为循环截止时间，记录 lastRunAt/history 并在定时触发时自动推进下一周期。 */
     triggerRecurrence(body = {}) {
       if (!isPlainObject(body)) throw userError('recur-run payload must be an object')
       const id = textField(body.id, 'id', 80, true)
       const manual = body.manual === true
+      const recordRun = body.recordRun === true
       const task = store.items.find((item) => item.id === id)
       if (!task) throw userError(`no task with id ${id}`, 404, 'NOT_FOUND')
       if (!task.recurrence) throw userError('task does not have recurrence configured', 400, 'RECURRENCE_INVALID')
       const now = nowIso()
+      if (recordRun) {
+        const hist = normalizeRecurHistory(task.recurrence.history)
+        const entry = {
+          at: typeof body.at === 'string' && body.at ? body.at : now,
+          sessionId: typeof body.sessionId === 'string' && body.sessionId.trim() ? body.sessionId.trim().slice(0, 200) : (task.sessionId || null),
+          space: task.recurrence.execSpace,
+          status: body.status === 'error' ? 'error' : 'ok',
+        }
+        if (hist.length > 0 && Math.abs(new Date(entry.at).getTime() - new Date(hist[hist.length - 1].at).getTime()) < 90_000) {
+          hist[hist.length - 1] = { ...hist[hist.length - 1], ...entry }
+        } else {
+          hist.push(entry)
+        }
+        task.recurrence = { ...task.recurrence, history: hist.slice(-MAX_RECUR_HISTORY) }
+        task.updatedAt = now
+        store.persist()
+        emitChange('recur-run', [task.id])
+        return { recorded: true, task: clone(task) }
+      }
       const nowMs = new Date(now).getTime()
       if (!manual) {
-        if (task.archived || task.recurrence.autoRun !== true || task.recurrence.ended === true) {
-          return { triggered: false, ended: isRecurrenceEnded(task), task: clone(task), execSpace: task.recurrence.execSpace }
+        if (task.archived || task.recurrence.autoRun !== true || task.recurrence.ended === true || task.recurrence.paused === true) {
+          return { triggered: false, ended: isRecurrenceEnded(task), paused: task.recurrence.paused === true, task: clone(task), execSpace: task.recurrence.execSpace }
         }
         const anchor = task.planStartAt
         const anchorMs = anchor ? new Date(anchor).getTime() : NaN
@@ -1838,6 +1947,14 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         task.recurrence = { ...task.recurrence, lastRunAt: now }
         if (isRecurrenceEnded(task)) task.color = 'gray'
       }
+      const nextHist = normalizeRecurHistory(task.recurrence.history)
+      nextHist.push({
+        at: now,
+        sessionId: typeof body.sessionId === 'string' && body.sessionId.trim() ? body.sessionId.trim().slice(0, 200) : (task.sessionId || null),
+        space: task.recurrence.execSpace,
+        status: 'ok',
+      })
+      task.recurrence = { ...task.recurrence, history: nextHist.slice(-MAX_RECUR_HISTORY) }
       task.updatedAt = now
       store.persist()
       emitChange('recur-run', [task.id])
@@ -1955,25 +2072,63 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       return { updated: updated.length, failed }
     },
 
-    /** 按列数把活跃墙主便签码齐（排除归档与子任务，避免空洞）。 */
+    /** 按列数把活跃墙主便签码齐（排除归档与子任务）；支持 groupBy: 'none' | 'status' | 'workspace' 分区整理。 */
     arrangeGrid(body = {}) {
       const columns = Number.isFinite(body.columns) ? Math.max(1, Math.min(12, Math.floor(body.columns))) : GRID_COLUMNS
-      const ordered = store.items
-        .filter((task) => !task.archived && !task.parentId)
-        .sort((left, right) => {
-          if (Boolean(left.pinned) !== Boolean(right.pinned)) return left.pinned ? -1 : 1
-          const leftRank = left.recurrence ? STATUSES.length : STATUSES.indexOf(left.status)
-          const rightRank = right.recurrence ? STATUSES.length : STATUSES.indexOf(right.status)
-          if (leftRank !== rightRank) return leftRank - rightRank
-          return String(right.updatedAt).localeCompare(String(left.updatedAt))
-        })
-      const positions = ordered.map((task, index) => ({
-        id: task.id,
-        x: 24 + (index % columns) * GRID_STEP_X,
-        y: 24 + Math.floor(index / columns) * GRID_STEP_Y,
-      }))
-      if (positions.length === 0) return { count: 0 }
-      return operations.arrange({ positions })
+      const groupBy = body.groupBy === 'status' || body.groupBy === 'workspace' ? body.groupBy : 'none'
+      const topTasks = store.items.filter((task) => !task.archived && !task.parentId)
+      if (topTasks.length === 0) return { count: 0, groupBy }
+
+      const sortPeers = (a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
+        const leftRank = a.recurrence ? STATUSES.length : STATUSES.indexOf(a.status)
+        const rightRank = b.recurrence ? STATUSES.length : STATUSES.indexOf(b.status)
+        if (leftRank !== rightRank) return leftRank - rightRank
+        return String(b.updatedAt).localeCompare(String(a.updatedAt))
+      }
+
+      if (groupBy === 'none') {
+        const ordered = [...topTasks].sort(sortPeers)
+        const positions = ordered.map((task, index) => ({
+          id: task.id,
+          x: 24 + (index % columns) * GRID_STEP_X,
+          y: 24 + Math.floor(index / columns) * GRID_STEP_Y,
+        }))
+        return { ...operations.arrange({ positions }), groupBy }
+      }
+
+      const buckets = new Map()
+      if (groupBy === 'status') {
+        for (const key of ['active', 'planned', 'recurring', 'done', 'cancelled']) buckets.set(key, [])
+        for (const task of topTasks) {
+          const key = task.recurrence ? 'recurring' : (STATUSES.includes(task.status) ? task.status : 'planned')
+          buckets.get(key).push(task)
+        }
+      } else {
+        for (const task of topTasks) {
+          const key = task.workspaceId || '__unlinked__'
+          if (!buckets.has(key)) buckets.set(key, [])
+          buckets.get(key).push(task)
+        }
+      }
+
+      const positions = []
+      let curY = 24
+      for (const [, list] of buckets.entries()) {
+        if (list.length === 0) continue
+        list.sort(sortPeers)
+        for (let i = 0; i < list.length; i += 1) {
+          positions.push({
+            id: list[i].id,
+            x: 24 + (i % columns) * GRID_STEP_X,
+            y: curY + Math.floor(i / columns) * GRID_STEP_Y,
+          })
+        }
+        const rows = Math.ceil(list.length / columns)
+        curY += rows * GRID_STEP_Y + 44
+      }
+      if (positions.length === 0) return { count: 0, groupBy }
+      return { ...operations.arrange({ positions }), groupBy }
     },
 
     /**
@@ -2072,6 +2227,36 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         throw userError(`cannot open attachment: ${String((error && error.message) || error)}`, 500, 'OPEN_FAILED')
       }
       return { opened: true, path: target }
+    },
+
+    /** 将剪贴板粘贴的 base64 图片保存到本机附件目录并返回路径，供面板直接挂为便签附件。 */
+    pasteImage(body = {}) {
+      if (!isPlainObject(body)) throw userError('pasteImage payload must be an object')
+      let mime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : ''
+      let b64 = typeof body.base64 === 'string' ? body.base64.trim() : ''
+      if (typeof body.dataUrl === 'string' && body.dataUrl.trim()) {
+        const m = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i.exec(body.dataUrl.trim())
+        if (!m) throw userError('unsupported or invalid image data URL', 400, 'ATTACHMENT_INVALID')
+        mime = m[1].toLowerCase()
+        b64 = m[2].replace(/\s+/g, '')
+      }
+      const extMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
+      const ext = extMap[mime]
+      if (!ext || !b64) throw userError('only PNG/JPEG/WEBP/GIF images are supported', 400, 'ATTACHMENT_INVALID')
+      const buf = Buffer.from(b64, 'base64')
+      if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
+        throw userError('image must be between 1 byte and 10 MiB', 400, 'ATTACHMENT_INVALID')
+      }
+      const attachDir = join(DATA_DIR, 'attachments')
+      mkdirSync(attachDir, { recursive: true })
+      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)
+      const fileName = `paste-${stamp}-${randomUUID().replace(/-/g, '').slice(0, 6)}.${ext}`
+      const filePath = join(attachDir, fileName)
+      writeFileSync(filePath, buf)
+      const displayName = typeof body.name === 'string' && body.name.trim()
+        ? body.name.trim().slice(0, 120)
+        : fileName
+      return { path: filePath, name: displayName, size: buf.length, kind: 'file' }
     },
 
     /** 调起系统原生文件选择器，返回用户选中的本地绝对路径列表（取消时返回空数组）。 */
@@ -2392,6 +2577,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         labels: { type: 'object', description: 'K/V labels (<=12 pairs).' },
         pinned: { type: 'boolean', description: 'Pin to top (default false).' },
         blockedBy: { type: 'array', items: { type: 'string' }, description: 'Prerequisite task ids (no cycles).' },
+        autoDispatchOnUnlock: { type: 'boolean', description: 'Auto-dispatch to linked/current session when all blockedBy tasks finish.' },
         recurrence: {
           type: 'object',
           description: 'Recurring schedule (clean interval cron ONLY; pair with planStartAt & planEndAt for bounded windows).',
@@ -2399,6 +2585,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
             cron: { type: 'string', description: '5-field crontab (min hour dom mon dow), e.g. "*/2 * * * *", "5-59/4 * * * *", "0 9 * * 1-5".' },
             execSpace: { type: 'string', enum: ['current_session', 'new_session'], description: 'Default current_session.' },
             autoRun: { type: 'boolean', description: 'Auto-dispatch on schedule (default false).' },
+            paused: { type: 'boolean', description: 'Temporarily pause auto-run without ending recurrence.' },
           },
           required: ['cron'],
         },
@@ -2428,6 +2615,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
           labels: args.labels,
           pinned: args.pinned,
           blockedBy: args.blockedBy,
+          autoDispatchOnUnlock: args.autoDispatchOnUnlock,
           recurrence: args.recurrence,
         }))
         const lines = [
@@ -2474,6 +2662,8 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         labels: { type: 'object', description: 'Replace K/V labels ({} clears).' },
         pinned: { type: 'boolean', description: 'Pin/unpin.' },
         blockedBy: { type: 'array', items: { type: 'string' }, description: 'Replace dependency ids ([] clears).' },
+        autoDispatchOnUnlock: { type: 'boolean', description: 'Auto-dispatch when all blockedBy prerequisites finish.' },
+        baseUpdatedAt: { type: 'string', description: 'Optional optimistic lock timestamp; returns 409 CONFLICT if modified elsewhere.' },
         recurrence: {
           type: 'object',
           description: 'Set recurrence (use clear:["recurrence"] to remove).',
@@ -2481,6 +2671,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
             cron: { type: 'string', description: '5-field interval crontab.' },
             execSpace: { type: 'string', enum: ['current_session', 'new_session'] },
             autoRun: { type: 'boolean' },
+            paused: { type: 'boolean', description: 'Temporarily pause/resume auto-run.' },
             ended: { type: 'boolean' },
           },
           required: ['cron'],
@@ -2489,7 +2680,7 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
       output: toolOutput(),
       async execute(args) {
         const patch = {}
-        for (const field of ['title', 'note', 'appendNote', 'checkItems', 'uncheckItems', 'status', 'color', 'workspaceId', 'sessionId', 'parentId', 'planStartAt', 'planEndAt', 'labels', 'pinned', 'blockedBy', 'recurrence']) {
+        for (const field of ['title', 'note', 'appendNote', 'checkItems', 'uncheckItems', 'status', 'color', 'workspaceId', 'sessionId', 'parentId', 'planStartAt', 'planEndAt', 'labels', 'pinned', 'blockedBy', 'autoDispatchOnUnlock', 'recurrence']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
         if (Array.isArray(args.appendChecklist) && args.appendChecklist.length > 0) {
@@ -2501,13 +2692,16 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
         for (const field of ['clear', 'addAttachments', 'removeAttachments']) {
           if (args[field] !== undefined) patch[field] = args[field]
         }
-        const result = await asAgent(() => operations.update({ id: args.id, patch }))
+        const result = await asAgent(() => operations.update({ id: args.id, patch, baseUpdatedAt: args.baseUpdatedAt }))
         const lines = [
           result.task.recurrence
-            ? `Updated [RECURRING] [${result.task.id}] ${result.task.title} — cron "${result.task.recurrence.cron}" (execSpace: ${result.task.recurrence.execSpace}, autoRun: ${result.task.recurrence.autoRun})`
+            ? `Updated [RECURRING] [${result.task.id}] ${result.task.title} — cron "${result.task.recurrence.cron}" (execSpace: ${result.task.recurrence.execSpace}, autoRun: ${result.task.recurrence.autoRun}${result.task.recurrence.paused ? ', paused' : ''})`
             : `Updated [${result.task.id}] ${result.task.title} — ${result.task.status}`,
         ]
         if (result.recurred) lines.push(`recurred to next cycle (${result.task.planStartAt || result.task.planEndAt || 'next'})`)
+        if (Array.isArray(result.unlockedIds) && result.unlockedIds.length > 0) {
+          lines.push(`unlocked dependent notes: ${result.unlockedIds.join(', ')}`)
+        }
         if (result.warning) lines.push(`warning: ${result.warning}`)
         if (result.task.parentId) lines.push(`subtask of ${result.task.parentId}`)
         return { text: lines.join('\n') }
@@ -2591,12 +2785,16 @@ function createTools(operations, renderList, defaultWorkspaceId, workspaceTitle,
     },
     {
       name: 'todo_arrange',
-      description: 'Tidy active top-level notes into a grid.',
-      parameters: { columns: { type: 'number', description: '1-12 (default 4).' } },
+      description: 'Tidy active top-level notes into a grid (optionally partitioned by status or workspace).',
+      parameters: {
+        columns: { type: 'number', description: '1-12 (default 4).' },
+        groupBy: { type: 'string', enum: ['none', 'status', 'workspace'], description: 'Partition layout: none (default), status, or workspace.' },
+      },
       output: toolOutput(),
       async execute(args) {
-        const result = await asAgent(() => operations.arrangeGrid({ columns: args.columns }))
-        return { text: `Arranged ${result.count} note(s) into a grid` }
+        const result = await asAgent(() => operations.arrangeGrid({ columns: args.columns, groupBy: args.groupBy }))
+        const suffix = result.groupBy && result.groupBy !== 'none' ? ` (grouped by ${result.groupBy})` : ''
+        return { text: `Arranged ${result.count} note(s) into a grid${suffix}` }
       },
     },
     {
@@ -2917,9 +3115,11 @@ export function apply(ctx, rawConfig = {}) {
         create: (body) => operations.create(body),
         update: (body) => operations.update(body),
         arrange: (body) => operations.arrange(body),
+        arrangeGrid: (body) => operations.arrangeGrid(body),
         remove: (body) => operations.remove(body),
         open: (body) => operations.open(body),
         pickFile: (body) => operations.pickFile(body),
+        pasteImage: (body) => operations.pasteImage(body),
         exportWall: () => operations.exportWall(),
         importWall: (body) => operations.importWall(body),
         restore: (body) => operations.restore(body),
@@ -2961,5 +3161,3 @@ export function createStickyOperations({ ctx, store, configRef }) {
 }
 
 export { normalizeLabelDefs, PLUGIN_VERSION }
-
-

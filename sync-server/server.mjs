@@ -266,7 +266,7 @@ async function authenticate(req, res) {
   if (!row) {
     try {
       const result = await pool.query(
-        'SELECT id, owner_id, scope, token_hash FROM sync_tokens WHERE token_hash = $1 AND revoked_at IS NULL',
+        'SELECT id, owner_id, device_name, scope, token_hash FROM sync_tokens WHERE token_hash = $1 AND revoked_at IS NULL',
         [tokenHash],
       )
       const candidate = result.rows[0]
@@ -295,6 +295,7 @@ async function authenticate(req, res) {
   return {
     tokenId: row.id,
     ownerId: row.owner_id,
+    deviceName: row.device_name || null,
     scope: row.scope,
     tokenHash,
     ip,
@@ -616,6 +617,8 @@ async function handleRequest(req, res) {
           version: PLUGIN_VERSION,
           rev: snap.rev,
           taskCount: snap.tasks.length,
+          scope: auth.scope,
+          deviceName: auth.deviceName,
         },
       })
     } catch (err) {

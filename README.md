@@ -1,6 +1,6 @@
 # 便签墙 TODO（`@wysl/dsh-sticky-wall`）
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/@wysl/dsh-sticky-wall.svg)](https://www.npmjs.com/package/@wysl/dsh-sticky-wall)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/@wysl/dsh-sticky-wall.svg)](https://www.npmjs.com/package/@wysl/dsh-sticky-wall)
 
 把 TODO 当成暖色便签贴在 DSH 右侧栏的墙上：自由摆放、原地展开编辑、不遮挡主对话区。**只有标题必填**，工作区、会话、排期、附件、标签、依赖与循环规则均为可选。开启开关后，LLM 可通过同一套数据接口直接建卡和管理墙面，并通过 SSE 实时同步到界面。
 
@@ -212,6 +212,6 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-sticky-wal
 
 ## 致谢与许可证
 
-感谢 [xia-sc/dsh-todo](https://github.com/xia-sc/dsh-todo)（MIT）提供的早期原型与灵感。本项目以 MIT 许可发布，完整版权声明见 [LICENSE](LICENSE)。
+感谢 [xia-sc/dsh-todo](https://github.com/xia-sc/dsh-todo)（MIT）提供的早期原型与灵感。本项目以 [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc)（`LicenseRef-MITNC-1.0`）发布，完整许可与上游 MIT 版权声明见 [LICENSE](LICENSE)。
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -114,7 +114,7 @@ const { apply } = await import('../index.js')
 apply(makeContext(), {})
 check('默认配置下不注册任何工具', registered.length === 0, `registered=${registered.length}`)
 check('默认设置落盘为 llmTools=false', JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).llmTools === false)
-check('路由已注册且要求登录', routes.length === 28 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
+check('路由已注册且要求登录', routes.length === 30 && routes.every((route) => route.auth === 'required'), `routes=${routes.length}`)
 
 // ---------------------------------------------------------------- 普通便签
 
@@ -1187,6 +1187,85 @@ check('粘贴为便签精确识别 Markdown # 标题行，并将下方全部内�
   && plainPaste && plainPaste.title === '普通标题' && plainPaste.note === '正文内容'
   && parsePastedNote('   \n  ') === null,
   JSON.stringify([mdPaste, mdNoSpace, plainPaste]))
+
+// ---------------------------------------------------------------- v0.5.0 新能力回归（暂停/历史/解锁/贴图/分区整理/冲突保护）
+
+// 1. 循环卡暂停与恢复 + 执行历史
+const recurPauseCard = (await callRoute('/tasks', 'POST', {
+  title: '可暂停循环卡',
+  planStartAt: new Date(Date.now() - 120_000).toISOString(),
+  recurrence: { cron: '*/2 * * * *', execSpace: 'current_session', autoRun: true, paused: true },
+})).body?.data?.task
+const pausedRunRes = await callRoute('/tasks/recur-run', 'POST', { id: recurPauseCard.id, manual: false })
+await callRoute('/tasks/update', 'POST', {
+  id: recurPauseCard.id,
+  patch: { recurrence: { ...recurPauseCard.recurrence, paused: false } },
+})
+const resumedRunRes = await callRoute('/tasks/recur-run', 'POST', { id: recurPauseCard.id, manual: false, sessionId: 'sess_hist_1' })
+const recordRunRes = await callRoute('/tasks/recur-run', 'POST', { id: recurPauseCard.id, recordRun: true, sessionId: 'sess_hist_actual', status: 'ok' })
+const histEntries = recordRunRes.body?.data?.task?.recurrence?.history || []
+check('循环卡支持暂停跳过自动执行、恢复后触发并记录最近执行历史',
+  pausedRunRes.body?.data?.triggered === false
+  && pausedRunRes.body?.data?.paused === true
+  && resumedRunRes.body?.data?.triggered === true
+  && histEntries.length >= 1
+  && histEntries[histEntries.length - 1].sessionId === 'sess_hist_actual',
+  JSON.stringify([pausedRunRes.body?.data?.paused, resumedRunRes.body?.data?.triggered, histEntries]))
+
+// 2. 前置依赖完成解锁与 autoDispatchOnUnlock
+const blockerA = (await callRoute('/tasks', 'POST', { title: '前置 A', status: 'active' })).body?.data?.task
+const blockedB = (await callRoute('/tasks', 'POST', {
+  title: '被阻塞 B',
+  status: 'planned',
+  blockedBy: [blockerA.id],
+  autoDispatchOnUnlock: true,
+})).body?.data?.task
+const completeA = await callRoute('/tasks/update', 'POST', { id: blockerA.id, patch: { status: 'done' } })
+check('前置依赖全部完成时自动识别 unlockedIds 与 autoDispatchIds',
+  completeA.status === 200
+  && Array.isArray(completeA.body?.data?.unlockedIds) && completeA.body.data.unlockedIds.includes(blockedB.id)
+  && Array.isArray(completeA.body?.data?.autoDispatchIds) && completeA.body.data.autoDispatchIds.includes(blockedB.id),
+  JSON.stringify(completeA.body?.data))
+
+// 3. 乐观锁冲突保护（baseUpdatedAt -> 409 CONFLICT，force=true 强覆盖）
+const staleTs = '2020-01-01T00:00:00.000Z'
+const conflictRes = await callRoute('/tasks/update', 'POST', {
+  id: blockedB.id,
+  baseUpdatedAt: staleTs,
+  patch: { title: '旧版本尝试修改' },
+})
+const forceRes = await callRoute('/tasks/update', 'POST', {
+  id: blockedB.id,
+  baseUpdatedAt: staleTs,
+  force: true,
+  patch: { title: '强制覆盖成功' },
+})
+check('update 携带过期 baseUpdatedAt 返回 409 CONFLICT 并附带 serverTask，force=true 可强覆盖',
+  conflictRes.status === 409
+  && conflictRes.body?.code === 'CONFLICT'
+  && conflictRes.body?.serverTask?.id === blockedB.id
+  && forceRes.status === 200
+  && forceRes.body?.data?.task?.title === '强制覆盖成功',
+  JSON.stringify([conflictRes.status, conflictRes.body?.code, forceRes.status]))
+
+// 4. 剪贴板图片粘贴为附件
+const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+const pasteImgOk = await callRoute('/attachments/paste-image', 'POST', { dataUrl: tinyPng, name: 'clip.png' })
+const pasteImgBad = await callRoute('/attachments/paste-image', 'POST', { dataUrl: 'data:text/plain;base64,aGk=' })
+check('/attachments/paste-image 保存合法图片到本机附件目录并拒绝非图片类型',
+  pasteImgOk.status === 200
+  && typeof pasteImgOk.body?.data?.path === 'string'
+  && pasteImgOk.body.data.path.endsWith('.png')
+  && pasteImgBad.status === 400,
+  JSON.stringify([pasteImgOk.status, pasteImgOk.body?.data?.path, pasteImgBad.status]))
+
+// 5. 按状态 / 工作区分区整理
+const arrangeStatusRes = await callRoute('/tasks/arrange-grid', 'POST', { columns: 3, groupBy: 'status' })
+const arrangeWsRes = await callRoute('/tasks/arrange-grid', 'POST', { columns: 3, groupBy: 'workspace' })
+check('/tasks/arrange-grid 支持按状态与按工作区分区整理',
+  arrangeStatusRes.status === 200 && arrangeStatusRes.body?.data?.groupBy === 'status'
+  && arrangeWsRes.status === 200 && arrangeWsRes.body?.data?.groupBy === 'workspace',
+  JSON.stringify([arrangeStatusRes.body?.data, arrangeWsRes.body?.data]))
 
 rmSync(HOME, { recursive: true, force: true })
 

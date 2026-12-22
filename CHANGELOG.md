@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.5.0
+
+### ✨ 新增功能
+- **循环任务暂停 / 恢复与执行历史**：支持临时暂停循环卡（`recurrence.paused`，卡面显示琥珀色 `⏸`，自动扫描器跳过派发，右键菜单与编辑卡均可一键暂停/恢复）；记录最近 10 次执行历史（`recurrence.history`：时间、状态点、执行 `sessionId`），在编辑卡内支持一键跳回对应会话。
+- **前置依赖解锁脉冲与自动派发**：上游阻塞卡变为「已完成」时自动检测全部前置已清空的下游卡（`unlockedIds` / `autoDispatchIds`），前端高亮脉冲提示；支持勾选 `autoDispatchOnUnlock` 在前置全部完成后自动派发执行。
+- **剪贴板图片直接粘贴为附件**：在展开的编辑卡内直接 `Ctrl+V` 截屏图片，经 `POST /dsh-todo/api/attachments/paste-image`（PNG/JPEG/WEBP/GIF，上限 10 MiB）保存至本机附件目录并自动挂到当前便签显示缩略图。
+- **按状态 / 按工作区分区整理**：新增 `POST /dsh-todo/api/tasks/arrange-grid` 与 `todo_arrange({ groupBy })`，支持「网格 / 按状态分区 / 按工作区分区」三种一键整理方式。
+- **多端并发冲突保护（乐观锁）**：`update` 支持 `baseUpdatedAt` 校验，检测到另一端刚修改过时返回 `409 CONFLICT` 与 `serverTask`，编辑卡弹出冲突提示条支持「采用远端最新 / 覆盖为我的版本」。
+- **同步中心状态机一键同步 & 连接详情**：新增 `npm run sync-vendor` 脚本自动同步最新状态机至 `sync-server/vendor/sticky-wall/`；`/sync/ping` 新增返回 Token 权限（`scope`）与设备名（`deviceName`），测试连接直接展示延迟、权限、设备名、版本与便签数。
+- **LLM 工具接口同步升级**：`todo_create` / `todo_update` / `todo_arrange` / `todo_list` 全面支持 `recurrence.paused`、`autoDispatchOnUnlock`、`baseUpdatedAt`、`groupBy` 与 `recentRuns` 历史输出。
+- **工程化模块化 & 窄屏自适应**：前端 `client.js` 拆分为 `src/client/` 下 11 个模块 + 零依赖拼装脚本 `npm run build:client`；补充 `@container (max-width:360px)` 超窄侧栏紧凑排版。
+- **许可证更新**：采用 **MIT + NO CLAUDE License (MITNC-1.0)**（`LicenseRef-MITNC-1.0`），并在 `LICENSE` 中保留上游 MIT 版权声明。
+
+### 🐛 问题修复
+- 修复反代共享源 IP 场景下恶意认证失败触发 `429` 导致携带正确 Token 的正常客户端也被锁死的问题（`sync-server/server.mjs` 与 `sync.js` 均改为先验合法 Token，合法 Token 永不 429；`X-Forwarded-For` 改为按 `TRUST_PROXY_HOPS` 从右向左取可信跳数）。
+
 ## v0.4.2
 
 ### ✨ 新增功能

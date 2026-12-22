@@ -10,6 +10,7 @@
 
 const PREFIX = '/dsh-todo/api'
 const MAX_BODY_BYTES = 256 * 1024
+const MAX_IMAGE_BODY_BYTES = 16 * 1024 * 1024
 
 function httpError(status, message, code) {
   const error = new Error(message)
@@ -38,12 +39,12 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload))
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, limitBytes = MAX_BODY_BYTES) {
   const chunks = []
   let size = 0
   for await (const chunk of request) {
     size += chunk.length
-    if (size > MAX_BODY_BYTES) throw httpError(413, 'The request body exceeds 256 KiB.')
+    if (size > limitBytes) throw httpError(413, `The request body exceeds ${Math.round(limitBytes / 1024)} KiB.`)
     chunks.push(chunk)
   }
   const text = Buffer.concat(chunks).toString('utf8').trim()
@@ -78,7 +79,8 @@ export function registerRoutes(webServer, service) {
     activeStreams.clear()
   }
 
-  function route(path, methods, handle) {
+  function route(path, methods, handle, opts = {}) {
+    const limitBytes = opts.maxBodyBytes || MAX_BODY_BYTES
     const handler = async function (request, response) {
       const method = String(request.method || 'GET').toUpperCase()
       if (methods.indexOf(method) < 0) {
@@ -89,7 +91,7 @@ export function registerRoutes(webServer, service) {
         let body = {}
         if (method !== 'GET' && method !== 'HEAD') {
           assertJsonContentType(request)
-          body = await readJsonBody(request)
+          body = await readJsonBody(request, limitBytes)
         }
         const url = new URL('http://local' + (request.url || '/'))
         const data = await handle({ method, body, url })
@@ -98,11 +100,13 @@ export function registerRoutes(webServer, service) {
         // 4xx 是调用方的输入问题；其余都算本 Host 自身失败。
         const explicit = typeof error?.status === 'number' ? error.status : undefined
         const status = explicit ?? (error?.expose === true ? 400 : 500)
+        const extra = error?.extra && typeof error.extra === 'object' && !Array.isArray(error.extra) ? error.extra : {}
         sendJson(response, status, {
           ok: false,
           // message 面向模型与日志；code 是面板本地化用的稳定标识。
           error: String((error && error.message) || error),
           ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+          ...extra,
         })
       }
     }
@@ -124,9 +128,11 @@ export function registerRoutes(webServer, service) {
     route('/tasks', ['POST'], ({ body }) => service.create(body))
     route('/tasks/update', ['POST'], ({ body }) => service.update(body))
     route('/tasks/arrange', ['POST'], ({ body }) => service.arrange(body))
+    route('/tasks/arrange-grid', ['POST'], ({ body }) => service.arrangeGrid(body))
     route('/tasks/delete', ['POST'], ({ body }) => service.remove(body))
     route('/open', ['POST'], ({ body }) => service.open(body))
     route('/pick-file', ['POST'], ({ body }) => service.pickFile(body))
+    route('/attachments/paste-image', ['POST'], ({ body }) => service.pasteImage(body), { maxBodyBytes: MAX_IMAGE_BODY_BYTES })
     route('/export', ['GET'], () => service.exportWall())
     route('/import', ['POST'], ({ body }) => service.importWall(body))
     route('/tasks/restore', ['POST'], ({ body }) => service.restore(body))
