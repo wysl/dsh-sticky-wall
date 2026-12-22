@@ -1066,12 +1066,7 @@
                       checked: Boolean(rec.autoRun),
                       onChange: (event) => updateRec({ autoRun: event.target.checked }),
                     }),
-                    t('recurAutoRun')),
-                  !isRecurrenceEnded(task) ? h('button', {
-                    type: 'button',
-                    className: 'todo-recur-run',
-                    onClick: () => updateRec({ paused: !rec.paused }),
-                  }, rec.paused ? t('ctxResumeRecurrence') : t('ctxPauseRecurrence')) : null)),
+                    t('recurAutoRun')))),
               Array.isArray(rec.history) && rec.history.length > 0 ? h('details', { className: 'todo-details', style: { marginTop: '6px' } },
                 h('summary', { className: 'todo-details-head' },
                   h('span', null, `${t('recurHistoryTitle')} · ${rec.history.length}`)),
