@@ -1071,24 +1071,24 @@
                     type: 'button',
                     className: 'todo-recur-run',
                     onClick: () => updateRec({ paused: !rec.paused }),
-                  }, rec.paused ? t('ctxResumeRecurrence') : t('ctxPauseRecurrence')) : null),
-                Array.isArray(rec.history) && rec.history.length > 0 ? h('div', { className: 'todo-recur-hist' },
-                  h('div', { className: 'todo-recur-hist-head' },
-                    h('span', null, `${t('recurHistoryTitle')} (${rec.history.length})`)),
-                  h('ul', { className: 'todo-recur-hist-list' },
-                    ...[...rec.history].reverse().slice(0, 8).map((entry, idx) => {
-                      const sLabel = entry.sessionId ? resolveSessionLabel(entry.sessionId, sessionsCatalog) : ''
-                      return h('li', { key: `${entry.at}-${idx}`, className: 'todo-recur-hist-item' },
-                        h('i', { className: 'dot' + (entry.status === 'error' ? ' err' : ''), 'aria-hidden': true }),
-                        h('span', null, formatWhen(entry.at)),
-                        entry.sessionId && onJumpSession
-                          ? h('button', {
-                            type: 'button',
-                            title: sLabel || entry.sessionId,
-                            onClick: () => onJumpSession(entry.sessionId),
-                          }, sLabel || entry.sessionId)
-                          : null)
-                    }))) : null)))
+                  }, rec.paused ? t('ctxResumeRecurrence') : t('ctxPauseRecurrence')) : null)),
+              Array.isArray(rec.history) && rec.history.length > 0 ? h('details', { className: 'todo-details', style: { marginTop: '6px' } },
+                h('summary', { className: 'todo-details-head' },
+                  h('span', null, `${t('recurHistoryTitle')} · ${rec.history.length}`)),
+                h('ul', { className: 'todo-recur-hist-list', style: { marginTop: '4px' } },
+                  ...[...rec.history].reverse().slice(0, 8).map((entry, idx) => {
+                    const sLabel = entry.sessionId ? resolveSessionLabel(entry.sessionId, sessionsCatalog) : ''
+                    return h('li', { key: `${entry.at}-${idx}`, className: 'todo-recur-hist-item' },
+                      h('i', { className: 'dot' + (entry.status === 'error' ? ' err' : ''), 'aria-hidden': true }),
+                      h('span', { className: 'ts' }, formatWhen(entry.at)),
+                      entry.sessionId && onJumpSession
+                        ? h('button', {
+                          type: 'button',
+                          title: sLabel || entry.sessionId,
+                          onClick: () => onJumpSession(entry.sessionId),
+                        }, sLabel || entry.sessionId)
+                        : null)
+                  }))) : null))
         })(),
         !task.recurrence ? h('div', { className: 'todo-status-row', role: 'group', 'aria-label': t('statusField') },
           ...STATUSES.map((value) => h('button', {

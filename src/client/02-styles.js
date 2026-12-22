@@ -583,13 +583,14 @@
       .todo-note.recurring.paused{border-top-color:#b8860b}
       .todo-editor.recurring.paused{border-top-color:#b8860b}
       .todo-recur-corner.paused{background:rgba(184,134,11,.16);color:#9a6b00;border-color:rgba(184,134,11,.35)}
-      .todo-recur-hist{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(120,100,60,.22)}
+      .todo-recur-hist{display:flex;flex-direction:column;gap:4px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(120,100,60,.22);box-sizing:border-box}
       .todo-recur-hist-head{font-size:11px;color:var(--todo-ink-faint);display:flex;align-items:center;justify-content:space-between}
-      .todo-recur-hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:110px;overflow:auto}
-      .todo-recur-hist-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--todo-ink-soft);font-variant-numeric:tabular-nums}
+      .todo-recur-hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:110px;overflow-y:auto;overflow-x:hidden}
+      .todo-recur-hist-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--todo-ink-soft);font-variant-numeric:tabular-nums;min-width:0}
+      .todo-recur-hist-item .ts{flex:none;white-space:nowrap}
       .todo-recur-hist-item .dot{width:6px;height:6px;border-radius:50%;flex:none;background:#16a34a}
       .todo-recur-hist-item .dot.err{background:#dc2626}
-      .todo-recur-hist-item button{border:0;background:transparent;color:#2f6aa3;font:inherit;font-size:11px;padding:0;cursor:pointer;text-decoration:underline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+      .todo-recur-hist-item button{border:0;background:transparent;color:#2f6aa3;font:inherit;font-size:11px;padding:0;cursor:pointer;text-decoration:underline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;text-align:left}
       .todo-recur-hist-item button:hover{color:#1d4f82}
       .todo-note.unlocked-pulse{animation:todo-unlock-pulse 1.6s ease-out}
       @keyframes todo-unlock-pulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}60%{box-shadow:0 0 0 8px rgba(22,163,74,0)}100%{box-shadow:none}}

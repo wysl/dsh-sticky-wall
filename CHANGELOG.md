@@ -3,7 +3,7 @@
 ## v0.5.0
 
 ### ✨ 新增功能
-- **循环任务暂停 / 恢复与执行历史**：支持临时暂停循环卡（`recurrence.paused`，卡面显示琥珀色 `⏸`，自动扫描器跳过派发，右键菜单与编辑卡均可一键暂停/恢复）；记录最近 10 次执行历史（`recurrence.history`：时间、状态点、执行 `sessionId`），在编辑卡内支持一键跳回对应会话。
+- **循环任务暂停 / 恢复与执行历史**：支持临时暂停循环卡（`recurrence.paused`，卡面显示琥珀色 `⏸`，自动扫描器跳过派发，右键菜单与编辑卡均可一键暂停/恢复）；记录最近 10 次执行历史（`recurrence.history`：时间、状态点、执行 `sessionId`），在编辑卡内默认折叠展示并支持一键跳回对应会话。
 - **前置依赖解锁脉冲与自动派发**：上游阻塞卡变为「已完成」时自动检测全部前置已清空的下游卡（`unlockedIds` / `autoDispatchIds`），前端高亮脉冲提示；支持勾选 `autoDispatchOnUnlock` 在前置全部完成后自动派发执行。
 - **剪贴板图片直接粘贴为附件**：在展开的编辑卡内直接 `Ctrl+V` 截屏图片，经 `POST /dsh-todo/api/attachments/paste-image`（PNG/JPEG/WEBP/GIF，上限 10 MiB）保存至本机附件目录并自动挂到当前便签显示缩略图。
 - **按状态 / 按工作区分区整理**：新增 `POST /dsh-todo/api/tasks/arrange-grid` 与 `todo_arrange({ groupBy })`，支持「网格 / 按状态分区 / 按工作区分区」三种一键整理方式。
