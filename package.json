@@ -1,6 +1,6 @@
 {
   "name": "@wysl/dsh-sticky-wall",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "便签墙式 TODO 清单：自由摆放的暖色便签、原地展开编辑、墙/列表/排期视图与组合牌堆、画布缩放与置顶、前置依赖连线、交互式 Checklist、Crontab 周期循环与执行空间、子任务、关联会话与快速执行、Agent 改墙实时推送、多机 Server/Client 实时同步、本地文档选择、回收站与归档、Ctrl+Z 撤销，以及默认关闭、直连 todo_create + 按需加载的十八个 LLM 工具。",
   "license": "SEE LICENSE IN LICENSE",
   "author": "wysl",

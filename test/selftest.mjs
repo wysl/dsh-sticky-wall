@@ -1248,16 +1248,30 @@ check('update 携带过期 baseUpdatedAt 返回 409 CONFLICT 并附带 serverTas
   && forceRes.body?.data?.task?.title === '强制覆盖成功',
   JSON.stringify([conflictRes.status, conflictRes.body?.code, forceRes.status]))
 
-// 4. 剪贴板图片粘贴为附件
+// 4. 剪贴板图片粘贴为附件 + 孤立粘贴图片自动清理（进回收站保留，清空回收站或移除附件后无引用即删除）
 const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 const pasteImgOk = await callRoute('/attachments/paste-image', 'POST', { dataUrl: tinyPng, name: 'clip.png' })
 const pasteImgBad = await callRoute('/attachments/paste-image', 'POST', { dataUrl: 'data:text/plain;base64,aGk=' })
-check('/attachments/paste-image 保存合法图片到本机附件目录并拒绝非图片类型',
+const pastedPath = pasteImgOk.body?.data?.path
+const imgCard = (await callRoute('/tasks', 'POST', { title: '带截屏的卡', attachments: [pastedPath] })).body?.data?.task
+await callRoute('/tasks/delete', 'POST', { id: imgCard.id })
+const existsInTrash = existsSync(pastedPath)
+await callRoute('/trash/empty', 'POST', {})
+const deletedAfterEmpty = !existsSync(pastedPath)
+const pasteImg2 = (await callRoute('/attachments/paste-image', 'POST', { dataUrl: tinyPng, name: 'clip2.png' })).body?.data?.path
+const imgCard2 = (await callRoute('/tasks', 'POST', { title: '移除附件清理测试', attachments: [pasteImg2] })).body?.data?.task
+const attId2 = imgCard2.attachments[0].id
+await callRoute('/tasks/update', 'POST', { id: imgCard2.id, patch: { removeAttachments: [attId2] } })
+const deletedAfterDetach = !existsSync(pasteImg2)
+check('/attachments/paste-image 保存合法图片，且在移除附件或清空回收站无引用后自动清理（回收站内保留）',
   pasteImgOk.status === 200
-  && typeof pasteImgOk.body?.data?.path === 'string'
-  && pasteImgOk.body.data.path.endsWith('.png')
-  && pasteImgBad.status === 400,
-  JSON.stringify([pasteImgOk.status, pasteImgOk.body?.data?.path, pasteImgBad.status]))
+  && typeof pastedPath === 'string'
+  && pastedPath.endsWith('.png')
+  && pasteImgBad.status === 400
+  && existsInTrash === true
+  && deletedAfterEmpty === true
+  && deletedAfterDetach === true,
+  JSON.stringify({ status: pasteImgOk.status, existsInTrash, deletedAfterEmpty, deletedAfterDetach }))
 
 // 5. 按状态 / 工作区分区整理
 const arrangeStatusRes = await callRoute('/tasks/arrange-grid', 'POST', { columns: 3, groupBy: 'status' })

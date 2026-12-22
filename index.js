@@ -1027,6 +1027,46 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return lines.join('\n')
   }
 
+  function cleanupOrphanPastedImages(candidatePaths = []) {
+    if (!Array.isArray(candidatePaths) || candidatePaths.length === 0) return 0
+    const attachDir = resolve(join(DATA_DIR, 'attachments'))
+    const norm = (p) => {
+      const abs = resolve(String(p || ''))
+      return process.platform === 'win32' ? abs.toLowerCase() : abs
+    }
+    const sep = process.platform === 'win32' ? '\\' : '/'
+    const attachPrefix = norm(attachDir) + sep
+    const referenced = new Set()
+    const collect = (task) => {
+      if (!task || !Array.isArray(task.attachments)) return
+      for (const att of task.attachments) {
+        if (att && typeof att.path === 'string' && att.path) referenced.add(norm(att.path))
+      }
+    }
+    for (const task of store.items) collect(task)
+    for (const entry of store.trash) collect(entry && entry.task)
+    let removed = 0
+    const seen = new Set()
+    for (const rawPath of candidatePaths) {
+      if (typeof rawPath !== 'string' || !rawPath) continue
+      const abs = resolve(rawPath)
+      const key = norm(abs)
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (!key.startsWith(attachPrefix)) continue
+      const base = abs.slice(attachDir.length + 1)
+      if (!/^paste-[^\\/]+$/.test(base)) continue
+      if (referenced.has(key)) continue
+      try {
+        if (existsSync(abs)) {
+          unlinkSync(abs)
+          removed += 1
+        }
+      } catch { /* 清理孤立粘贴图片失败不影响主流程 */ }
+    }
+    return removed
+  }
+
   function snapshotConfig() {
     return {
       llmTools: configRef.current.llmTools === true,
@@ -1565,6 +1605,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         task.attachments = normalizeAttachments(patch.attachments)
       }
 
+      const prevAttachments = (store.items[index].attachments || []).map((a) => a && a.path).filter(Boolean)
       const prevParentId = store.items[index].parentId
       const prevStatus = store.items[index].status
       const now = nowIso()
@@ -1598,6 +1639,9 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         }
       }
       store.persist()
+      const nextAttSet = new Set((task.attachments || []).map((a) => a && a.path).filter(Boolean))
+      const detachedAtts = prevAttachments.filter((p) => !nextAttSet.has(p))
+      if (detachedAtts.length > 0) cleanupOrphanPastedImages(detachedAtts)
       emitChange('update', [task.id, prevParentId, task.parentId, ...unlockedIds].filter(Boolean))
       return {
         task: clone(task),
@@ -1666,8 +1710,13 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       }
       store.persist()
       store.trash.unshift({ task: removed, deletedAt: nowIso() })
-      if (store.trash.length > TRASH_MAX) store.trash.length = TRASH_MAX
+      let evictedPaths = []
+      if (store.trash.length > TRASH_MAX) {
+        const evicted = store.trash.splice(TRASH_MAX)
+        evictedPaths = evicted.flatMap((e) => (e && e.task && Array.isArray(e.task.attachments) ? e.task.attachments.map((a) => a && a.path) : []))
+      }
       store.persistTrash()
+      if (evictedPaths.length > 0) cleanupOrphanPastedImages(evictedPaths)
       emitChange('remove', [id])
       return { id, title: removed.title, detached }
     },
@@ -1695,8 +1744,10 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
 
     emptyTrash() {
       const count = store.trash.length
+      const trashedPaths = store.trash.flatMap((e) => (e && e.task && Array.isArray(e.task.attachments) ? e.task.attachments.map((a) => a && a.path) : []))
       store.trash = []
       store.persistTrash()
+      if (trashedPaths.length > 0) cleanupOrphanPastedImages(trashedPaths)
       if (count > 0) emitChange('emptyTrash')
       return { count }
     },
