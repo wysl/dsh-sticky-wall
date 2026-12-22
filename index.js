@@ -61,7 +61,18 @@ const GRID_STEP_X = 244
 const GRID_STEP_Y = 284
 
 const REMIND_DEFAULT = Object.freeze({ enabled: true, leadMinutes: 60, soonMin: 30, overdueMin: 10, reRemindHours: 1, checkMin: 5 })
-const DEFAULT_CONFIG = Object.freeze({ llmTools: false, remind: REMIND_DEFAULT, sync: SYNC_DEFAULT })
+const SUPPORTED_LANGUAGES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en'])
+const DEFAULT_CONFIG = Object.freeze({ llmTools: false, language: 'auto', remind: REMIND_DEFAULT, sync: SYNC_DEFAULT })
+
+function normalizeLanguage(value) {
+  if (typeof value !== 'string') return 'auto'
+  const v = value.trim()
+  if (v === 'zh-CN' || v === 'zh' || v === 'zh-Hans') return 'zh-CN'
+  if (v === 'zh-TW' || v === 'zh-Hant' || v === 'zh-HK') return 'zh-TW'
+  if (v === 'en' || v.toLowerCase().startsWith('en-')) return 'en'
+  if (v === 'auto') return 'auto'
+  return 'auto'
+}
 
 function normalizeRemind(value) {
   const src = isPlainObject(value) ? value : {}
@@ -789,6 +800,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   function persistConfigFile() {
     writeJsonAtomic(CONFIG_FILE, {
       llmTools: configRef.current.llmTools,
+      language: normalizeLanguage(configRef.current.language),
       remind: configRef.current.remind,
       labelDefs: configRef.current.labelDefs,
       sync: configRef.current.sync,
@@ -987,6 +999,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
   function snapshotConfig() {
     return {
       llmTools: configRef.current.llmTools === true,
+      language: normalizeLanguage(configRef.current.language),
       remind: normalizeRemind(configRef.current.remind),
       labelDefs: activeLabelDefs(),
       sync: normalizeSyncConfig(configRef.current.sync),
@@ -1244,6 +1257,14 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
         persistConfigFile()
         syncTools(configRef.current.llmTools)
         log(ctx, `LLM tools ${configRef.current.llmTools ? 'enabled' : 'disabled'} from settings`)
+        changed = true
+      }
+      if (has(body, 'language')) {
+        if (typeof body.language !== 'string' || !SUPPORTED_LANGUAGES.includes(body.language)) {
+          throw userError('language must be one of auto, zh-CN, zh-TW, en', 400, 'CONFIG_INVALID')
+        }
+        configRef.current = { ...configRef.current, language: body.language }
+        persistConfigFile()
         changed = true
       }
       if (has(body, 'remind')) {

@@ -1132,6 +1132,52 @@ check('切回 standalone 立即关闭同步端口释放资源',
   && Boolean(closedErr),
   JSON.stringify([backStandalone.body?.data?.syncStatus, String(closedErr)]))
 
+// ---------------------------------------------------------------- 多语言配置 & 粘贴解析
+
+const initLangState = await callRoute('/state', 'GET')
+check('默认语言配置为 auto（跟随 DSH）',
+  initLangState.body?.data?.config?.language === 'auto',
+  JSON.stringify(initLangState.body?.data?.config?.language))
+
+const setTwRes = await callRoute('/config', 'POST', { language: 'zh-TW' })
+const persistedLang = JSON.parse(readFileSync(join(HOME, 'dsh-todo', 'config.json'), 'utf8')).language
+check('语言配置支持切换为 zh-TW 并持久化落盘',
+  setTwRes.status === 200
+  && setTwRes.body?.data?.language === 'zh-TW'
+  && persistedLang === 'zh-TW',
+  JSON.stringify([setTwRes.status, setTwRes.body?.data?.language, persistedLang]))
+
+const setEnRes = await callRoute('/config', 'POST', { language: 'en' })
+const badLangRes = await callRoute('/config', 'POST', { language: 'fr' })
+check('语言配置支持 en 并拒绝非法语言值（400 CONFIG_INVALID）',
+  setEnRes.status === 200
+  && setEnRes.body?.data?.language === 'en'
+  && badLangRes.status === 400
+  && badLangRes.body?.code === 'CONFIG_INVALID',
+  JSON.stringify([setEnRes.status, badLangRes.status, badLangRes.body]))
+
+const clientSource = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const dictMatch = /const DICT = (\{[\s\S]*?\n    \})\n\n    const CSS/.exec(clientSource)
+const parsedDict = dictMatch ? (new Function(`return (${dictMatch[1]})`))() : null
+const zhKeys = parsedDict ? Object.keys(parsedDict.zh || {}).sort().join(',') : ''
+const twKeys = parsedDict ? Object.keys(parsedDict['zh-TW'] || {}).sort().join(',') : ''
+const enKeys = parsedDict ? Object.keys(parsedDict.en || {}).sort().join(',') : ''
+check('client.js 简中/繁中/英文词典键集合完全一致',
+  Boolean(parsedDict) && zhKeys.length > 0 && zhKeys === twKeys && zhKeys === enKeys,
+  `zh=${Object.keys(parsedDict?.zh || {}).length} tw=${Object.keys(parsedDict?.['zh-TW'] || {}).length} en=${Object.keys(parsedDict?.en || {}).length}`)
+
+const parseFnMatch = /function parsePastedNote\(raw\) \{[\s\S]*?\n      \}/.exec(clientSource)
+const parsePastedNote = parseFnMatch ? (new Function(`${parseFnMatch[0]}; return parsePastedNote;`))() : null
+const mdPaste = parsePastedNote('# 这是标题\n###\n-\n.......')
+const mdNoSpace = parsePastedNote('#无空格标题\n正文行 1\n正文行 2')
+const plainPaste = parsePastedNote('普通标题\n正文内容')
+check('粘贴为便签精确识别 Markdown # 标题行，并将下方全部内容识别为正文',
+  mdPaste && mdPaste.title === '这是标题' && mdPaste.note === '###\n-\n.......'
+  && mdNoSpace && mdNoSpace.title === '无空格标题' && mdNoSpace.note === '正文行 1\n正文行 2'
+  && plainPaste && plainPaste.title === '普通标题' && plainPaste.note === '正文内容'
+  && parsePastedNote('   \n  ') === null,
+  JSON.stringify([mdPaste, mdNoSpace, plainPaste]))
+
 rmSync(HOME, { recursive: true, force: true })
 
 const failed = results.filter((result) => !result.ok)

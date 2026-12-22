@@ -47,6 +47,7 @@ window.__ModuleLoader__.load({
 
     const DICT = {
       zh: {
+        __lang: 'zh-CN',
         nav: '便签墙',
         guideDesc: '自由摆放的暖色便签 TODO 墙，点开在右栏查看与编辑。',
         dblEdit: '双击编辑',
@@ -237,6 +238,7 @@ window.__ModuleLoader__.load({
         syncServerUrl: '服务端地址',
         syncServerUrlPh: '例如 192.168.1.10 或 http://192.168.1.10:17895（不填端口默认 17895）',
         syncTokenPh: '粘贴服务端生成的 dsw_sync_... 密钥',
+        syncTokenAutoPh: '(保存后自动生成)',
         syncReadOnly: '客户端仅只读（禁止从本机修改服务端便签）',
         syncAllowClientAutoRun: '允许本机也自动执行循环卡（默认仅服务端执行，防多机重复跑）',
         syncTest: '测试连接',
@@ -438,8 +440,428 @@ window.__ModuleLoader__.load({
         attachmentCount: '{n} 个附件',
         pendingCount: '{n} 张待完成',
         loading: '正在载入便签…',
+        langTitle: '界面语言',
+        langDesc: '切换便签墙界面显示语言；默认跟随 DSH 宿主语言设置。',
+        langAuto: '跟随 DSH',
+        langZhCN: '简体中文',
+        langZhTW: '繁體中文',
+        langEn: 'English',
+        dtPlaceholder: '选择日期与时间',
+        dtTime: '时间',
+        dtNow: '此刻',
+        dtDone: '确定',
+        dtPrevMonth: '上个月',
+        dtNextMonth: '下个月',
+      },
+      'zh-TW': {
+        __lang: 'zh-TW',
+        nav: '便籤牆',
+        guideDesc: '自由擺放的暖色便籤 TODO 牆，點開在右欄檢視與編輯。',
+        dblEdit: '雙擊編輯',
+        emptyBodyHint: '雙擊新增內文…',
+        openAttachment: '用系統預設程式開啟',
+        trash: '回收桶',
+        trashTitle: '回收桶',
+        trashEmpty: '回收桶是空的。',
+        restore: '還原',
+        emptyTrash: '清空回收桶',
+        undo: '復原',
+        backupTitle: '備份與還原',
+        backupDesc: '匯出整面牆為 JSON 備份；匯入時合併只補新 id，取代會覆蓋整牆（需確認）。',
+        exportWall: '匯出 JSON',
+        importWall: '匯入 JSON',
+        importMode: '匯入方式',
+        importMerge: '合併（只補新 id）',
+        importReplace: '取代整牆',
+        importConfirm: '取代會覆蓋目前整面牆，確定繼續？',
+        importBadFile: '檔案不是有效的備份 JSON。',
+        exported: '已匯出備份檔案。',
+        imported: '匯入完成：新增 {added}，略過 {skipped}。',
+        ctxOpen: '展開編輯',
+        ctxEditTitle: '編輯標題',
+        ctxEditBody: '編輯內文',
+        ctxStatus: '狀態',
+        ctxColor: '紙色',
+        ctxWorkspace: '關聯工作區',
+        ctxSession: '關聯會話',
+        ctxSubtask: '子任務',
+        ctxOpenParent: '檢視父任務',
+        ctxDetachParent: '解除父子關係',
+        ctxAttachParent: '掛載到父便籤',
+        ctxLinkCurrentSession: '綁定目前會話',
+        ctxJumpSession: '跳轉到關聯會話 ↗',
+        ctxFilterSession: '只看此會話的便籤',
+        ctxQuickRun: '快速執行',
+        ctxToComposer: '傳送到輸入框',
+        ctxRunSession: '交給目前會話執行',
+        ctxRunLinkedSession: '交給對應會話執行',
+        ctxRunLinkedUnset: '此便籤尚未關聯會話',
+        ctxUnlink: '不關聯',
+        ctxCopyTitle: '複製標題',
+        ctxCopyBody: '複製內文',
+        ctxDelete: '刪除',
+        ctxCollapse: '收合',
+        bubblePending: '{n} 個待完成',
+        bubbleView: '檢視',
+        dueSoon: '{n} 個便籤 {lead} 內到期',
+        dueOverdue: '{n} 個便籤已到期',
+        dueBoth: '{o} 個已到期 · {s} 個 {lead} 內到期',
+        draftCancelled: '未做任何修改，已取消該空白便籤。',
+        blankNew: '新增便籤',
+        blankPaste: '貼上為便籤',
+        blankArrange: '整理牆面',
+        stackGroup: '組合',
+        stackScatter: '零散',
+        stackGroupTip: '依標籤鍵 / 鍵值疊成牌堆（無標籤單獨一堆），卡面滾輪或 ←/→ 切換',
+        stackScatterTip: '恢復自由擺放',
+        pileTip: '卡面滾輪或 ←/→ 切換下一張',
+        more: '更多',
+        undoDone: '已復原上一步操作。',
+        ctxArchive: '封存',
+        ctxStopRecurrence: '終止執行',
+        recurStopped: '已終止該循環卡片執行。',
+        ctxDuplicate: '複製便籤',
+        childLag: '子任務進度領先於主任務狀態：主任務不會自動跟隨子任務完成，請視需要手動推進。',
+        childChip: '子 {done}/{n}',
+        pinTip: '包含 {n} 個子任務 · 點擊依序檢視',
+        childrenField: '子任務',
+        addSubtask: '新增子任務',
+        subtaskPh: '新子任務標題，Enter 新增',
+        mountSubtask: '或掛載已有便籤為子任務…',
+        detachSubtask: '解綁',
+        detachSubtaskTip: '解除父子關係（子便籤回到牆面）',
+        parentBack: '父任務：{title}',
+        parentMark: '父卡',
+        tourTitle: '子任務 {i}/{n} · 父：{parent}',
+        tourPrev: '↑ 上一個',
+        tourNext: '↓ 下一個',
+        labelsField: '標籤 K/V',
+        labelKeyPh: '鍵',
+        labelValuePh: '值',
+        labelRemove: '刪',
+        labelAdd: '加一行',
+        groupBy: '分組依據',
+        noLabel: '無標籤',
+        labelSettings: '標籤設定',
+        labelSettingsDesc: '註冊標籤鍵與可選值：編輯便籤標籤時提供候選下拉，分組與查詢介面（label: 語法 / todo_list label / todo_labels）共用這套註冊表。',
+        labelDefsValues: '可選值（逗號分隔）',
+        labelDefsAdd: '加標籤鍵',
+        labelSaved: '標籤設定已儲存。',
+        bulkLabels: '批次標籤',
+        bulkLabelApply: '設為該標籤',
+        bulkLabelClear: '清空標籤',
+        labelsHint: '可從 ⋯ 建立預設鍵值對',
+        groupByKey: '僅依鍵',
+        groupByKeyValue: '依鍵值',
+        ctxPostpone1: '延期 1 天',
+        ctxPostpone7: '延期 1 週',
+        duplicated: '已複製：{title}',
+        postponed: '已延期 {n} 天。',
+        ctxUnarchive: '取消封存',
+        bulkArchive: '封存',
+        bulkUnarchive: '取消封存',
+        bulkArchived: '已處理 {n} 張封存操作。',
+        archiveViewTip: '檢視封存區',
+        archiveBackTip: '回到活躍牆',
+        archivePath: '{from} → 封存',
+        pasteEmpty: '剪貼簿為空。',
+        pasteFail: '無法讀取剪貼簿。',
+        viewWall: '牆',
+        viewList: '列表',
+        menuViewWall: '牆檢視',
+        menuViewList: '列表檢視',
+        menuViewSchedule: '排程檢視',
+        menuLayoutScatter: '零散排布',
+        menuLayoutKey: '組合（僅依鍵）',
+        menuLayoutKv: '組合（依鍵值）',
+        schedOverdue: '已逾期',
+        schedToday: '今日',
+        schedWeek: '本週',
+        schedLater: '之後',
+        schedUnscheduled: '無排程',
+        schedSetToday: '設為今日',
+        schedEmpty: '暫無便籤',
+        zoomIn: '放大畫布',
+        zoomOut: '縮小畫布',
+        zoomReset: '重設縮放為 100%',
+        pinNote: '置頂',
+        unpinNote: '取消置頂',
+        pinnedBadge: '已置頂',
+        depsField: '前置依賴',
+        depAddPh: '新增前置依賴便籤…',
+        depRemove: '移除依賴',
+        depBlockedChip: '待前置 {n}',
+        ctxDeps: '前置依賴',
+        ctxRunNewSession: '新建會話執行',
+        ctxRunExecSpace: '依週期執行空間執行',
+        sentToNewSession: '已新建會話並傳送執行。',
+        newSessionFail: '目前 DSH 版本不支援新建會話。',
+        recurField: '週期重複',
+        recurCronPh: '分 時 日 月 週，如 0 9 * * 1-5',
+        recurNext: '開始 {when}',
+        recurNoEnd: '無到期日',
+        recurEndAt: '截止 {when}',
+        recurEnded: '已結束',
+        recurTimeHint: '「開始」為下次執行時間，「結束」為循環截止時間（留空表示無限循環）',
+        recurCronInvalid: '需為 5 段 Crontab（分 時 日 月 週）',
+        recurExecSpace: '執行空間',
+        recurExecCurrent: '目前 session',
+        recurExecNew: '新建 session',
+        recurExecCurrentHint: '使用本卡關聯會話：{name}',
+        recurExecCurrentUnset: '未設關聯會話時回退活躍會話',
+        recurExecNewHint: '每次執行在關聯工作區新建獨立 session',
+        recurAutoRun: '自動執行',
+        recurAutoRunHint: '到點自動依執行空間派發執行並推進下次時間',
+        recurRunNow: '立即執行',
+        recurCornerAuto: 'Ⓐ',
+        recurCornerLoop: '↻',
+        recurCornerEnded: 'Ⓓ',
+        recurPromptHead: '請執行以下【週期循環任務】（Crontab: {cron}，執行空間: {space}）：',
+        recurShortCurrent: '卡會話',
+        recurShortNew: '新會話',
+        recurAdvanced: '週期便籤已推進到下次（{when}）。',
+        recurAutoFired: '週期便籤「{title}」已自動觸發執行。',
+        recurRunningPrefix: '正在執行循環任務',
+        recurRunningLink: '檢視會話',
+        recurRunningTip: '點擊跳轉到正在執行「{title}」的會話：{name}',
+        recurFallbackNewSession: '原會話不存在，已降級新建會話執行並自動綁定（後續將在該會話中繼續執行）。',
+        syncRemoteTag: '伺服端',
+        syncTitle: '執行模式（多機同步）',
+        syncDialogTitle: '執行模式',
+        syncDesc: '一台 DSH 設為伺服端並開放獨立同步連接埠，其他機器設為用戶端填位址和金鑰即可即時同步全部便籤（僅同步便籤資料，不暴露本機檔案/開啟程式介面）。',
+        syncRoleStandalone: '單機',
+        syncRoleServer: '伺服端',
+        syncRoleClient: '用戶端',
+        syncBadgeStandalone: '單機模式',
+        syncBadgeServerErr: '伺服端 異常',
+        syncHost: '監聽位址',
+        syncPort: '同步連接埠',
+        syncToken: '同步金鑰 (Token)',
+        syncTokenCopy: '複製',
+        syncTokenCopied: '已複製到剪貼簿。',
+        syncTokenRegen: '重設金鑰',
+        syncTokenRegened: '已產生新同步金鑰，請同步更新用戶端設定。',
+        syncLanUrls: '本機區域網路位址（用戶端填入此位址）',
+        syncServerUrl: '伺服端位址',
+        syncServerUrlPh: '例如 192.168.1.10 或 http://192.168.1.10:17895（不填連接埠預設 17895）',
+        syncTokenPh: '貼上伺服端產生的 dsw_sync_... 金鑰',
+        syncTokenAutoPh: '(儲存後自動產生)',
+        syncReadOnly: '用戶端僅唯讀（禁止從本機修改伺服端便籤）',
+        syncAllowClientAutoRun: '允許本機也自動執行循環卡（預設僅伺服端執行，防多機重複跑）',
+        syncTest: '測試連線',
+        syncTestOk: '連線成功（{ms}ms，伺服端共 {n} 張便籤）。',
+        syncSave: '儲存並套用',
+        syncPullNow: '立即同步',
+        syncPulled: '已從伺服端拉取最新便籤（共 {n} 張）。',
+        syncUploadLocal: '合併上傳本機舊便籤（{n}）',
+        syncUploaded: '已合併上傳：新增 {added}，略過 {skipped}。',
+        syncStatusListening: '服務執行中 · 連接埠 {port} · 已連 {n} 台用戶端',
+        syncStatusConnected: '已連線伺服端 · 上次同步 {when}',
+        syncStatusOffline: '未連線伺服端（目前顯示本機快取，自動重連中…）',
+        syncBadgeServer: '伺服端 :{port} ({n})',
+        syncBadgeClientOn: '已同步',
+        syncBadgeClientOff: '同步離線',
+        errSyncReadOnly: '目前用戶端處於唯讀同步模式，無法修改便籤。',
+        errSyncOffline: '無法連線同步伺服端，請檢查伺服端是否在線或網路連通性。',
+        errSyncAuth: '同步金鑰無效，請核對伺服端 Token。',
+        errSyncUrl: '伺服端位址格式不正確（需以 http:// 或 https:// 開頭）。',
+        errSyncToken: '請填寫同步金鑰 (Token)。',
+        errSyncRateLimit: '驗證失敗次數過多，請 1 分鐘後重試。',
+        errDepCycle: '前置依賴不能形成循環。',
+        errRecurrence: 'Crontab 表示式無效（需 5 段：分 時 日 月 週）。',
+        viewToggle: '檢視切換',
+        archive: '封存',
+        selectAll: '全選',
+        selectedN: '已選 {n}',
+        bulkStatus: '批次狀態',
+        bulkColor: '批次紙色',
+        bulkWorkspace: '批次工作區',
+        bulkDelete: '刪除所選',
+        bulkDone: '批次更新 {n} 張',
+        bulkDeleted: '已刪除 {n} 張',
+        clearSelect: '清除選取',
+        listTitle: '標題',
+        listStatus: '狀態',
+        listWorkspace: '工作區',
+        listEnd: '結束',
+        listActions: '操作',
+        searchHint: '搜尋（支援 status: / workspace: / session: / label:）',
+        searchTip: 'status: / workspace: / session: / label:鍵=值\nlabel:鍵=平台/ → 前綴比對\n其餘文字搜標題/內文/標籤',
+        remindTitle: '到期提醒',
+        remindDesc: '對設了預計結束且仍待完成的便籤，在臨近 / 到期時彈出懸浮提醒。',
+        remindEnabled: '啟用提醒',
+        remindLead: '提前量',
+        remindSoon: '臨近氣泡時長(分)',
+        remindOverdue: '到期氣泡時長(分)',
+        remindRe: '重複提醒間隔(時)',
+        remindCheck: '複檢間隔(分)',
+        exportMd: '匯出 MD',
+        exportCsv: '匯出 CSV',
+        exportedMd: '已匯出 Markdown。',
+        exportedCsv: '已匯出 CSV。',
+        preview: '預覽',
+        previewTitle: '附件預覽',
+        previewLoad: '載入中…',
+        previewFail: '無法載入附件。',
+        dropStatus: '已移到 {status}',
+        kbdHint: '快捷鍵：n 新增 · Delete 刪除 · r 整理',
+        collapse: '收合',
+        quickHint: '雙擊標題/內文編輯 · 點空白收合',
+        title: '便籤牆',
+        subtitle: '一張一張貼上去。狀態只是便籤裡的一個欄位。',
+        arrange: '整理',
+        filterAll: '全部',
+        filterRecurring: '循環',
+        listGroupRecurring: '循環任務',
+        search: '搜尋標題或內文',
+        allWorkspaces: '全部工作區',
+        unlinked: '不關聯工作區',
+        removedWorkspace: '工作區已移除',
+        wallHint: '雙擊新增/編輯 · 拖曳移動',
+        wallEmpty: '牆上還沒有便籤',
+        wallEmptyHint: '在畫布上雙擊新增一張',
+        noMatch: '沒有符合的便籤',
+        noMatchHint: '換個關鍵字或狀態看看',
+        statusPlanned: '規劃中',
+        statusActive: '進行中',
+        statusDone: '已完成',
+        statusCancelled: '已撤銷',
+        statusShortPlanned: '規劃',
+        statusShortActive: '進行',
+        statusShortDone: '完成',
+        statusShortCancelled: '撤銷',
+        titleField: '標題',
+        titlePlaceholder: '標題',
+        noteField: '內文',
+        bodyPlaceholder: '寫點什麼…',
+        statusField: '狀態',
+        paperColor: '紙色',
+        planStartField: '開始',
+        planEndField: '結束',
+        workspaceField: '關聯工作區',
+        workspaceOnly: '本工作區',
+        workspaceOnlyTip: '只看目前工作區「{name}」的便籤',
+        workspaceAllTip: '恢復顯示全部工作區的便籤',
+        sessionField: '關聯會話',
+        sessionUnlinked: '不關聯會話',
+        sessionCurrentTag: '目前',
+        sessionBindCurrent: '綁定目前會話',
+        sessionOpen: '開啟會話 ↗',
+        sessionOnly: '本會話',
+        sessionOnlyTip: '只看關聯到目前會話的便籤',
+        sessionAllTip: '恢復顯示全部會話的便籤',
+        sessionJumpTip: '點擊跳轉到關聯會話：{name}',
+        sessionJumpFail: '目前宿主環境不支援直接切換會話，已複製會話 ID。',
+        sessionNotFound: '目前沒有活躍的會話。',
+        toComposer: '填入輸入框',
+        runInSession: '交給目前會話',
+        sentToComposer: '已填入目前會話輸入框。',
+        sentToComposerCopied: '目前 DSH 版本不支援直填輸入框，已複製到剪貼簿。',
+        sentToSession: '已傳送給目前會話執行。',
+        sentToLinkedSession: '已傳送給對應會話（{name}）執行。',
+        sendFailed: '傳送到會話失敗，請稍後重試。',
+        handoffPromptHead: '請處理以下便籤任務：',
+        handoffStatusLabel: '狀態',
+        handoffWorkspaceLabel: '工作區',
+        handoffTimeLabel: '時間',
+        handoffLabelsLabel: '標籤',
+        handoffSubtasksLabel: '子任務',
+        handoffAttachmentsLabel: '附件',
+        liveOn: 'SSE 即時推送已連線',
+        liveOff: 'SSE 未連線，輪詢同步中',
+        liveLabel: 'SSE',
+        agentUpdated: 'Agent 已同步更新便籤牆。',
+        attachmentsField: '文件附件',
+        attachmentPlaceholder: '貼上路徑或連結，Enter 新增',
+        addAttachment: '新增附件',
+        pickLocalFile: '選擇本機檔案',
+        pickingFile: '正在選擇…',
+        attachmentHint: '可留空；可選擇本機檔案，或貼上路徑/連結後按 Enter。',
+        missingFile: '檔案不存在',
+        moreFields: '更多欄位（依賴、工作區、會話、附件）',
+        startsAt: '開始',
+        endsAt: '截止',
+        timeInvalidShort: '時間異常',
+        noStatus: '未設定',
+        plainNote: '普通便籤',
+        edit: '編輯',
+        save: '儲存',
+        saving: '儲存中…',
+        cancel: '取消',
+        close: '關閉',
+        remove: '移除',
+        delete: '刪除',
+        deleteAgain: '再點一次確認刪除',
+        deleting: '刪除中…',
+        titleRequired: '標題或內文不能都為空',
+        timeWarning: '預計結束早於計畫開始',
+        timeOptionalHint: '只填開始也可以，結束留空表示還沒定',
+        addEnd: '+ 新增結束時間',
+        addRecur: '+ 設定週期 (Crontab)',
+        clearTime: '清除',
+        colorCream: '米黃',
+        colorLemon: '檸檬',
+        colorMint: '薄荷',
+        colorSky: '天空',
+        colorRose: '櫻花',
+        colorLilac: '丁香',
+        colorPeach: '桃',
+        colorKraft: '牛皮',
+        colorGray: '灰',
+        colorTea: '茶',
+        colorFog: '霧',
+        settings: '設定',
+        settingsTitle: '便籤牆設定',
+        llmTitle: '允許 LLM 讀取和改寫任務',
+        llmOn: '已開啟',
+        llmOff: '已關閉（預設）',
+        llmHelp: '開啟後，直接常駐輕量的 todo_create（建普通卡/循環卡 1 步完成，極省 Token）與按需入口 todo_load_tools；需要查/改/刪/整理等操作時呼叫一次入口即可載入其餘 17 個牆工具。關閉時全部撤銷，模型無法呼叫。',
+        llmToolsLabel: '直連 todo_create + 按需載入其餘 17 個工具',
+        toolLoader: 'todo_load_tools（按需載入入口）',
+        dataFile: '任務資料',
+        configFile: '設定檔案',
+        llmBadgeOn: 'LLM 工具已開啟',
+        llmBadgeOff: 'LLM 工具預設關閉',
+        llmLabel: 'LLM',
+        errorTitle: '便籤牆資料介面無法使用',
+        errorHint: '面板經 Web GUI 的 HTTP 介面讀寫便籤。請確認在 Web GUI 中開啟且已登入，然後重試。',
+        authError: '登入狀態已失效，請重新登入後再試。',
+        retry: '重試',
+        requestFailed: '請求失敗，請稍後重試。',
+        errNotFound: '這張便籤已經被刪除，重新整理後再試。',
+        errStatus: '狀態只能是規劃中、進行中、已完成、已撤銷。',
+        errTime: '時間格式不正確，請重新選擇。',
+        errAttachments: '每張便籤最多 20 個附件。',
+        errAttachmentInvalid: '附件路徑或連結無效。',
+        errWallFull: '便籤數量已達上限。',
+        errConfig: '設定值無效。',
+        errParentCycle: '不能形成循環父子關係。',
+        errInvalid: '輸入不合法，請檢查內文與各欄位。',
+        created: '已貼上一張便籤',
+        saved: '已儲存',
+        removed: '已刪除',
+        configSaved: '設定已更新',
+        discardAsk: '還有未儲存的修改，確定放棄？',
+        discardDiscard: '放棄修改',
+        discardKeep: '繼續編輯',
+        attachmentCount: '{n} 個附件',
+        pendingCount: '{n} 張待完成',
+        loading: '正在載入便籤…',
+        langTitle: '介面語言',
+        langDesc: '切換便籤牆介面顯示語言；預設跟隨 DSH 宿主語言設定。',
+        langAuto: '跟隨 DSH',
+        langZhCN: '簡體中文',
+        langZhTW: '繁體中文',
+        langEn: 'English',
+        dtPlaceholder: '選擇日期與時間',
+        dtTime: '時間',
+        dtNow: '此刻',
+        dtDone: '確定',
+        dtPrevMonth: '上個月',
+        dtNextMonth: '下個月',
       },
       en: {
+        __lang: 'en',
         nav: 'Sticky wall',
         guideDesc: 'A warm sticky-note TODO wall you can arrange freely; opens in the right sidebar.',
         dblEdit: 'Double-click to edit',
@@ -630,6 +1052,7 @@ window.__ModuleLoader__.load({
         syncServerUrl: 'Server URL',
         syncServerUrlPh: 'e.g. 192.168.1.10 or http://192.168.1.10:17895 (defaults to :17895)',
         syncTokenPh: 'Paste dsw_sync_... token from Server',
+        syncTokenAutoPh: '(auto-generated on save)',
         syncReadOnly: 'Read-only client (block writes from this machine)',
         syncAllowClientAutoRun: 'Also auto-run recurring cards here (off by default to prevent duplicate runs)',
         syncTest: 'Test',
@@ -831,6 +1254,18 @@ window.__ModuleLoader__.load({
         attachmentCount: '{n} attachment(s)',
         pendingCount: '{n} pending',
         loading: 'Loading notes…',
+        langTitle: 'Language',
+        langDesc: 'Choose the display language for Sticky Wall; defaults to following DSH.',
+        langAuto: 'Follow DSH',
+        langZhCN: '简体中文',
+        langZhTW: '繁體中文',
+        langEn: 'English',
+        dtPlaceholder: 'Select date & time',
+        dtTime: 'Time',
+        dtNow: 'Now',
+        dtDone: 'Done',
+        dtPrevMonth: 'Previous month',
+        dtNextMonth: 'Next month',
       },
     }
 
@@ -1032,8 +1467,8 @@ window.__ModuleLoader__.load({
       .todo-editor input.title{width:100%;border:0;border-bottom:1px dashed rgba(120,100,60,.3);background:transparent;padding:2px 30px 5px 0;font:inherit;font-size:17px;font-weight:650;color:var(--todo-ink);outline:none}
       .todo-editor input.title:focus{border-bottom-color:var(--todo-ink-soft);box-shadow:0 1px 0 0 var(--todo-ink-soft)}
       .todo-editor input.title::placeholder,.todo-editor textarea::placeholder{color:var(--todo-ink-faint);font-weight:400}
-      .todo-editor textarea{width:100%;min-height:64px;max-height:240px;resize:none;border:0;background:transparent;padding:2px 0;font:inherit;font-size:13px;line-height:1.6;color:var(--todo-ink-soft);outline:none;overflow-y:auto}
-      .todo-editor textarea:focus{box-shadow:0 0 0 2px rgba(93,86,72,.16);border-radius:6px}
+      .todo-editor textarea{box-sizing:border-box;width:100%;min-height:64px;max-height:240px;resize:none;border:1px solid transparent;border-radius:6px;background:transparent;padding:4px 6px;font:inherit;font-size:13px;line-height:1.6;color:var(--todo-ink-soft);outline:none;overflow-y:auto}
+      .todo-editor textarea:focus{border-color:rgba(93,86,72,.3);background:rgba(120,100,60,.04);box-shadow:inset 0 0 0 1px rgba(93,86,72,.1)}
       .todo-editor-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
       .todo-editor-row .label{font-size:11px;color:var(--todo-ink-faint);white-space:nowrap}
       .todo-palette{display:flex;align-items:center;gap:5px;padding:3px 4px;flex-wrap:wrap}
@@ -1046,6 +1481,40 @@ window.__ModuleLoader__.load({
       .todo-field input,.todo-field select{box-sizing:border-box;width:100%;height:30px;padding:0 7px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;outline:none;min-width:0;color-scheme:light}
       .todo-field input:focus,.todo-field select:focus{border-color:var(--todo-ink-soft);box-shadow:0 0 0 2px rgba(93,86,72,.16)}
       .todo-field input::-webkit-calendar-picker-indicator{opacity:.8;cursor:pointer}
+      .todo-dt{position:relative;width:100%}
+      .todo-dt-btn{box-sizing:border-box;width:100%;height:30px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid rgba(120,100,60,.3);border-radius:7px;background:rgba(120,100,60,.07);color:var(--todo-ink);font:inherit;font-size:12px;cursor:pointer;text-align:left;transition:border-color .12s ease,background .12s ease}
+      .todo-dt-btn:hover{border-color:rgba(120,100,60,.5);background:rgba(120,100,60,.11)}
+      .todo-dt-btn:focus-visible{outline:none;border-color:var(--todo-ink-soft);box-shadow:0 0 0 2px rgba(93,86,72,.16)}
+      .todo-dt-btn .ph{color:var(--todo-ink-faint);opacity:.85}
+      .todo-dt-btn .val{font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .todo-dt-btn .ico{flex:none;display:inline-flex;align-items:center;gap:4px;color:var(--todo-ink-soft)}
+      .todo-dt-x{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;font-size:13px;line-height:1;color:var(--todo-ink-faint)}
+      .todo-dt-x:hover{background:rgba(120,100,60,.16);color:var(--todo-ink)}
+      .todo-dt-pop{position:fixed;z-index:10050;box-sizing:border-box;padding:10px;border-radius:10px;background:color-mix(in srgb, var(--todo-paper, #fdf6d9) 78%, #ffffff);border:1px solid rgba(120,100,60,.32);box-shadow:0 8px 22px rgba(43,39,31,.18),0 2px 6px rgba(43,39,31,.08);color:var(--todo-ink, #2b271f);font-family:inherit;line-height:1.5;display:flex;flex-direction:column;gap:8px;user-select:none}
+      .todo-dt-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+      .todo-dt-month{font-size:12.5px;font-weight:600;color:var(--todo-ink);letter-spacing:.01em}
+      .todo-dt-nav{display:inline-flex;gap:3px}
+      .todo-dt-nav button{width:24px;height:24px;padding:0;border:1px solid rgba(120,100,60,.22);border-radius:6px;background:rgba(120,100,60,.06);color:var(--todo-ink-soft);font-size:13px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+      .todo-dt-nav button:hover{background:rgba(120,100,60,.15);color:var(--todo-ink)}
+      .todo-dt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+      .todo-dt-wd{font-size:10.5px;color:var(--todo-ink-faint);padding:2px 0;font-weight:500}
+      .todo-dt-day{height:26px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--todo-ink);font:inherit;font-size:11.5px;font-variant-numeric:tabular-nums;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+      .todo-dt-day:hover{background:rgba(120,100,60,.14)}
+      .todo-dt-day.out{color:var(--todo-ink-faint);opacity:.45}
+      .todo-dt-day.today{border-color:rgba(120,100,60,.48);font-weight:600}
+      .todo-dt-day.sel{background:var(--todo-ink);color:#fdf6d9;font-weight:600;border-color:var(--todo-ink)}
+      .todo-dt-day.sel:hover{background:var(--todo-ink-soft)}
+      .todo-dt-time{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:7px;border-top:1px solid rgba(120,100,60,.18)}
+      .todo-dt-time > span{font-size:11px;color:var(--todo-ink-faint)}
+      .todo-dt-hm{display:inline-flex;align-items:center;gap:4px}
+      .todo-dt-hm select{width:54px !important;height:26px !important;padding:0 5px !important;border:1px solid rgba(120,100,60,.28) !important;border-radius:6px !important;background:rgba(120,100,60,.08) !important;color:var(--todo-ink) !important;font-size:12px !important;font-variant-numeric:tabular-nums;cursor:pointer}
+      .todo-dt-hm .sep{font-weight:600;color:var(--todo-ink-soft);font-size:12px}
+      .todo-dt-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid rgba(120,100,60,.18)}
+      .todo-dt-foot-r{display:inline-flex;align-items:center;gap:5px}
+      .todo-dt-act{height:24px;padding:0 8px;border:1px solid rgba(120,100,60,.24);border-radius:6px;background:rgba(120,100,60,.06);color:var(--todo-ink-soft);font:inherit;font-size:11.5px;cursor:pointer}
+      .todo-dt-act:hover{background:rgba(120,100,60,.15);color:var(--todo-ink)}
+      .todo-dt-act.primary{background:var(--todo-ink);border-color:var(--todo-ink);color:#fdf6d9;font-weight:500}
+      .todo-dt-act.primary:hover{background:var(--todo-ink-soft);border-color:var(--todo-ink-soft)}
       .todo-field-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
       .todo-field-head > span{font-size:11px;color:var(--todo-ink-faint)}
       .todo-time-clear{padding:4px 6px;min-height:24px;border:0;background:none;font-size:11px;line-height:16px;color:var(--todo-ink-faint);cursor:pointer}
@@ -1152,7 +1621,7 @@ window.__ModuleLoader__.load({
       .todo-tool-pills code{padding:2px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
       .todo-remind-grid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary)}
       .todo-remind-grid input,.todo-remind-grid select{box-sizing:border-box;width:100%;height:28px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
-      .todo-sync-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2)}
+      .todo-sync-seg{display:inline-flex;align-self:flex-start;width:fit-content;gap:2px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2)}
       .todo-sync-seg button{border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
       .todo-sync-seg button[aria-pressed="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}
       .todo-sync-grid{display:grid;grid-template-columns:1fr 110px;gap:8px}
@@ -1883,11 +2352,13 @@ window.__ModuleLoader__.load({
       return ''
     }
 
-    /** 把常见 5 段 Crontab 翻译为自然语言循环说明（中/英）。 */
+    /** 把常见 5 段 Crontab 翻译为自然语言循环说明（简中 / 繁中 / 英）。 */
     function describeCron(expr, t) {
       const parsed = parseCron(expr)
       if (!parsed) return ''
-      const isEn = t('recurField') === 'Recurrence'
+      const lang = t('__lang')
+      const isEn = lang === 'en'
+      const isTw = lang === 'zh-TW'
       const [minS, hourS, domS, monS, dowS] = parsed.normalized.split(' ')
       const isNum = (s) => /^\d+$/.test(s)
       const isStep = (s) => /^\*\/(\d+)$/.test(s)
@@ -1897,55 +2368,61 @@ window.__ModuleLoader__.load({
 
       if (allDays) {
         if ((minS === '*' || minS === '*/1') && (hourS === '*' || hourS === '*/1')) {
-          return isEn ? 'Every minute' : '每分钟执行一次'
+          return isEn ? 'Every minute' : (isTw ? '每分鐘執行一次' : '每分钟执行一次')
         }
         if (isStep(minS) && (hourS === '*' || hourS === '*/1')) {
           const n = stepOf(minS)
-          return isEn ? `Every ${n} min` : `每 ${n} 分钟执行一次`
+          return isEn ? `Every ${n} min` : (isTw ? `每 ${n} 分鐘執行一次` : `每 ${n} 分钟执行一次`)
         }
         const rangeStepM = /^(\d+)(?:-\d+)?\/(\d+)$/.exec(minS)
         if (rangeStepM && (hourS === '*' || hourS === '*/1')) {
           const startM = Number(rangeStepM[1])
           const stepM = Number(rangeStepM[2])
-          return isEn ? `Every ${stepM} min from :${pad(startM)}` : `每 ${stepM} 分钟执行一次（:${pad(startM)} 起）`
+          return isEn
+            ? `Every ${stepM} min from :${pad(startM)}`
+            : (isTw ? `每 ${stepM} 分鐘執行一次（:${pad(startM)} 起）` : `每 ${stepM} 分钟执行一次（:${pad(startM)} 起）`)
         }
         if (minS === '0' && (hourS === '*' || hourS === '*/1')) {
-          return isEn ? 'Every hour' : '每小时执行一次'
+          return isEn ? 'Every hour' : (isTw ? '每小時執行一次' : '每小时执行一次')
         }
         if (isNum(minS) && (hourS === '*' || hourS === '*/1')) {
-          return isEn ? `Hourly at :${pad(Number(minS))}` : `每小时第 ${Number(minS)} 分执行`
+          return isEn ? `Hourly at :${pad(Number(minS))}` : (isTw ? `每小時第 ${Number(minS)} 分執行` : `每小时第 ${Number(minS)} 分执行`)
         }
         if (minS === '0' && isStep(hourS)) {
           const n = stepOf(hourS)
-          return isEn ? (n === 1 ? 'Every hour' : `Every ${n} hours`) : (n === 1 ? '每小时执行一次' : `每 ${n} 小时执行一次`)
+          return isEn
+            ? (n === 1 ? 'Every hour' : `Every ${n} hours`)
+            : (isTw
+              ? (n === 1 ? '每小時執行一次' : `每 ${n} 小時執行一次`)
+              : (n === 1 ? '每小时执行一次' : `每 ${n} 小时执行一次`))
         }
         if (isNum(minS) && isStep(hourS)) {
           const n = stepOf(hourS)
-          return isEn ? `Every ${n}h at :${pad(Number(minS))}` : `每 ${n} 小时第 ${Number(minS)} 分执行`
+          return isEn ? `Every ${n}h at :${pad(Number(minS))}` : (isTw ? `每 ${n} 小時第 ${Number(minS)} 分執行` : `每 ${n} 小时第 ${Number(minS)} 分执行`)
         }
         if (isNum(minS) && isNum(hourS)) {
-          return isEn ? `Daily at ${hm(hourS, minS)}` : `每天 ${hm(hourS, minS)} 执行`
+          return isEn ? `Daily at ${hm(hourS, minS)}` : (isTw ? `每天 ${hm(hourS, minS)} 執行` : `每天 ${hm(hourS, minS)} 执行`)
         }
       }
       if (isNum(minS) && isNum(hourS) && domS === '*' && monS === '*') {
-        if (dowS === '1-5') return isEn ? `Weekdays at ${hm(hourS, minS)}` : `工作日 ${hm(hourS, minS)} 执行`
-        if (dowS === '0,6' || dowS === '6,0' || dowS === '6-7') return isEn ? `Weekends at ${hm(hourS, minS)}` : `周末 ${hm(hourS, minS)} 执行`
+        if (dowS === '1-5') return isEn ? `Weekdays at ${hm(hourS, minS)}` : (isTw ? `工作日 ${hm(hourS, minS)} 執行` : `工作日 ${hm(hourS, minS)} 执行`)
+        if (dowS === '0,6' || dowS === '6,0' || dowS === '6-7') return isEn ? `Weekends at ${hm(hourS, minS)}` : (isTw ? `週末 ${hm(hourS, minS)} 執行` : `周末 ${hm(hourS, minS)} 执行`)
         const wZh = ['日', '一', '二', '三', '四', '五', '六']
         const wEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
         if (/^[0-7](,[0-7])*$/.test(dowS)) {
           const names = [...new Set(dowS.split(',').map((d) => Number(d) % 7))].map((d) => (isEn ? wEn[d] : wZh[d]))
           return isEn
             ? `Weekly (${names.join(', ')}) at ${hm(hourS, minS)}`
-            : `每周${names.join('、')} ${hm(hourS, minS)} 执行`
+            : (isTw ? `每週${names.join('、')} ${hm(hourS, minS)} 執行` : `每周${names.join('、')} ${hm(hourS, minS)} 执行`)
         }
       }
       if (isNum(minS) && isNum(hourS) && isNum(domS) && monS === '*' && dowS === '*') {
-        return isEn ? `Monthly on day ${Number(domS)} at ${hm(hourS, minS)}` : `每月 ${Number(domS)} 日 ${hm(hourS, minS)} 执行`
+        return isEn ? `Monthly on day ${Number(domS)} at ${hm(hourS, minS)}` : (isTw ? `每月 ${Number(domS)} 日 ${hm(hourS, minS)} 執行` : `每月 ${Number(domS)} 日 ${hm(hourS, minS)} 执行`)
       }
       if (isNum(minS) && isNum(hourS) && isNum(domS) && isNum(monS) && dowS === '*') {
-        return isEn ? `Yearly ${Number(monS)}/${Number(domS)} at ${hm(hourS, minS)}` : `每年 ${Number(monS)} 月 ${Number(domS)} 日 ${hm(hourS, minS)} 执行`
+        return isEn ? `Yearly ${Number(monS)}/${Number(domS)} at ${hm(hourS, minS)}` : (isTw ? `每年 ${Number(monS)} 月 ${Number(domS)} 日 ${hm(hourS, minS)} 執行` : `每年 ${Number(monS)} 月 ${Number(domS)} 日 ${hm(hourS, minS)} 执行`)
       }
-      return isEn ? `Cron (${parsed.normalized})` : `按 ${parsed.normalized} 循环执行`
+      return isEn ? `Cron (${parsed.normalized})` : (isTw ? `依 ${parsed.normalized} 循環執行` : `按 ${parsed.normalized} 循环执行`)
     }
 
     function isRecurrenceEnded(task) {
@@ -3630,6 +4107,250 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 原地编辑
 
+    /** 纸张主题自定义日期时间选择器：严格跟随插件多语言，替代原生 datetime-local。 */
+    function DateTimePicker({ value, onChange, t, ariaLabel, inputRef }) {
+      const [open, setOpen] = React.useState(false)
+      const [popPos, setPopPos] = React.useState(null)
+      const wrapRef = React.useRef(null)
+      const popRef = React.useRef(null)
+
+      const parseLocal = (str) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(str || '').trim())
+        if (!m) return null
+        return { y: Number(m[1]), mo: Number(m[2]) - 1, d: Number(m[3]), h: Number(m[4]), mi: Number(m[5]) }
+      }
+      const parsed = parseLocal(value)
+      const now = new Date()
+      const [viewYear, setViewYear] = React.useState(() => (parsed ? parsed.y : now.getFullYear()))
+      const [viewMonth, setViewMonth] = React.useState(() => (parsed ? parsed.mo : now.getMonth()))
+
+      const computePos = React.useCallback(() => {
+        const el = wrapRef.current
+        if (!el) return null
+        const rect = el.getBoundingClientRect()
+        const editorEl = el.closest('.todo-editor')
+        const cardRect = editorEl ? editorEl.getBoundingClientRect() : rect
+        const width = 276
+        const estH = 316
+        const gap = 8
+        let left
+        let top
+        if (cardRect.right + gap + width <= window.innerWidth - 8) {
+          left = cardRect.right + gap
+          top = Math.max(8, Math.min(rect.top, window.innerHeight - estH - 8))
+        } else if (cardRect.left - gap - width >= 8) {
+          left = cardRect.left - gap - width
+          top = Math.max(8, Math.min(rect.top, window.innerHeight - estH - 8))
+        } else {
+          left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+          const spaceBelow = window.innerHeight - rect.bottom
+          top = spaceBelow >= estH + 8 || spaceBelow >= rect.top
+            ? Math.min(window.innerHeight - estH - 8, rect.bottom + 4)
+            : Math.max(8, rect.top - estH - 4)
+        }
+        let paper = '#fdf6d9'
+        try {
+          const v = getComputedStyle(el).getPropertyValue('--todo-paper').trim()
+          if (v) paper = v
+        } catch { /* ignore */ }
+        return { top: Math.max(8, Math.round(top)), left: Math.round(left), width, paper }
+      }, [])
+
+      React.useEffect(() => {
+        if (!open) { setPopPos(null); return undefined }
+        const p = parseLocal(value)
+        if (p) {
+          setViewYear(p.y)
+          setViewMonth(p.mo)
+        } else {
+          const d = new Date()
+          setViewYear(d.getFullYear())
+          setViewMonth(d.getMonth())
+        }
+        setPopPos(computePos())
+        const sync = () => setPopPos(computePos())
+        window.addEventListener('resize', sync)
+        window.addEventListener('scroll', sync, true)
+        return () => {
+          window.removeEventListener('resize', sync)
+          window.removeEventListener('scroll', sync, true)
+        }
+      }, [open, value, computePos])
+
+      React.useEffect(() => {
+        if (!open) return undefined
+        const onDocDown = (event) => {
+          const inWrap = wrapRef.current && wrapRef.current.contains(event.target)
+          const inPop = popRef.current && popRef.current.contains(event.target)
+          if (!inWrap && !inPop) setOpen(false)
+        }
+        const onKey = (event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            setOpen(false)
+          }
+        }
+        document.addEventListener('pointerdown', onDocDown, true)
+        window.addEventListener('keydown', onKey, true)
+        return () => {
+          document.removeEventListener('pointerdown', onDocDown, true)
+          window.removeEventListener('keydown', onKey, true)
+        }
+      }, [open])
+
+      const emit = (y, mo, d, hh, mm) => {
+        onChange(`${y}-${pad(mo + 1)}-${pad(d)}T${pad(hh)}:${pad(mm)}`)
+      }
+
+      const shiftMonth = (delta) => {
+        const dt = new Date(viewYear, viewMonth + delta, 1)
+        setViewYear(dt.getFullYear())
+        setViewMonth(dt.getMonth())
+      }
+
+      const lang = t('__lang')
+      const isEn = lang === 'en'
+      const monthNamesEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      const monthLabel = isEn ? `${monthNamesEn[viewMonth]} ${viewYear}` : `${viewYear}年${viewMonth + 1}月`
+      const weekdays = isEn ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] : ['一', '二', '三', '四', '五', '六', '日']
+
+      const firstDay = new Date(viewYear, viewMonth, 1)
+      const startOffset = (firstDay.getDay() + 6) % 7 // 周一为 0
+      const cells = []
+      for (let i = 0; i < 42; i += 1) {
+        const dt = new Date(viewYear, viewMonth, 1 - startOffset + i)
+        cells.push({
+          y: dt.getFullYear(),
+          mo: dt.getMonth(),
+          d: dt.getDate(),
+          out: dt.getMonth() !== viewMonth,
+        })
+      }
+
+      const todayY = now.getFullYear()
+      const todayM = now.getMonth()
+      const todayD = now.getDate()
+      const curH = parsed ? parsed.h : now.getHours()
+      const curMi = parsed ? parsed.mi : now.getMinutes()
+      const displayText = parsed ? `${parsed.y}-${pad(parsed.mo + 1)}-${pad(parsed.d)} ${pad(parsed.h)}:${pad(parsed.mi)}` : ''
+
+      const popNode = (open && popPos)
+        ? h('div', {
+          ref: popRef,
+          className: 'todo-dt-pop',
+          role: 'dialog',
+          'aria-label': ariaLabel,
+          style: {
+            top: `${popPos.top}px`,
+            left: `${popPos.left}px`,
+            width: `${popPos.width}px`,
+            '--todo-paper': popPos.paper,
+            '--todo-ink': '#2b271f',
+            '--todo-ink-soft': '#5d5648',
+            '--todo-ink-faint': '#6f6858',
+          },
+          onClick: (e) => e.stopPropagation(),
+          onPointerDown: (e) => e.stopPropagation(),
+        },
+            h('div', { className: 'todo-dt-head' },
+              h('span', { className: 'todo-dt-month' }, monthLabel),
+              h('div', { className: 'todo-dt-nav' },
+                h('button', { type: 'button', 'aria-label': t('dtPrevMonth'), onClick: () => shiftMonth(-1) }, '‹'),
+                h('button', { type: 'button', 'aria-label': t('dtNextMonth'), onClick: () => shiftMonth(1) }, '›'))),
+            h('div', { className: 'todo-dt-grid' },
+              ...weekdays.map((w) => h('span', { key: w, className: 'todo-dt-wd' }, w)),
+              ...cells.map((c) => {
+                const isSel = parsed && parsed.y === c.y && parsed.mo === c.mo && parsed.d === c.d
+                const isToday = c.y === todayY && c.mo === todayM && c.d === todayD
+                const cls = 'todo-dt-day' + (c.out ? ' out' : '') + (isToday ? ' today' : '') + (isSel ? ' sel' : '')
+                return h('button', {
+                  key: `${c.y}-${c.mo}-${c.d}`,
+                  type: 'button',
+                  className: cls,
+                  onClick: () => emit(c.y, c.mo, c.d, curH, curMi),
+                }, String(c.d))
+              })),
+            h('div', { className: 'todo-dt-time' },
+              h('span', null, t('dtTime')),
+              h('div', { className: 'todo-dt-hm' },
+                h('select', {
+                  'aria-label': 'Hour',
+                  value: String(curH),
+                  onChange: (e) => {
+                    const hh = Number(e.target.value)
+                    const base = parsed || { y: todayY, mo: todayM, d: todayD, mi: curMi }
+                    emit(base.y, base.mo, base.d, hh, base.mi)
+                  },
+                }, ...Array.from({ length: 24 }, (_, i) => h('option', { key: i, value: String(i) }, pad(i)))),
+                h('span', { className: 'sep' }, ':'),
+                h('select', {
+                  'aria-label': 'Minute',
+                  value: String(curMi),
+                  onChange: (e) => {
+                    const mm = Number(e.target.value)
+                    const base = parsed || { y: todayY, mo: todayM, d: todayD, h: curH }
+                    emit(base.y, base.mo, base.d, base.h, mm)
+                  },
+                }, ...Array.from({ length: 60 }, (_, i) => h('option', { key: i, value: String(i) }, pad(i)))))),
+            h('div', { className: 'todo-dt-foot' },
+              h('button', {
+                type: 'button',
+                className: 'todo-dt-act',
+                onClick: () => { onChange(''); setOpen(false) },
+              }, t('clearTime')),
+              h('div', { className: 'todo-dt-foot-r' },
+                h('button', {
+                  type: 'button',
+                  className: 'todo-dt-act',
+                  onClick: () => {
+                    const d = new Date()
+                    emit(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes())
+                  },
+                }, t('dtNow')),
+                h('button', {
+                  type: 'button',
+                  className: 'todo-dt-act primary',
+                  onClick: () => setOpen(false),
+                }, t('dtDone')))))
+        : null
+
+      return h('div', {
+        ref: wrapRef,
+        className: 'todo-dt',
+        onClick: (e) => e.stopPropagation(),
+        onPointerDown: (e) => e.stopPropagation(),
+      },
+        h('button', {
+          ref: inputRef,
+          type: 'button',
+          className: 'todo-dt-btn',
+          'aria-label': ariaLabel,
+          'aria-expanded': open ? 'true' : 'false',
+          onClick: () => setOpen((v) => !v),
+        },
+          displayText
+            ? h('span', { className: 'val' }, displayText)
+            : h('span', { className: 'ph' }, t('dtPlaceholder')),
+          h('span', { className: 'ico' },
+            displayText
+              ? h('span', {
+                className: 'todo-dt-x',
+                role: 'button',
+                title: t('clearTime'),
+                onClick: (e) => {
+                  e.stopPropagation()
+                  onChange('')
+                },
+              }, '×')
+              : null,
+            h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+              h('rect', { x: 2.2, y: 3.2, width: 11.6, height: 10.6, rx: 1.8 }),
+              h('path', { d: 'M5.2 1.8v2.6M10.8 1.8v2.6M2.2 6.8h11.6' })))),
+        popNode && ReactDOM && typeof ReactDOM.createPortal === 'function'
+          ? ReactDOM.createPortal(popNode, document.body)
+          : popNode)
+    }
+
     function NoteEditor({ task, t, canvasWidth = 900, zoom = 1, store, closing, query, initialTextMode, onConsumeText, onClose, onHandoff, onExited, onRemove, onChanged, onContextMenu, modal = false, onTouched, onOpenChild, currentSessionId, sessionsCatalog, onToComposer, onRunSession, onRunExecSpace, onJumpSession }) {
       const snapshotState = useSnapshot(store)
       // null = 查看/快捷改态；'title' / 'note' = 该文本字段进入编辑。
@@ -4221,13 +4942,13 @@ window.__ModuleLoader__.load({
               onClick: () => { void patch({ color: id }) },
             })))),
         h('div', { className: 'todo-time-row' },
-          h('label', { className: 'todo-field' },
+          h('div', { className: 'todo-field' },
             h('span', null, t('planStartField')),
-            h('input', {
-              type: 'datetime-local',
+            h(DateTimePicker, {
               value: start,
-              'aria-label': t('planStartField'),
-              onChange: (event) => { void patch({ planStartAt: fromLocalInput(event.target.value) }) },
+              t,
+              ariaLabel: t('planStartField'),
+              onChange: (nextVal) => { void patch({ planStartAt: fromLocalInput(nextVal) }) },
             })),
           h('div', { className: 'todo-field todo-end-field' },
             h('div', { className: 'todo-field-head' },
@@ -4243,12 +4964,12 @@ window.__ModuleLoader__.load({
                   }, t('clearTime'))
                 : null),
             showEnd
-              ? h('input', {
-                  ref: endRef,
-                  type: 'datetime-local',
+              ? h(DateTimePicker, {
+                  inputRef: endRef,
                   value: end,
-                  'aria-label': t('planEndField'),
-                  onChange: (event) => { void patch({ planEndAt: fromLocalInput(event.target.value) }) },
+                  t,
+                  ariaLabel: t('planEndField'),
+                  onChange: (nextVal) => { void patch({ planEndAt: fromLocalInput(nextVal) }) },
                 })
               : h('button', {
                   type: 'button',
@@ -5152,7 +5873,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'todo-sync-field' },
             h('span', null, t('syncToken')),
             h('div', { className: 'todo-sync-row' },
-              h('input', { value: syncToken, readOnly: true, placeholder: '(保存后自动生成)' }),
+              h('input', { value: syncToken, readOnly: true, placeholder: t('syncTokenAutoPh') }),
               syncToken ? h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void copyText(syncToken) } }, t('syncTokenCopy')) : null,
               h('button', { type: 'button', className: 'todo-mini', disabled: busy, onClick: () => { void regenSyncToken() } }, t('syncTokenRegen')))),
           syncStatus.role === 'server' && syncStatus.listening && Array.isArray(syncStatus.localUrls) && syncStatus.localUrls.length > 0
@@ -5316,6 +6037,25 @@ window.__ModuleLoader__.load({
           : { kind: 'error', text: requestErrorText(t, result) })
       }
 
+      const langNow = snapshot.config.language || 'auto'
+      const langOptions = [
+        { value: 'auto', label: t('langAuto') },
+        { value: 'zh-CN', label: t('langZhCN') },
+        { value: 'zh-TW', label: t('langZhTW') },
+        { value: 'en', label: t('langEn') },
+      ]
+      const langLabel = (langOptions.find((opt) => opt.value === langNow) || langOptions[0]).label
+      async function saveLanguage(nextLang) {
+        if (nextLang === langNow) return
+        setBusy(true)
+        setNotice(null)
+        const result = await store.setConfig({ language: nextLang })
+        setBusy(false)
+        setNotice(result.ok
+          ? { kind: 'ok', text: t('configSaved') }
+          : { kind: 'error', text: requestErrorText(t, result) })
+      }
+
       const [openSec, setOpenSec] = React.useState({})
       const toggleSec = (key) => setOpenSec((prev) => ({ ...prev, [key]: !prev[key] }))
       const syncRoleNow = (snapshot.syncStatus && snapshot.syncStatus.role) || (snapshot.config.sync && snapshot.config.sync.role) || 'standalone'
@@ -5414,6 +6154,19 @@ window.__ModuleLoader__.load({
             foldSection('sync', t('syncTitle'),
               h('span', { className: 'todo-set-fold-tag' }, syncRoleLabel),
               h(SyncConfigSection, { t, store, showHeading: false })),
+            foldSection('lang', t('langTitle'),
+              h('span', { className: 'todo-set-fold-tag' }, langLabel),
+              [
+                h('p', { key: 'desc', className: 'todo-setting-desc' }, t('langDesc')),
+                h('div', { key: 'seg', className: 'todo-sync-seg', role: 'group', 'aria-label': t('langTitle') },
+                  ...langOptions.map((opt) => h('button', {
+                    key: opt.value,
+                    type: 'button',
+                    'aria-pressed': langNow === opt.value ? 'true' : 'false',
+                    disabled: busy,
+                    onClick: () => { void saveLanguage(opt.value) },
+                  }, opt.label))),
+              ]),
             foldSection('backup', t('backupTitle'), null, [
               h('p', { key: 'desc', className: 'todo-setting-desc' }, t('backupDesc')),
               h('div', { key: 'row', className: 'todo-set-row' },
@@ -6360,7 +7113,7 @@ window.__ModuleLoader__.load({
       const matchWorkspace = (task) => {
         if (!inWorkspaceScope(task)) return false
         if (!parsed.workspace) return true
-        if (parsed.workspace === 'current' || parsed.workspace === '本工作区') {
+        if (parsed.workspace === 'current' || parsed.workspace === '本工作区' || parsed.workspace === '本工作區') {
           return Boolean(currentWorkspaceId) && matchesLocalWorkspace(task, currentWorkspaceId)
         }
         if (!task.workspaceId) return false
@@ -6373,7 +7126,7 @@ window.__ModuleLoader__.load({
       const matchSession = (task) => {
         if (onlyCurrentSession && currentSessionId && task.sessionId !== currentSessionId) return false
         if (!parsed.session) return true
-        if (parsed.session === 'current' || parsed.session === '本会话') {
+        if (parsed.session === 'current' || parsed.session === '本会话' || parsed.session === '本會話') {
           return Boolean(currentSessionId) && task.sessionId === currentSessionId
         }
         if (!task.sessionId) return false
@@ -6388,7 +7141,7 @@ window.__ModuleLoader__.load({
           if (task.recurrence || task.status !== filter) return false
         }
         if (parsed.status) {
-          if (parsed.status === 'recurring' || parsed.status === '循环') {
+          if (parsed.status === 'recurring' || parsed.status === '循环' || parsed.status === '循環') {
             if (!task.recurrence) return false
           } else if (task.recurrence || task.status !== parsed.status) {
             return false
@@ -6672,15 +7425,27 @@ window.__ModuleLoader__.load({
         setBlankMenu({ x: event.clientX, y: event.clientY, coord })
       }
 
-      /** 剪贴板文本一键变便签：首行标题、其余正文。 */
+      /** 解析粘贴文本：首行若为 Markdown 标题（# ...），提取 # 后内容为标题、其余为正文；否则首行标题、其余正文。 */
+      function parsePastedNote(raw) {
+        const text = String(raw || '').trim()
+        if (!text) return null
+        const lines = text.split(/\r?\n/)
+        const firstLine = lines[0]
+        const rest = lines.slice(1).join('\n').trim()
+        const headingMatch = /^#{1,6}[ \t]*(.+?)\s*$/.exec(firstLine)
+        if (headingMatch && headingMatch[1]) {
+          return { title: headingMatch[1].trim().slice(0, 200), note: rest }
+        }
+        return { title: firstLine.trim().slice(0, 200), note: rest }
+      }
+
+      /** 剪贴板文本一键变便签：识别 Markdown # 标题行或默认首行标题，其余为正文。 */
       async function pasteCreate(coord) {
         let text = ''
         try { text = await navigator.clipboard.readText() } catch { setNotice({ kind: 'error', text: t('pasteFail') }); return }
-        text = (text || '').trim()
-        if (!text) { setNotice({ kind: 'error', text: t('pasteEmpty') }); return }
-        const lines = text.split(/\r?\n/)
-        const title = lines[0].slice(0, 200)
-        const note = lines.slice(1).join('\n').trim()
+        const parsed = parsePastedNote(text)
+        if (!parsed) { setNotice({ kind: 'error', text: t('pasteEmpty') }); return }
+        const { title, note } = parsed
         setBusy(true)
         const spot = coord || findSpot()
         const payload = { title, note, x: spot.x, y: spot.y, color: 'cream' }
@@ -7316,14 +8081,6 @@ window.__ModuleLoader__.load({
       return h('div', { ref: rootRef, className: 'todo-root' },
         topbar,
         searchbar,
-        notice
-          ? h('p', {
-            className: notice.kind === 'error' ? 'todo-error' : 'todo-notice',
-            role: notice.kind === 'error' ? 'alert' : 'status',
-          }, notice.text, notice.undo
-            ? h('button', { type: 'button', className: 'todo-mini', onClick: () => { void undoDelete(notice.undo) } }, t('undo'))
-            : null)
-          : null,
         selectedIds.length > 0 ? h(BulkBar, {
           t,
           store,
@@ -7637,9 +8394,10 @@ window.__ModuleLoader__.load({
       }
 
       const leadLabel = (min) => {
-        const isZh = t('nav') === '便签墙'
-        if (min % 60 === 0) return isZh ? `${min / 60} 小时` : `${min / 60}h`
-        return isZh ? `${min} 分钟` : `${min}m`
+        const lang = t('__lang')
+        if (lang === 'en') return min % 60 === 0 ? `${min / 60}h` : `${min}m`
+        if (lang === 'zh-TW') return min % 60 === 0 ? `${min / 60} 小時` : `${min} 分鐘`
+        return min % 60 === 0 ? `${min / 60} 小时` : `${min} 分钟`
       }
       const bubbleText = !bubble ? ''
         : bubble.kind === 'due'
@@ -7757,15 +8515,15 @@ window.__ModuleLoader__.load({
         locale = null
       }
 
-      let t = (key, params) => formatEntry(DICT.zh[key] === undefined ? key : DICT.zh[key], params)
+      let hostTranslator = (key, params) => formatEntry(DICT.zh[key] === undefined ? key : DICT.zh[key], params)
       if (locale && typeof locale.register === 'function' && typeof locale.bind === 'function') {
-        const register = () => locale.register(NS, { zh: DICT.zh, en: DICT.en })
+        const register = () => locale.register(NS, { zh: DICT.zh, 'zh-CN': DICT.zh, 'zh-TW': DICT['zh-TW'], en: DICT.en })
         try {
           if (typeof ctx.effect === 'function') ctx.effect(register, 'todo-wall: dictionaries')
           else register()
           const bound = locale.bind(NS)
           if (typeof bound === 'function') {
-            t = (key, params) => {
+            hostTranslator = (key, params) => {
               try {
                 const value = bound(key, params)
                 const text = typeof value === 'string' && value !== ''
@@ -7780,6 +8538,19 @@ window.__ModuleLoader__.load({
         } catch (error) {
           console.warn('[todo-wall] locale registration skipped', error)
         }
+      }
+      const t = (key, params) => {
+        const lang = (WALL_STORE && typeof WALL_STORE.getSnapshot === 'function' && WALL_STORE.getSnapshot().config && WALL_STORE.getSnapshot().config.language) || 'auto'
+        if (lang === 'zh-CN') return formatEntry(DICT.zh[key] === undefined ? key : DICT.zh[key], params)
+        if (lang === 'zh-TW') {
+          const raw = DICT['zh-TW'][key] !== undefined ? DICT['zh-TW'][key] : (DICT.zh[key] === undefined ? key : DICT.zh[key])
+          return formatEntry(raw, params)
+        }
+        if (lang === 'en') {
+          const raw = DICT.en[key] !== undefined ? DICT.en[key] : (DICT.zh[key] === undefined ? key : DICT.zh[key])
+          return formatEntry(raw, params)
+        }
+        return hostTranslator(key, params)
       }
       translator = t
 
@@ -7834,7 +8605,7 @@ window.__ModuleLoader__.load({
               off = sc.register({
                 id: 'sticky-wall.open',
                 label: () => t('nav'),
-                aliases: ['sticky wall', 'todo wall', '便签墙'],
+                aliases: ['sticky wall', 'todo wall', '便签墙', '便籤牆'],
                 defaults: binding ? { [prof]: binding } : {},
                 regions: ['page', 'editable'],
                 modals: [],
