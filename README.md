@@ -198,6 +198,7 @@ plugin_manager({ action: 'install_bundle', target: 'E:\\path\\to\\dsh-sticky-wal
 
 | DSH 版本 | 状态 | 说明 |
 | --- | --- | --- |
+| 0.4.0 系列（含预发布） | ✅ 已适配 | 全功能可用（含 0.4+ 多目录工作区环境模型兼容） |
 | 0.3.0 系列（含预发布） | ✅ 已验证 | 全功能可用（含右栏面板、会话桥接、SSE 实时同步与 `auth: 'required'`） |
 | 0.2.3-alpha.2 | ✅ 已验证 | 面板、设置行与 LLM 工具可用 |
 | 0.2.2-rc.5 | ✅ 功能可用 | `webServer` 无登录门禁，仅建议本机回环使用 |

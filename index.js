@@ -597,17 +597,44 @@ function shortWhen(iso) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** 读工作区清单；没有 workspaceRegistry 时返回空清单，面板照样能用。 */
+/** 读工作区清单；兼容 DSH 0.2/0.3（item.path）与 0.4+ 多目录环境模型（defaultEnvironmentId + registry.environments）。 */
 function workspaceOptions(ctx) {
   try {
     const registry = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : ctx.workspaceRegistry
     const raw = registry && typeof registry.list === 'function' ? registry.list() : []
+    const envs = registry && registry.environments ? registry.environments : null
     return (Array.isArray(raw) ? raw : [])
-      .map((item) => ({
-        id: String(item?.id ?? item?.workspaceId ?? ''),
-        title: String(item?.title ?? item?.path ?? ''),
-        path: item?.path ? String(item.path) : '',
-      }))
+      .map((item) => {
+        const id = String(item?.id ?? item?.workspaceId ?? '')
+        const paths = []
+        if (typeof item?.path === 'string' && item.path.trim() !== '') {
+          paths.push(item.path.trim())
+        }
+        const envId = item?.defaultEnvironmentId
+        if (envs && envId) {
+          try {
+            const env = typeof envs.get === 'function' ? envs.get(envId) : null
+            if (env && Array.isArray(env.resources)) {
+              for (const res of env.resources) {
+                if (res && res.kind === 'dir' && typeof res.path === 'string' && res.path.trim() !== '') {
+                  if (!paths.includes(res.path.trim())) paths.push(res.path.trim())
+                }
+              }
+            }
+            if (paths.length === 0 && typeof envs.mainDirectory === 'function') {
+              const mainDir = envs.mainDirectory(envId)
+              if (typeof mainDir === 'string' && mainDir.trim() !== '') paths.push(mainDir.trim())
+            }
+          } catch { /* 环境记录不可读时静默降级 */ }
+        }
+        const primaryPath = paths[0] || ''
+        return {
+          id,
+          title: String(item?.title ?? primaryPath ?? ''),
+          path: primaryPath,
+          paths,
+        }
+      })
       .filter((item) => item.id !== '')
   } catch {
     return []
@@ -2478,7 +2505,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     return `${result.tasks.length} shown of ${result.matched} matched (wall ${result.total}, offset ${result.offset || 0}):\n${result.tasks.map((task) => describe(task, verbose)).join('\n')}${wsLine}`
   }
 
-  /** 省略 workspaceId 时，按当前会话 cwd 匹配注册工作区（最长前缀），自动关联。 */
+  /** 省略 workspaceId 时，按当前会话 cwd 匹配注册工作区（兼容 0.4+ 多目录环境，取最长前缀），自动关联。 */
   async function defaultWorkspaceId(exec) {
     const wd = wdRef && wdRef.current
     if (!wd || typeof wd.ensure !== 'function' || !exec || !exec.agent) return null
@@ -2487,15 +2514,22 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       if (!cwd) return null
       const norm = (value) => String(value).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
       const target = norm(cwd)
-      let best = null
+      let bestId = null
+      let bestLen = -1
       for (const option of workspaceOptions(ctx)) {
-        if (!option.path) continue
-        const base = norm(option.path)
-        if (target === base || target.startsWith(`${base}/`)) {
-          if (!best || base.length > norm(best.path).length) best = option
+        const dirs = Array.isArray(option.paths) && option.paths.length > 0
+          ? option.paths
+          : (option.path ? [option.path] : [])
+        for (const dir of dirs) {
+          if (!dir) continue
+          const base = norm(dir)
+          if ((target === base || target.startsWith(`${base}/`)) && base.length > bestLen) {
+            bestId = option.id
+            bestLen = base.length
+          }
         }
       }
-      return best ? best.id : null
+      return bestId
     } catch {
       return null
     }

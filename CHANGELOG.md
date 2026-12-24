@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.3
+
+### ✨ 兼容性更新
+- **全面适配 DSH 0.4.x**：
+  - 将 `package.json` 的 `engines.dsh` 扩展至 `^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.3.0-0 || ^0.4.0-0`，放行 DSH `0.4.x` 安装。
+  - 适配 DSH `0.4.0-alpha.1` 的多目录工作区环境模型（`Workspace.defaultEnvironmentId` + `workspaceRegistry.environments`）：`workspaceOptions()` 同时兼容 `0.2/0.3` 的 `item.path` 与 `0.4+` 的多目录 `resources`，`defaultWorkspaceId()` 按多目录最长前缀自动匹配当前工作区；新增 `0.4.x` 多目录工作区单元测试（179/179 通过）。
+
 ## v0.5.2
 
 ### ✨ 优化与改进

@@ -1281,6 +1281,78 @@ check('/tasks/arrange-grid 支持按状态与按工作区分区整理',
   && arrangeWsRes.status === 200 && arrangeWsRes.body?.data?.groupBy === 'workspace',
   JSON.stringify([arrangeStatusRes.body?.data, arrangeWsRes.body?.data]))
 
+// 6. DSH 0.4.x 多目录工作区环境模型（Workspace 不再有 path，通过 defaultEnvironmentId + environments.get() 解析）
+{
+  const v04Tools = new Map()
+  const v04Routes = []
+  const v04Ctx = {
+    logger: { info() {}, warn() {} },
+    tools: {
+      register(def) {
+        v04Tools.set(def.name, def)
+        return () => v04Tools.delete(def.name)
+      },
+    },
+    workingDirectory: {
+      async ensure() { return 'D:\\multi-ws\\secondary\\sub' },
+    },
+    workspaceRegistry: {
+      list: () => [{ id: 'ws-v04-multi', title: 'MultiRoot', defaultEnvironmentId: 'env-1' }],
+      environments: {
+        get: (envId) => (envId === 'env-1'
+          ? {
+            id: 'env-1',
+            resources: [
+              { kind: 'dir', path: 'D:\\multi-ws\\primary' },
+              { kind: 'dir', path: 'D:\\multi-ws\\secondary' },
+            ],
+          }
+          : undefined),
+        mainDirectory: (envId) => (envId === 'env-1' ? 'D:\\multi-ws\\primary' : ''),
+      },
+    },
+    webServer: {
+      register(r) {
+        v04Routes.push(r)
+        return () => {}
+      },
+    },
+    inject(deps, cb) {
+      const scope = { effect(fn) { fn() } }
+      for (const d of deps) scope[d] = v04Ctx[d]
+      cb(scope)
+    },
+    effect(fn) { fn() },
+    on() {},
+    get(key) { return v04Ctx[key] },
+  }
+  apply(v04Ctx, {})
+  const cfgRouteV04 = v04Routes.find((r) => r.path === '/dsh-todo/api/config')
+  await cfgRouteV04.handler(
+    {
+      method: 'POST',
+      url: '/dsh-todo/api/config',
+      headers: { 'content-type': 'application/json' },
+      async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ llmTools: true })) },
+    },
+    { headersSent: false, writeHead() {}, end() {} },
+  )
+  const createToolV04 = v04Tools.get('todo_create')
+  const stateRouteV04 = v04Routes.find((r) => r.path === '/dsh-todo/api/state')
+  let stateBodyV04 = null
+  await stateRouteV04.handler(
+    { method: 'GET', url: '/dsh-todo/api/state', headers: {} },
+    { headersSent: false, writeHead() {}, end(s) { stateBodyV04 = JSON.parse(s) } },
+  )
+  const ws04 = (stateBodyV04?.data?.workspaces || []).find((w) => w.id === 'ws-v04-multi')
+  const createdV04 = await createToolV04.execute({ title: '0.4 多目录自动匹配' }, { agent: { id: 'sess-v04' } })
+  check('兼容 DSH 0.4.x 多目录工作区环境模型（主目录与附加目录均能自动匹配）',
+    ws04 && ws04.path === 'D:\\multi-ws\\primary'
+    && Array.isArray(ws04.paths) && ws04.paths.length === 2
+    && createdV04 && typeof createdV04.text === 'string' && createdV04.text.includes('workspace MultiRoot'),
+    JSON.stringify([ws04, createdV04?.text]))
+}
+
 rmSync(HOME, { recursive: true, force: true })
 
 const failed = results.filter((result) => !result.ok)
