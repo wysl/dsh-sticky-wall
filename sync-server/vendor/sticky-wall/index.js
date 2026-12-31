@@ -2305,6 +2305,9 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const target = textField(body.path, 'path', 1000, true)
       if (/[\r\n\0]/.test(target)) throw userError('attachment path is invalid', 400, 'ATTACHMENT_INVALID')
       const isLink = /^https?:\/\//i.test(target)
+      if (!isLink && isUnsafeLocalPath(target)) {
+        throw userError('attachment path must be a local absolute path', 400, 'ATTACHMENT_INVALID')
+      }
       if (!isRegisteredAttachment(target, isLink ? 'link' : 'file')) {
         throw userError(`attachment not found: ${target}`, 404, 'NOT_FOUND')
       }
