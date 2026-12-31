@@ -1353,6 +1353,26 @@ check('/tasks/arrange-grid 支持按状态与按工作区分区整理',
     JSON.stringify([ws04, createdV04?.text]))
 }
 
+// 7. 安全加固回归：UNC 路径拦截、高危扩展名拦截、图片魔数校验
+{
+  const uncPath = '\\\\attacker.example\\share\\leak.txt'
+  const urlFile = join(HOME, 'evil.url')
+  writeFileSync(urlFile, '[InternetShortcut]\nURL=http://example.com\n', 'utf8')
+  await callRoute('/tasks', 'POST', { title: '安全测试卡', attachments: [uncPath, urlFile] })
+  const uncOpen = await callRoute('/open', 'POST', { path: uncPath })
+  const uncFile = await callRoute(`/file?path=${encodeURIComponent(uncPath)}`, 'GET')
+  const urlOpen = await callRoute('/open', 'POST', { path: urlFile })
+  const fakePng = await callRoute('/attachments/paste-image', 'POST', {
+    dataUrl: `data:image/png;base64,${Buffer.from('not-a-real-png-header-123456').toString('base64')}`,
+  })
+  check('安全加固：/open 与 /file 拦截 UNC 路径、/open 拦截 .url 等高危扩展名、pasteImage 拒绝伪造魔数',
+    uncOpen.status === 400
+    && uncFile.status === 404
+    && urlOpen.status === 400
+    && fakePng.status === 400,
+    JSON.stringify({ uncOpen: uncOpen.status, uncFile: uncFile.status, urlOpen: urlOpen.status, fakePng: fakePng.status }))
+}
+
 rmSync(HOME, { recursive: true, force: true })
 
 const failed = results.filter((result) => !result.ok)

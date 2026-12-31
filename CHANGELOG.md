@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.5.4
+
+### 🔒 安全加固
+- **同步中心防 DB DoS 与资源上限保护（`sync-server/server.mjs`）**：
+  - 鉴权前置校验 `dsw_sync_` Token 格式（非法格式零 DB 查询直接拒绝），新增 30 秒无效 Token 负缓存与按 IP 未命中查库速率上限；同时启动预加载活跃 Token 并将合法 Token 白名单缓存提升至 5 分钟滑动续期（吊销仍经 `LISTEN sticky_token_revoked` 即时失效），确保合法客户端在共享反代 IP 遭攻击时永不被误伤 `429`。
+  - 为认证失败计数桶、缓存 Map 及 SSE 连接数（单 Token 上限 10、全局上限 200）增加硬边界；`last_seen_at` 改为按 Token 每 60 秒节流写库；`/sync/op` 错误响应完整透传 `409 CONFLICT` 的 `serverTask`。
+- **本机附件与文件打开加固（`index.js`）**：
+  - `/open` 与 `/file` 显式拦截 Windows UNC 网络共享路径（`\\...` / `//...`）与设备路径，防止泄露 NTLMv2 哈希；通过 `realpathSync` 对真实目标路径做二次校验防止符号链接绕过。
+  - 扩展 `BLOCKED_OPEN_EXTS` 高危扩展名黑名单（补全 `.url`、`.chm`、`.iso`、`.img`、`.vhd`、`.vhdx`、`.jar`、`.jnlp`、`.py`、`.pyw`、`.sct`、`.wsc`、`.ws`、`.inf`、`.scf`、`.msix`、`.appx`、`.appref-ms`、`.diagcab`、`.library-ms`、`.search-ms`、`.settingcontent-ms` 等）。
+  - `pasteImage()` 新增 PNG / JPEG / GIF / WEBP 文件头魔数校验，拒绝伪造扩展名内容。
+  - `config.json` 落盘显式使用 `0o600` 文件权限保护明文同步密钥。
+- 新增安全加固回归测试（180/180 通过）。
+
 ## v0.5.3
 
 ### ✨ 兼容性更新

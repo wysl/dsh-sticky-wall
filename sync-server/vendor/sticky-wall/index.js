@@ -9,7 +9,7 @@
 // 文档附件全部是可选的；只有便签正文（title）必填，因为它就是便签本身。
 // 全部可选字段留空时，任务就是一张普通便签 —— 创建路径不做任何前置校验。
 
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -35,9 +35,40 @@ try {
 
 const BLOCKED_OPEN_EXTS = new Set([
   '.exe', '.bat', '.cmd', '.com', '.msi', '.msp', '.ps1', '.psm1',
-  '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.scr', '.pif',
-  '.hta', '.cpl', '.msc', '.reg', '.lnk', '.sh', '.command', '.app',
+  '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.ws', '.wsc', '.sct',
+  '.scr', '.pif', '.hta', '.cpl', '.msc', '.reg', '.lnk', '.url',
+  '.chm', '.iso', '.img', '.vhd', '.vhdx', '.jar', '.jnlp', '.py', '.pyw',
+  '.inf', '.scf', '.gadget', '.application', '.appref-ms', '.msix', '.appx',
+  '.diagcab', '.library-ms', '.search-ms', '.settingcontent-ms',
+  '.sh', '.command', '.app',
 ])
+
+function isUnsafeLocalPath(p) {
+  const s = String(p || '').trim()
+  if (!s) return true
+  // 拒绝 UNC 网络共享路径（\\server\share 或 //server/share）及 Windows 设备路径（\\?\ / \\.\），防止 NTLM 哈希泄露与远程文件执行
+  if (/^(\\\\|\/\/)/.test(s)) return true
+  return false
+}
+
+function hasValidImageMagic(buf, mime) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return false
+  if (mime === 'image/png') {
+    return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47
+      && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+  }
+  if (mime === 'image/jpeg' || mime === 'image/jpg') {
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff
+  }
+  if (mime === 'image/gif') {
+    const hdr = buf.subarray(0, 6).toString('ascii')
+    return hdr === 'GIF87a' || hdr === 'GIF89a'
+  }
+  if (mime === 'image/webp') {
+    return buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  }
+  return false
+}
 const HOME = process.env.DSH_HOME || join(homedir(), '.dsh')
 const DATA_DIR = join(HOME, 'dsh-todo')
 const TASKS_FILE = join(DATA_DIR, 'tasks.json')
@@ -577,11 +608,12 @@ function readJson(file) {
   return JSON.parse(text)
 }
 
-function writeJsonAtomic(file, value) {
+function writeJsonAtomic(file, value, opts = {}) {
   mkdirSync(DATA_DIR, { recursive: true })
   const temporary = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
   try {
-    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    const writeOpts = typeof opts.mode === 'number' ? { encoding: 'utf8', mode: opts.mode } : 'utf8'
+    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, writeOpts)
     renameSync(temporary, file)
   } catch (error) {
     try { unlinkSync(temporary) } catch { /* 清理临时文件失败不掩盖原错 */ }
@@ -852,7 +884,7 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       remind: configRef.current.remind,
       labelDefs: configRef.current.labelDefs,
       sync: configRef.current.sync,
-    })
+    }, { mode: 0o600 })
   }
 
   function isClientMode() {
@@ -1434,21 +1466,24 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
     /** 附件预览取文件（base64 + content-type），仅限已登记的本地附件，限 5MB、白名单类型。 */
     serveFile(path) {
       const target = textField(path, 'path', 1000, true)
-      if (!isAbsolute(target) || !isRegisteredAttachment(target, 'file')) {
+      if (isUnsafeLocalPath(target) || !isAbsolute(target) || !isRegisteredAttachment(target, 'file')) {
         throw userError('attachment not found', 404, 'NOT_FOUND')
       }
       if (!existsSync(target)) throw userError(`file not found: ${target}`, 404, 'NOT_FOUND')
-      const stat = statSync(target)
+      let realTarget = target
+      try { realTarget = realpathSync(target) } catch { throw userError(`file not found: ${target}`, 404, 'NOT_FOUND') }
+      if (isUnsafeLocalPath(realTarget)) throw userError('attachment not found', 404, 'NOT_FOUND')
+      const stat = statSync(realTarget)
       if (!stat.isFile()) throw userError('not a file', 400, 'INVALID')
       if (stat.size > 5 * 1024 * 1024) throw userError('file too large to preview (5MB max)', 413, 'TOO_LARGE')
-      const ext = ((target.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase()
+      const ext = ((realTarget.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase()
       const types = {
         png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
         webp: 'image/webp', svg: 'image/svg+xml', md: 'text/markdown', markdown: 'text/markdown', txt: 'text/plain',
       }
       const contentType = types[ext]
       if (!contentType) throw userError('unsupported preview type', 415, 'UNSUPPORTED')
-      return { name: basename(target), contentType, base64: readFileSync(target).toString('base64') }
+      return { name: basename(target), contentType, base64: readFileSync(realTarget).toString('base64') }
     },
 
     list(options = {}) {
@@ -2280,13 +2315,24 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
           throw userError('only http and https links can be opened', 400, 'ATTACHMENT_INVALID')
         }
       } else {
-        if (!isAbsolute(target)) throw userError('attachment path must be absolute', 400, 'ATTACHMENT_INVALID')
+        if (isUnsafeLocalPath(target) || !isAbsolute(target)) {
+          throw userError('attachment path must be a local absolute path', 400, 'ATTACHMENT_INVALID')
+        }
         const ext = extname(target).toLowerCase()
         if (BLOCKED_OPEN_EXTS.has(ext)) {
           throw userError(`executable attachments (${ext}) cannot be opened directly`, 400, 'ATTACHMENT_INVALID')
         }
         if (!existsSync(target)) throw userError(`attachment not found: ${target}`, 404, 'NOT_FOUND')
-        const stat = statSync(target)
+        let realTarget = target
+        try { realTarget = realpathSync(target) } catch { throw userError(`attachment not found: ${target}`, 404, 'NOT_FOUND') }
+        if (isUnsafeLocalPath(realTarget)) {
+          throw userError('attachment path must be a local absolute path', 400, 'ATTACHMENT_INVALID')
+        }
+        const realExt = extname(realTarget).toLowerCase()
+        if (BLOCKED_OPEN_EXTS.has(realExt)) {
+          throw userError(`executable attachments (${realExt}) cannot be opened directly`, 400, 'ATTACHMENT_INVALID')
+        }
+        const stat = statSync(realTarget)
         if (!stat.isFile()) throw userError('attachment is not a file', 400, 'ATTACHMENT_INVALID')
       }
       try {
@@ -2324,6 +2370,9 @@ function createOperations(ctx, store, configRef, syncTools, wdRef) {
       const buf = Buffer.from(b64, 'base64')
       if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
         throw userError('image must be between 1 byte and 10 MiB', 400, 'ATTACHMENT_INVALID')
+      }
+      if (!hasValidImageMagic(buf, mime)) {
+        throw userError('file header does not match declared image type', 400, 'ATTACHMENT_INVALID')
       }
       const attachDir = join(DATA_DIR, 'attachments')
       mkdirSync(attachDir, { recursive: true })

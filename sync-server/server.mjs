@@ -34,7 +34,16 @@ const TRUST_PROXY_HOPS = Number.isInteger(Number(process.env.TRUST_PROXY_HOPS)) 
 
 const AUTH_WINDOW_MS = 60_000
 const AUTH_MAX_FAILS = 10
-const VALID_TOKEN_CACHE_TTL_MS = 15_000
+const VALID_TOKEN_CACHE_TTL_MS = 300_000
+const INVALID_TOKEN_CACHE_TTL_MS = 30_000
+const LAST_SEEN_THROTTLE_MS = 60_000
+const DB_MISS_MAX_PER_IP = 20
+const MAX_VALID_CACHE = 1000
+const MAX_INVALID_CACHE = 2000
+const MAX_FAIL_IP_BUCKETS = 5000
+const MAX_SSE_PER_TOKEN = 10
+const MAX_SSE_TOTAL = 200
+const TOKEN_SHAPE_RE = /^dsw_sync_[A-Za-z0-9_-]{24,128}$/
 const MAX_SYNC_BODY_BYTES = 1024 * 1024 // 1 MiB
 const LISTEN_CHANGES = 'sticky_wall_changes'
 const LISTEN_REVOKES = 'sticky_token_revoked'
@@ -184,28 +193,51 @@ async function readBodyJson(req) {
 // Auth + per-IP failure rate limit
 // ---------------------------------------------------------------------------
 const failedAuthByIp = new Map()
+const dbMissByIp = new Map()
 const validTokenCache = new Map() // tokenHashHex -> { row, expiresAt }
+const invalidTokenCache = new Map() // tokenHashHex -> expiresAt
+const lastSeenSentAt = new Map() // tokenId -> timestamp ms
 
-function pruneFailures(ip, now) {
-  const list = (failedAuthByIp.get(ip) || []).filter((ts) => now - ts < AUTH_WINDOW_MS)
-  if (list.length === 0) failedAuthByIp.delete(ip)
-  else failedAuthByIp.set(ip, list)
+function capMapSize(map, maxSize) {
+  while (map.size > maxSize) {
+    const oldest = map.keys().next().value
+    if (oldest === undefined) break
+    map.delete(oldest)
+  }
+}
+
+function pruneWindow(map, key, now) {
+  const list = (map.get(key) || []).filter((ts) => now - ts < AUTH_WINDOW_MS)
+  if (list.length === 0) map.delete(key)
+  else map.set(key, list)
   return list
 }
 
-function recordAuthFail(ip) {
+function recordWindowHit(map, key, maxBuckets) {
   const now = Date.now()
-  const list = pruneFailures(ip, now)
+  const list = pruneWindow(map, key, now)
   list.push(now)
-  failedAuthByIp.set(ip, list)
+  map.set(key, list)
+  if (map.size > maxBuckets) capMapSize(map, maxBuckets)
   return list.length
+}
+
+function recordAuthFail(ip) {
+  return recordWindowHit(failedAuthByIp, ip, MAX_FAIL_IP_BUCKETS)
 }
 
 setInterval(() => {
   const now = Date.now()
-  for (const ip of [...failedAuthByIp.keys()]) pruneFailures(ip, now)
+  for (const ip of [...failedAuthByIp.keys()]) pruneWindow(failedAuthByIp, ip, now)
+  for (const ip of [...dbMissByIp.keys()]) pruneWindow(dbMissByIp, ip, now)
   for (const [hash, entry] of [...validTokenCache.entries()]) {
     if (!entry || entry.expiresAt <= now) validTokenCache.delete(hash)
+  }
+  for (const [hash, exp] of [...invalidTokenCache.entries()]) {
+    if (!exp || exp <= now) invalidTokenCache.delete(hash)
+  }
+  for (const [id, ts] of [...lastSeenSentAt.entries()]) {
+    if (now - ts > LAST_SEEN_THROTTLE_MS * 5) lastSeenSentAt.delete(id)
   }
 }, 60_000).unref?.()
 
@@ -236,14 +268,14 @@ function authFail(res, ip, count) {
 
 /**
  * Returns { tokenId, ownerId, scope, tokenHash, ip } or null (response already sent).
- * Valid tokens are never blocked by per-IP failure rate limits so an unauthenticated
- * flood behind a shared reverse-proxy IP cannot DoS legitimate clients.
+ * Valid tokens (cached or freshly verified) are never blocked by per-IP failure rate limits,
+ * while malformed/repeated invalid tokens are short-circuited before hitting PostgreSQL.
  */
 async function authenticate(req, res) {
   const ip = clientIp(req)
   const match = /^Bearer\s+(.+)$/i.exec(String(req.headers?.authorization || ''))
   const rawToken = match ? match[1].trim() : ''
-  if (!rawToken) {
+  if (!rawToken || !TOKEN_SHAPE_RE.test(rawToken)) {
     const failures = recordAuthFail(ip)
     authFail(res, ip, failures)
     return null
@@ -257,6 +289,7 @@ async function authenticate(req, res) {
   if (cached && cached.expiresAt > now) {
     const stored = Buffer.from(String(cached.row.token_hash), 'hex')
     if (stored.length === digest.length && timingSafeEqual(stored, digest)) {
+      cached.expiresAt = now + VALID_TOKEN_CACHE_TTL_MS
       row = cached.row
     }
   } else if (cached) {
@@ -264,6 +297,20 @@ async function authenticate(req, res) {
   }
 
   if (!row) {
+    const negExp = invalidTokenCache.get(tokenHash)
+    if (negExp && negExp > now) {
+      const failures = recordAuthFail(ip)
+      authFail(res, ip, failures)
+      return null
+    }
+    if (negExp) invalidTokenCache.delete(tokenHash)
+
+    if (pruneWindow(dbMissByIp, ip, now).length >= DB_MISS_MAX_PER_IP) {
+      recordAuthFail(ip)
+      sendJson(res, 429, { ok: false, error: 'Too many authentication failures', code: 'SYNC_RATE_LIMITED' })
+      return null
+    }
+
     try {
       const result = await pool.query(
         'SELECT id, owner_id, device_name, scope, token_hash FROM sync_tokens WHERE token_hash = $1 AND revoked_at IS NULL',
@@ -275,6 +322,7 @@ async function authenticate(req, res) {
         if (stored.length === digest.length && timingSafeEqual(stored, digest)) {
           row = candidate
           validTokenCache.set(tokenHash, { row: candidate, expiresAt: now + VALID_TOKEN_CACHE_TTL_MS })
+          if (validTokenCache.size > MAX_VALID_CACHE) capMapSize(validTokenCache, MAX_VALID_CACHE)
         }
       }
     } catch (err) {
@@ -285,13 +333,20 @@ async function authenticate(req, res) {
   }
 
   if (!row) {
+    invalidTokenCache.set(tokenHash, now + INVALID_TOKEN_CACHE_TTL_MS)
+    if (invalidTokenCache.size > MAX_INVALID_CACHE) capMapSize(invalidTokenCache, MAX_INVALID_CACHE)
+    recordWindowHit(dbMissByIp, ip, MAX_FAIL_IP_BUCKETS)
     const failures = recordAuthFail(ip)
     authFail(res, ip, failures)
     return null
   }
-  // Fire-and-forget presence update.
-  pool.query('UPDATE sync_tokens SET last_seen_at = NOW() WHERE id = $1', [row.id])
-    .catch((err) => console.error('[auth] last_seen update failed:', err.message))
+  // Throttled fire-and-forget presence update (at most once per 60s per token).
+  const prevSeen = lastSeenSentAt.get(row.id) || 0
+  if (now - prevSeen >= LAST_SEEN_THROTTLE_MS) {
+    lastSeenSentAt.set(row.id, now)
+    pool.query('UPDATE sync_tokens SET last_seen_at = NOW() WHERE id = $1', [row.id])
+      .catch((err) => console.error('[auth] last_seen update failed:', err.message))
+  }
   return {
     tokenId: row.id,
     ownerId: row.owner_id,
@@ -414,6 +469,18 @@ function revokeTokenClients(tokenHash) {
 }
 
 async function handleEvents(req, res, auth) {
+  if (sseClients.size >= MAX_SSE_TOTAL) {
+    sendJson(res, 429, { ok: false, error: 'Too many active sync streams', code: 'SYNC_RATE_LIMITED' })
+    return
+  }
+  let tokenStreams = 0
+  for (const c of sseClients) {
+    if (c.tokenHash === auth.tokenHash) tokenStreams += 1
+  }
+  if (tokenStreams >= MAX_SSE_PER_TOKEN) {
+    sendJson(res, 429, { ok: false, error: 'Too many active sync streams for this token', code: 'SYNC_RATE_LIMITED' })
+    return
+  }
   const snap = await fetchSnapshot(auth.ownerId)
   if (typeof req.setTimeout === 'function') req.setTimeout(0)
   if (typeof res.setTimeout === 'function') res.setTimeout(0)
@@ -679,10 +746,14 @@ async function handleRequest(req, res) {
     } catch (err) {
       const status = typeof err?.status === 'number' ? err.status : 500
       if (status >= 500) console.error(`[op] ${op || '?'} failed:`, err)
+      const extra = status < 500 && err?.extra && typeof err.extra === 'object' && !Array.isArray(err.extra)
+        ? err.extra
+        : {}
       sendJson(res, status, {
         ok: false,
         error: status >= 500 ? 'Internal server error' : String((err && err.message) || err),
         ...(typeof err?.code === 'string' ? { code: err.code } : {}),
+        ...extra,
       })
     }
     return
@@ -739,6 +810,22 @@ async function main() {
       console.warn(`[dsh-sticky-sync] database not ready (attempt ${attempt}): ${err.message}; retrying in 2s`)
       await new Promise((resolve) => setTimeout(resolve, 2_000))
     }
+  }
+  // Preload active tokens into validTokenCache so existing clients never hit
+  // dbMissByIp rate limits even right after a Pod restart under attack.
+  try {
+    const active = await pool.query(
+      'SELECT id, owner_id, device_name, scope, token_hash FROM sync_tokens WHERE revoked_at IS NULL LIMIT $1',
+      [MAX_VALID_CACHE],
+    )
+    const exp = Date.now() + VALID_TOKEN_CACHE_TTL_MS
+    for (const r of active.rows) {
+      if (r && typeof r.token_hash === 'string') {
+        validTokenCache.set(r.token_hash, { row: r, expiresAt: exp })
+      }
+    }
+  } catch (err) {
+    console.warn('[auth] token preload skipped:', err.message)
   }
   await new Promise((resolve, reject) => {
     const onError = (err) => { server.off('listening', onListening); reject(err) }
